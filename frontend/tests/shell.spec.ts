@@ -33,7 +33,8 @@ test("all eight routes and bottom navigation in both modes", async ({ page }) =>
     for (const [name, path] of items) {
       await nav.getByRole("link", { name, exact: true }).click();
       await expect(page).toHaveURL(new URL(path, "http://127.0.0.1:4173").href);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
+      await expect(page).toHaveTitle(`${name} · внятно`);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await expect(nav.getByRole("link", { name, exact: true })).toHaveAttribute(
         "aria-current",
         "page",
@@ -49,7 +50,7 @@ test("deep links, independent mode history, reload, back and unknown route", asy
   await page.getByRole("button", { name: "Ищу работу" }).click();
   await expect(page).toHaveURL(/\/work\/portfolio$/);
   await page.reload();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Портфолио");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("За словами — дело.");
   await page.getByRole("button", { name: "Ищу специалистов" }).click();
   await expect(page).toHaveURL(/\/hire\/team$/);
   await page.goBack();
@@ -92,11 +93,11 @@ test("Telegram SDK theme, safe area, stable viewport and authentication retry", 
   await page.goto("/");
   await expect(page.locator("body")).toHaveAttribute("data-ready", "yes");
   await expect(page.locator("html")).toHaveAttribute("data-telegram-theme", "dark");
-  const activeMode = page.getByRole("button", { pressed: true });
-  const activeTab = page.locator('[aria-current="page"] .nav-icon');
+  const activeMode = page.getByRole("button", { name: "Ищу работу", pressed: true });
+  const activeTab = page.getByRole("navigation").locator('a[aria-current="page"]');
   await expect(page.locator(".app")).toHaveCSS("background-color", "rgb(17, 17, 17)");
-  await expect(activeMode).toHaveCSS("background-color", "rgb(245, 245, 245)");
-  await expect(activeTab).toHaveCSS("background-color", "rgb(245, 245, 245)");
+  await expect(activeMode).toHaveCSS("color", "rgb(17, 17, 17)");
+  await expect(activeTab).toHaveCSS("color", "rgb(245, 245, 245)");
   await expect(page.locator("body")).toHaveAttribute("data-header", "#111111");
   await expect(page.locator("body")).toHaveAttribute("data-bottom", "#111111");
   await expect(page.locator(".app")).toHaveCSS("height", "700px");
@@ -107,12 +108,12 @@ test("Telegram SDK theme, safe area, stable viewport and authentication retry", 
     window.dispatchEvent(new Event("themeChanged"));
   });
   await expect(page.locator("html")).toHaveAttribute("data-telegram-theme", "light");
-  await expect(page.locator(".app")).toHaveCSS("background-color", "rgb(255, 255, 255)");
-  await expect(activeMode).toHaveCSS("background-color", "rgb(17, 17, 17)");
-  await expect(activeTab).toHaveCSS("background-color", "rgb(17, 17, 17)");
-  await expect(page.locator("body")).toHaveAttribute("data-header", "#ffffff");
-  await expect(page.locator("body")).toHaveAttribute("data-background", "#ffffff");
-  await expect(page.locator("body")).toHaveAttribute("data-bottom", "#ffffff");
+  await expect(page.locator(".app")).toHaveCSS("background-color", "rgb(247, 247, 245)");
+  await expect(activeMode).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(activeTab).toHaveCSS("color", "rgb(17, 17, 17)");
+  await expect(page.locator("body")).toHaveAttribute("data-header", "#f7f7f5");
+  await expect(page.locator("body")).toHaveAttribute("data-background", "#f7f7f5");
+  await expect(page.locator("body")).toHaveAttribute("data-bottom", "#f7f7f5");
   await page.getByRole("button", { name: "Повторить" }).click();
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect.poll(() => requests).toBe(2);
@@ -125,10 +126,10 @@ test("ordinary browser follows system theme and keeps navigation available at 32
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/hire/my");
   await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Моё");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Всё, что откликнулось.");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   await expect(page.getByRole("navigation")).toBeInViewport();
   await expect(page.locator(".app")).toHaveCSS("background-color", "rgb(17, 17, 17)");
   await page.emulateMedia({ colorScheme: "light" });
-  await expect(page.locator(".app")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(page.locator(".app")).toHaveCSS("background-color", "rgb(247, 247, 245)");
 });

@@ -1,152 +1,126 @@
 .profile-card,
 .profile-form {
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
-  padding: clamp(16px, 4vw, 28px);
+  margin-top: var(--s6);
   overflow-wrap: anywhere;
 }
 .profile-card {
   display: grid;
-  gap: 22px;
+  gap: var(--s7);
+  justify-items: start;
 }
-.profile-card h2,
-.profile-card h3,
-.profile-card p,
-.profile-form p {
-  margin: 0;
+.profile-card:has(h1) {
+  margin-top: 0;
 }
-.profile-intro h2 {
-  font-size: clamp(25px, 6vw, 36px);
-  margin: 12px 0 4px;
-  letter-spacing: -0.035em;
+.profile-intro {
+  width: 100%;
+}
+.identity {
+  display: flex;
+  gap: var(--s4);
+  align-items: center;
+  margin-top: var(--s7);
+}
+.initials {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background: var(--line);
+  font-size: var(--dialog-title);
+}
+.profile-headline {
+  color: var(--ink);
+  font-size: var(--lead);
+  font-weight: 600;
 }
 .profile-privacy,
 .profile-city,
 .profile-form label span {
-  color: var(--muted);
-  font-size: 13px;
+  color: var(--body-text);
+  font-size: var(--small);
 }
-.profile-headline {
-  font-size: 18px;
-  line-height: 1.4;
-}
-.profile-card .profile-city {
-  display: flex;
-  gap: 5px;
-  align-items: center;
-  margin-top: 10px;
+.profile-city,
+.profile-privacy {
+  margin-top: var(--s2);
 }
 .profile-card section {
-  border-top: 1px solid var(--rule);
-  padding-top: 16px;
+  width: 100%;
+  border-top: var(--border);
+  padding-top: var(--s5);
 }
 .profile-card h3 {
-  font-size: 14px;
-  margin-bottom: 8px;
+  font-size: var(--section);
 }
 .profile-about {
+  margin-top: var(--s3);
   white-space: pre-wrap;
-  line-height: 1.5;
-}
-.profile-action,
-.skill-entry button,
-.profile-link {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: fit-content;
-  max-width: 100%;
-  min-height: 44px;
-  padding: 8px 15px;
-  border: 1px solid var(--ink);
-  border-radius: 10px;
-  color: var(--surface);
-  background: var(--ink);
-  text-decoration: none;
-  font-weight: 600;
-}
-.profile-action.secondary,
-.skill-entry button,
-.profile-link {
-  color: var(--ink);
-  border-color: var(--rule);
-  background: var(--surface);
-}
-.profile-link {
-  margin-bottom: 16px;
+  line-height: 1.75;
+  color: var(--body-text);
+  font-size: var(--small);
 }
 .profile-form fieldset {
   min-width: 0;
   border: 0;
   padding: 0;
-  margin: 18px 0 0;
+  margin: var(--s6) 0 0;
   display: grid;
-  gap: 16px;
+  gap: var(--s5);
 }
 .profile-form label {
   display: block;
-  font-size: 14px;
+  font-size: var(--small);
   font-weight: 600;
 }
 .profile-form label span {
   font-weight: 400;
+  font-size: var(--caption);
 }
 .profile-form input,
 .profile-form textarea {
   display: block;
   width: 100%;
-  min-width: 0;
-  margin-top: 6px;
-  padding: 11px;
-  color: var(--ink);
-  background: var(--surface);
-  border: 1px solid var(--muted);
-  border-radius: 8px;
-  font: inherit;
-  font-size: 16px;
+  min-height: var(--field);
+  margin-top: var(--s2);
+  padding: var(--s3);
+  font-size: var(--body);
   font-weight: 400;
 }
 .profile-form textarea {
   resize: vertical;
 }
-.profile-form :is(input, textarea):focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
-}
 .skill-entry,
 .profile-actions {
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: var(--s2);
 }
 .skill-entry {
-  align-items: stretch;
-  margin-top: 6px;
+  margin-top: var(--s2);
 }
 .skill-entry input {
+  flex: 1;
+  min-width: 6ch;
   margin: 0;
 }
 .skill-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--s2);
   list-style: none;
   padding: 0;
-  margin: 8px 0 0;
+  margin: var(--s3) 0 0;
 }
 .skill-list li {
-  min-width: 0;
   max-width: 100%;
   background: var(--soft);
-  border-radius: 8px;
-  padding: 5px 9px;
+  color: var(--body-text);
+  border-radius: var(--r-tag);
+  padding: 6px 10px;
+  font-size: var(--caption);
 }
 .skill-list button {
-  border: 0;
-  background: transparent;
+  min-height: 32px;
   overflow-wrap: anywhere;
-  max-width: 100%;
-  min-height: 30px;
-}
-.profile-form button:disabled {
-  opacity: 0.55;
 }

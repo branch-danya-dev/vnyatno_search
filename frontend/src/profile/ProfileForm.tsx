@@ -1,4 +1,5 @@
 import { type FormEvent, useRef, useState } from "react";
+import { useTelegramBack } from "../telegram/useTelegramBack";
 import { type Profile, type ProfileLimits, validate, withSkill } from "./model";
 
 interface Props {
@@ -14,6 +15,13 @@ export function ProfileForm({ initial, limits, save, cancel }: Props) {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const inFlight = useRef(false);
+  useTelegramBack(
+    () => {
+      if (!inFlight.current) cancel();
+    },
+    2,
+    true,
+  );
 
   function change<K extends keyof Profile>(key: K, value: Profile[K]) {
     setDraft((current) => ({ ...current, [key]: value }));

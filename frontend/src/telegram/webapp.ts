@@ -1,4 +1,10 @@
 interface WebApp {
+  BackButton?: {
+    onClick(cb: () => void): void;
+    offClick(cb: () => void): void;
+    show(): void;
+    hide(): void;
+  };
   initData: string;
   platform: string;
   colorScheme: "light" | "dark";
@@ -27,7 +33,7 @@ export function connectTelegram(app: WebApp) {
   const root = document.documentElement;
   const update = () => {
     root.dataset.telegramTheme = app.colorScheme;
-    const surface = getComputedStyle(root).getPropertyValue("--surface").trim();
+    const surface = getComputedStyle(root).getPropertyValue("--canvas").trim();
     if (app.isVersionAtLeast("6.1")) app.setBackgroundColor(surface);
     if (app.isVersionAtLeast("6.9")) app.setHeaderColor(surface);
     if (app.isVersionAtLeast("7.10")) app.setBottomBarColor(surface);

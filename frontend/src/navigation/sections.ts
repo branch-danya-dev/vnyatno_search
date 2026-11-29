@@ -1,19 +1,11 @@
-import type { LucideIcon } from "lucide-react";
-import {
-  Bookmark,
-  BriefcaseBusiness,
-  ContactRound,
-  GalleryVerticalEnd,
-  ListFilter,
-  Search,
-  UsersRound,
-} from "lucide-react";
+import type { IconName } from "../ui/Icon";
 
 export type Mode = "work" | "hire";
 export interface Section {
   slug: string;
   title: string;
-  icon: LucideIcon;
+  icon: IconName;
+  heading?: string;
   empty: string;
   description: string;
 }
@@ -22,7 +14,8 @@ export const modes = { work: "Ищу работу", hire: "Ищу специал
 export const hireMy: Section = {
   slug: "my",
   title: "Моё",
-  icon: Bookmark,
+  icon: "bookmark",
+  heading: "Всё, что откликнулось.",
   empty: "Пока ничего не сохранено",
   description: "Здесь будут специалисты, к которым вы захотите вернуться.",
 };
@@ -32,28 +25,31 @@ export const sections: Record<Mode, readonly Section[]> = {
     {
       slug: "feed",
       title: "Лента",
-      icon: ListFilter,
+      icon: "grid",
+      heading: "Дело найдётся.",
       empty: "Пока нет предложений",
       description: "Здесь появятся предложения о работе и участии в проектах.",
     },
     {
       slug: "portfolio",
       title: "Портфолио",
-      icon: GalleryVerticalEnd,
+      icon: "case",
+      heading: "За словами — дело.",
       empty: "Пока нет публикаций",
       description: "Здесь появятся работы и проекты участников.",
     },
     {
       slug: "my",
       title: "Моё",
-      icon: Bookmark,
+      icon: "bookmark",
+      heading: "Всё, что откликнулось.",
       empty: "Пока ничего не сохранено",
       description: "Здесь будут предложения, к которым вы захотите вернуться.",
     },
     {
       slug: "profile",
       title: "Профиль",
-      icon: ContactRound,
+      icon: "user",
       empty: "Профиль ещё не заполнен",
       description: "Здесь будет ваша профессиональная информация.",
     },
@@ -62,14 +58,16 @@ export const sections: Record<Mode, readonly Section[]> = {
     {
       slug: "specialists",
       title: "Специалисты",
-      icon: Search,
+      icon: "search",
+      heading: "Люди, с которыми.",
       empty: "Пока нет специалистов",
       description: "Здесь появятся специалисты, открытые к предложениям.",
     },
     {
       slug: "hiring",
       title: "Найм",
-      icon: BriefcaseBusiness,
+      icon: "case",
+      heading: "Собирайте своих.",
       empty: "Пока нет предложений о работе",
       description: "Здесь будут предложения, которые вы разместите для специалистов.",
     },
@@ -77,7 +75,7 @@ export const sections: Record<Mode, readonly Section[]> = {
     {
       slug: "team",
       title: "Команда",
-      icon: UsersRound,
+      icon: "team",
       empty: "Пока нет участников",
       description: "Здесь будет информация о вашей команде.",
     },

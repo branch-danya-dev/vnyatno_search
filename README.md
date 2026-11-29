@@ -4,10 +4,10 @@ Telegram Mini App для поиска работы, специалистов и 
 
 ## Запуск через Docker Compose
 
-Требуются Git и Docker с Compose v2, поддерживающим `up --wait`. Для проверки M1 используйте ветку профиля.
+Требуются Git и Docker с Compose v2, поддерживающим `up --wait`. Для проверки UI-01 используйте ветку визуальной интеграции.
 
 ```sh
-git clone --branch feature/m1-profile https://github.com/branch-danya-dev/vnyatno_search.git
+git clone --branch feature/ui-01-design-integration https://github.com/branch-danya-dev/vnyatno_search.git
 cd vnyatno_search
 cp .env.example .env
 ```
@@ -73,12 +73,12 @@ npm ci
 npm run typecheck
 npm run lint
 npm run build
-npx --no-install playwright install chromium
+npx --no-install playwright install chromium webkit
 npm test
 npm run dev
 ```
 
-Vite выводит адрес dev-сервера, обычно [localhost:5173](http://localhost:5173). В dev-режиме он проксирует API на `127.0.0.1:8000`. Для установки системных библиотек Chromium на Linux используйте `npx --no-install playwright install --with-deps chromium`.
+Vite выводит адрес dev-сервера, обычно [localhost:5173](http://localhost:5173). В dev-режиме он проксирует API на `127.0.0.1:8000`. Для установки системных библиотек Chromium и WebKit на Linux используйте `npx --no-install playwright install --with-deps chromium webkit`.
 
 **Бот**
 
@@ -100,8 +100,8 @@ uv run --locked --env-file ../.env python -m vnyatno_bot
 | `frontend/` | React, TypeScript, Vite, React Router, Biome и Playwright. В `src/` разнесены API, Telegram, навигация и UI |
 | `backend/` | FastAPI, Pydantic Settings, Uvicorn. В `app/api/` находятся маршруты и ошибки, в `app/core/` — настройки и верификация |
 | `bot/` | Aiogram, настройки, обработчики и polling в `vnyatno_bot/` |
-| `docs/` | Архитектура, границы M0 и журнал реализации |
+| `docs/` | Архитектура, границы M0/M1, визуальная приёмка и журнал реализации |
 | `.github/workflows/ci.yml` | Установка из lock-файлов, линтеры, типы, сборка, тесты и запуск контейнеров |
 | `docker-compose.yml`, `.env.example` | Локальная конфигурация |
 
-[Архитектура](docs/ARCHITECTURE.md) · [Этапы M0 и M1](docs/ROADMAP.md) · [Журнал и результаты проверок](docs/IMPLEMENTATION_LOG.md)
+[Архитектура](docs/ARCHITECTURE.md) · [Этапы M0 и M1](docs/ROADMAP.md) · [Дизайн и визуальная приёмка UI-01](docs/UI_01.md) · [Журнал и результаты проверок](docs/IMPLEMENTATION_LOG.md)
