@@ -94,7 +94,7 @@ test("Telegram SDK theme, safe area, stable viewport and authentication retry", 
   await expect(page.locator("body")).toHaveAttribute("data-ready", "yes");
   await expect(page.locator("html")).toHaveAttribute("data-telegram-theme", "dark");
   const activeMode = page.getByRole("button", { pressed: true });
-  const activeTab = page.getByRole("navigation").getByRole("link", { current: "page" });
+  const activeTab = page.getByRole("navigation").locator('a[aria-current="page"]');
   await expect(page.locator(".app")).toHaveCSS("background-color", "rgb(17, 17, 17)");
   await expect(activeMode).toHaveCSS("color", "rgb(17, 17, 17)");
   await expect(activeTab).toHaveCSS("color", "rgb(245, 245, 245)");

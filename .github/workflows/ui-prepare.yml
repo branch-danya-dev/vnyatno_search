@@ -10,6 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: 24
@@ -92,4 +94,9 @@ jobs:
             for part in .reference/"$name"-jpgpart-*; do
               jq -n --arg content "$(base64 -w0 "$part")" '{content:$content,encoding:"utf-8"}' | gh api --method POST "repos/$GITHUB_REPOSITORY/git/blobs" --input - --jq "\"review-$name \" + .sha"
             done
+          done
+          printf '%s\n' "$(git rev-parse HEAD)" "^939561017adfa9cbb5e7ccedf0a548f0266ef313" | git pack-objects --stdout --revs > /tmp/ui-increment.pack
+          split -b 18000 -d /tmp/ui-increment.pack /tmp/ui-pack-part-
+          for part in /tmp/ui-pack-part-*; do
+            jq -n --arg content "$(base64 -w0 "$part")" '{content:$content,encoding:"utf-8"}' | gh api --method POST "repos/$GITHUB_REPOSITORY/git/blobs" --input - --jq '"ui-mirror " + .sha'
           done
