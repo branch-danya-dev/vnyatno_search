@@ -22,8 +22,11 @@ createRoot(root).render(
         <Routes>
           {(["work", "hire"] as const).flatMap((mode) =>
             sections[mode].map((section) => (
-              <Route key={pathFor(mode, section)} path={pathFor(mode, section)}
-                element={<Shell mode={mode} section={section} />} />
+              <Route
+                key={pathFor(mode, section)}
+                path={pathFor(mode, section)}
+                element={<Shell mode={mode} section={section} />}
+              />
             )),
           )}
           <Route path="*" element={<Resume />} />

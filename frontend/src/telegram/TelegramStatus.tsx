@@ -18,7 +18,9 @@ function Verification({ initData, retry }: { initData: string; retry: () => void
   return (
     <div className="notice" role="alert">
       <span>{error}</span>
-      <button type="button" onClick={retry}>Повторить</button>
+      <button type="button" onClick={retry}>
+        Повторить
+      </button>
     </div>
   );
 }
@@ -30,6 +32,9 @@ export function TelegramStatus() {
     if (app) return connectTelegram(app);
   }, [app]);
   if (!app) return null;
-  if (!app.initData) return <p role="alert">Для входа откройте приложение кнопкой в личном чате с ботом.</p>;
-  return <Verification key={attempt} initData={app.initData} retry={() => setAttempt(attempt + 1)} />;
+  if (!app.initData)
+    return <p role="alert">Для входа откройте приложение кнопкой в личном чате с ботом.</p>;
+  return (
+    <Verification key={attempt} initData={app.initData} retry={() => setAttempt(attempt + 1)} />
+  );
 }

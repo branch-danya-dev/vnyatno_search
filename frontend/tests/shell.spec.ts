@@ -8,10 +8,24 @@ test.beforeEach(async ({ page }) => {
 test("all eight routes and bottom navigation in both modes", async ({ page }) => {
   await page.goto("/");
   for (const [mode, items] of [
-    ["Ищу работу", [["Лента", "/work/feed"], ["Портфолио", "/work/portfolio"],
-      ["Моё", "/work/my"], ["Профиль", "/work/profile"]]],
-    ["Ищу специалистов", [["Специалисты", "/hire/specialists"], ["Найм", "/hire/hiring"],
-      ["Моё", "/hire/my"], ["Команда", "/hire/team"]]],
+    [
+      "Ищу работу",
+      [
+        ["Лента", "/work/feed"],
+        ["Портфолио", "/work/portfolio"],
+        ["Моё", "/work/my"],
+        ["Профиль", "/work/profile"],
+      ],
+    ],
+    [
+      "Ищу специалистов",
+      [
+        ["Специалисты", "/hire/specialists"],
+        ["Найм", "/hire/hiring"],
+        ["Моё", "/hire/my"],
+        ["Команда", "/hire/team"],
+      ],
+    ],
   ] as const) {
     await page.getByRole("button", { name: mode, exact: true }).click();
     const nav = page.getByRole("navigation");
@@ -20,7 +34,10 @@ test("all eight routes and bottom navigation in both modes", async ({ page }) =>
       await nav.getByRole("link", { name, exact: true }).click();
       await expect(page).toHaveURL(new URL(path, "http://127.0.0.1:4173").href);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
-      await expect(nav.getByRole("link", { name, exact: true })).toHaveAttribute("aria-current", "page");
+      await expect(nav.getByRole("link", { name, exact: true })).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
     }
   }
 });
@@ -41,10 +58,13 @@ test("deep links, independent mode history, reload, back and unknown route", asy
   await expect(page).toHaveURL(/\/work\/portfolio$/);
 });
 
-test("Telegram SDK theme, safe area, stable viewport and authentication retry", async ({ page }) => {
-  await page.route("https://telegram.org/js/**", (route) => route.fulfill({
-    contentType: "application/javascript",
-    body: `
+test("Telegram SDK theme, safe area, stable viewport and authentication retry", async ({
+  page,
+}) => {
+  await page.route("https://telegram.org/js/**", (route) =>
+    route.fulfill({
+      contentType: "application/javascript",
+      body: `
       document.documentElement.style.setProperty('--tg-viewport-stable-height', '700px');
       document.documentElement.style.setProperty('--tg-safe-area-inset-top', '12px');
       document.documentElement.style.setProperty('--tg-content-safe-area-inset-top', '8px');
@@ -55,7 +75,8 @@ test("Telegram SDK theme, safe area, stable viewport and authentication retry", 
         offEvent(name, cb) { window.removeEventListener(name, cb) }
       }};
     `,
-  }));
+    }),
+  );
   let requests = 0;
   await page.route("**/api/v1/auth/telegram", async (route) => {
     expect(route.request().postDataJSON()).toEqual({ init_data: "signed-fixture" });
@@ -78,7 +99,9 @@ test("Telegram SDK theme, safe area, stable viewport and authentication retry", 
   await expect.poll(() => requests).toBe(2);
 });
 
-test("ordinary browser follows system theme and keeps navigation available at 320px", async ({ page }) => {
+test("ordinary browser follows system theme and keeps navigation available at 320px", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/hire/my");

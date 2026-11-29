@@ -9,7 +9,12 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
 
   render() {
     if (this.state.failed) {
-      return <main role="alert"><h1>Не удалось открыть раздел</h1><a href="/">Вернуться в приложение</a></main>;
+      return (
+        <main role="alert">
+          <h1>Не удалось открыть раздел</h1>
+          <a href="/">Вернуться в приложение</a>
+        </main>
+      );
     }
     return this.props.children;
   }

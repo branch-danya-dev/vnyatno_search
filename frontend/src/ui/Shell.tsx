@@ -8,8 +8,14 @@ function ModeSwitch({ mode }: { mode: Mode }) {
   return (
     <fieldset className="modes" aria-label="Режим использования">
       {(["work", "hire"] as const).map((option) => (
-        <button type="button" key={option} aria-pressed={option === mode}
-          onClick={() => { if (option !== mode) navigate(lastPath(option)); }}>
+        <button
+          type="button"
+          key={option}
+          aria-pressed={option === mode}
+          onClick={() => {
+            if (option !== mode) navigate(lastPath(option));
+          }}
+        >
           {modes[option]}
         </button>
       ))}
@@ -22,7 +28,9 @@ function BottomNav({ mode }: { mode: Mode }) {
     <nav aria-label="Разделы приложения" className="bottom-nav">
       {sections[mode].map((section) => (
         <NavLink key={section.slug} end to={pathFor(mode, section)}>
-          <span className="nav-icon"><section.icon size={21} aria-hidden="true" /></span>
+          <span className="nav-icon">
+            <section.icon size={21} aria-hidden="true" />
+          </span>
           <span>{section.title}</span>
         </NavLink>
       ))}
@@ -45,7 +53,9 @@ export function Shell({ mode, section }: { mode: Mode; section: Section }) {
       <main id="content">
         <h1>{section.title}</h1>
         <section className="empty" aria-label={section.empty}>
-          <span className="empty-icon"><section.icon size={32} strokeWidth={1.5} aria-hidden="true" /></span>
+          <span className="empty-icon">
+            <section.icon size={32} strokeWidth={1.5} aria-hidden="true" />
+          </span>
           <h2>{section.empty}</h2>
           <p>{section.description}</p>
         </section>
