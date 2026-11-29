@@ -8,7 +8,6 @@ from httpx import ASGITransport, AsyncClient
 from app.core.config import get_settings
 from app.main import app
 
-
 pytestmark = pytest.mark.anyio
 
 
@@ -57,7 +56,8 @@ async def test_invalid_or_expired(client, data):
 
 
 async def test_no_credentials_or_validation_echo(client):
-    response = await client.post("/api/v1/auth/telegram", json={"initDataUnsafe": "sensitive-fixture"})
+    payload = {"initDataUnsafe": "sensitive-fixture"}
+    response = await client.post("/api/v1/auth/telegram", json=payload)
     assert response.status_code == 422
     assert "sensitive-fixture" not in response.text
 

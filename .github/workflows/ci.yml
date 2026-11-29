@@ -28,6 +28,7 @@ jobs:
 
   python:
     strategy:
+      fail-fast: false
       matrix:
         component: [backend, bot]
     runs-on: ubuntu-latest
