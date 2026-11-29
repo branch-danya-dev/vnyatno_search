@@ -1,19 +1,18 @@
 # внятно
 
-Telegram Mini App для поиска работы, специалистов и участников проектов. В M0 доступны два режима и восемь пустых разделов. Бот открывает приложение из личного чата. Для просмотра оболочки в браузере токен не нужен.
+Telegram Mini App для поиска работы, специалистов и участников проектов. В двух режимах доступен один личный профиль: имя, профессиональный заголовок, рассказ о себе, навыки и город. Сохранённый черновик виден только владельцу. Бот открывает приложение из личного чата. Для просмотра оболочки в браузере токен не нужен.
 
 ## Запуск через Docker Compose
 
-Требуются Git и Docker с Compose v2, поддерживающим `up --wait`. До слияния M0 используйте рабочую ветку.
+Требуются Git и Docker с Compose v2, поддерживающим `up --wait`. Для проверки M1 используйте ветку профиля.
 
 ```sh
-git clone --branch feature/m0-foundation https://github.com/branch-danya-dev/vnyatno_search.git
+git clone --branch feature/m1-profile https://github.com/branch-danya-dev/vnyatno_search.git
 cd vnyatno_search
 cp .env.example .env
-docker compose up -d --build --wait
 ```
 
-В PowerShell скопируйте настройки командой `Copy-Item .env.example .env`. Откройте [приложение](http://localhost:8080) или [health-check](http://localhost:8080/api/v1/health). Нормальный ответ API — `{"status":"ok"}`. Compose публикует один порт на loopback. Nginx отдаёт сборку и проксирует `/api/` в FastAPI.
+В PowerShell скопируйте настройки командой `Copy-Item .env.example .env`. До первого запуска задайте собственный `POSTGRES_PASSWORD` в `.env`. В существующей установке M0 добавьте строку в имеющийся `.env`, сохранив `BOT_TOKEN` и `MINI_APP_URL`. Затем выполните `docker compose up -d --build --wait`. Откройте [приложение](http://localhost:8080) или [health-check](http://localhost:8080/api/v1/health). Нормальный ответ API — `{"status":"ok"}`. Compose публикует один порт на loopback. Nginx отдаёт сборку и проксирует `/api/` в FastAPI.
 
 ```sh
 docker compose --profile telegram config --quiet
@@ -24,12 +23,20 @@ docker compose --profile telegram down
 
 | Переменная | По умолчанию | Назначение |
 | --- | --- | --- |
+| `POSTGRES_DB`, `POSTGRES_USER` | `vnyatno` | Имя базы и пользователя в локальном Compose |
+| `POSTGRES_PASSWORD` | нужно задать | Пароль новой базы. Сохраните его для следующих запусков с тем же томом |
 | `WEB_PORT` | `8080` | Порт frontend на локальном компьютере |
 | `BOT_TOKEN` | пусто | Секрет одного и того же бота для API и процесса polling |
 | `MINI_APP_URL` | пусто | Полный публичный HTTPS-адрес frontend для кнопки бота |
 | `INIT_DATA_TTL_SECONDS` | `3600` | Максимальный возраст подписанных данных в секундах, допустимо 1–86400 |
 
 При пустом токене health-check и оболочка доступны, а запрос проверки Telegram с корректным телом возвращает HTTP 503. Для запуска профиля `telegram` заполните `BOT_TOKEN` и `MINI_APP_URL`. Токен хранится в локальном `.env` или в окружении серверных процессов. Переменные с префиксом `VITE_` попадают в клиентскую сборку.
+
+## Личный профиль и хранение данных
+
+В клиенте Telegram откройте «Ищу работу → Профиль» или «Ищу специалистов → Моё → Мой профиль». Нажмите «Создать профиль», заполните имя и заголовок и сохраните. При повторном открытии в любом режиме появится сохранённая карточка. В браузере доступна оболочка с подсказкой входа через бота.
+
+Compose запускает PostgreSQL 18 в закрытой сети и сохраняет данные в именованном томе `profile_data`. При старте backend автоматически применяет SQL-миграции в транзакции. Для повторной ручной проверки выполните `docker compose exec backend python -m app.db.migrate`. Команда `docker compose down` сохраняет том. Ключ `-v` удаляет данные. Переменные инициализации PostgreSQL действуют при создании нового тома.
 
 ## Подключение к Telegram
 
@@ -46,6 +53,8 @@ docker compose --profile telegram down
 Требуются Node.js 24 LTS (от 24.12), npm, Python 3.12 и uv. Команды выполняются из корня проекта в отдельных терминалах. Сначала скопируйте `.env.example` в `.env`.
 
 **Backend**
+
+Для профиля без Compose понадобится отдельный PostgreSQL. Укажите в серверном окружении или локальном `.env` параметры libpq: `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`. База и пользователь должны существовать, пользователю нужны права на создание таблиц в этой базе. При заданном `PGHOST` backend применяет миграции до приёма запросов. Только для интеграционных тестов выберите отдельную тестовую базу и установите `PROFILE_TEST_DATABASE=1`; передайте её параметры в окружение pytest. Изолированную PostgreSQL для CI создаёт workflow.
 
 ```sh
 cd backend
@@ -95,4 +104,4 @@ uv run --locked --env-file ../.env python -m vnyatno_bot
 | `.github/workflows/ci.yml` | Установка из lock-файлов, линтеры, типы, сборка, тесты и запуск контейнеров |
 | `docker-compose.yml`, `.env.example` | Локальная конфигурация |
 
-[Архитектура](docs/ARCHITECTURE.md) · [Этап M0](docs/ROADMAP.md) · [Журнал и результаты проверок](docs/IMPLEMENTATION_LOG.md)
+[Архитектура](docs/ARCHITECTURE.md) · [Этапы M0 и M1](docs/ROADMAP.md) · [Журнал и результаты проверок](docs/IMPLEMENTATION_LOG.md)
