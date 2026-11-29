@@ -62,7 +62,6 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outlin
 .app {
   width: min(100%, 720px);
   margin-inline: auto;
-  height: 100vh;
   height: var(--height);
   display: flex;
   flex-direction: column;
@@ -72,7 +71,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outlin
 header { flex: none; padding: 20px var(--gutter) 18px; border-bottom: 1px solid var(--rule); }
 .brand { display: block; font-size: 24px; font-weight: 750; letter-spacing: -0.055em; }
 .modes {
-  display: flex; padding: 4px; gap: 4px; margin-top: 22px;
+  display: flex; border: 0; min-width: 0; padding: 4px; gap: 4px; margin: 22px 0 0;
   border-radius: 14px; background: var(--soft);
 }
 .modes button {

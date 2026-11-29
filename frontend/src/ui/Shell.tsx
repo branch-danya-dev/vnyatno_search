@@ -6,14 +6,14 @@ import { type Mode, modes, pathFor, type Section, sections } from "../navigation
 function ModeSwitch({ mode }: { mode: Mode }) {
   const navigate = useNavigate();
   return (
-    <div className="modes" role="group" aria-label="Режим использования">
+    <fieldset className="modes" aria-label="Режим использования">
       {(["work", "hire"] as const).map((option) => (
         <button type="button" key={option} aria-pressed={option === mode}
           onClick={() => { if (option !== mode) navigate(lastPath(option)); }}>
           {modes[option]}
         </button>
       ))}
-    </div>
+    </fieldset>
   );
 }
 
@@ -33,7 +33,7 @@ function BottomNav({ mode }: { mode: Mode }) {
 export function Shell({ mode, section }: { mode: Mode; section: Section }) {
   useEffect(() => {
     remember(mode, section.slug);
-    document.title = section.title + " · внятно";
+    document.title = `${section.title} · внятно`;
   }, [mode, section]);
 
   return (

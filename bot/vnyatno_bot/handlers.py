@@ -13,7 +13,8 @@ logger = logging.getLogger(__name__)
 async def start(message: Message, mini_app_url: str) -> None:
     button = InlineKeyboardButton(text="Открыть внятно", web_app=WebAppInfo(url=mini_app_url))
     await message.answer(
-        "Добро пожаловать во внятно! Здесь можно искать работу, специалистов и участников проектов.",
+        "Добро пожаловать во внятно! "
+        "Здесь можно искать работу, специалистов и участников проектов.",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=[[button]]),
     )
 
