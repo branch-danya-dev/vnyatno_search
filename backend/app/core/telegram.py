@@ -11,7 +11,7 @@ class InvalidInitData(ValueError):
 
 
 def verify_init_data(raw: str, token: str, *, now: int, ttl: int) -> None:
-    if not token or len(raw) > 16384 or re.search(r"%(?![\da-fA-F]{2})", raw):
+    if not token or not raw.isascii() or len(raw) > 16384 or re.search(r"%(?![\da-fA-F]{2})", raw):
         raise InvalidInitData
     try:
         pairs = parse_qsl(

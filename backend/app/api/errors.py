@@ -34,7 +34,10 @@ def install_error_handlers(app: FastAPI) -> None:
         response.headers.update(exc.headers or {})
         return response
 
-    @app.exception_handler(Exception)
-    async def unexpected(_: Request, exc: Exception) -> JSONResponse:
-        logger.error("Unhandled API error (%s)", type(exc).__name__)
-        return error_response(500, "internal_error", "Внутренняя ошибка.")
+    @app.middleware("http")
+    async def safe_server_errors(request: Request, call_next):
+        try:
+            return await call_next(request)
+        except Exception as exc:
+            logger.error("Unhandled API error (%s)", type(exc).__name__)
+            return error_response(500, "internal_error", "Внутренняя ошибка.")

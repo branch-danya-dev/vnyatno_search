@@ -1,0 +1,35 @@
+name: Apply initial project formatting
+on:
+  push:
+    branches: [feature/m0-foundation]
+    paths: [.github/workflows/initial-format.yml]
+permissions:
+  contents: write
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.9"
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run format
+        working-directory: frontend
+      - run: |
+          for component in backend bot; do
+            uv run --project "$component" --locked ruff format "$component"
+            uv run --project "$component" --locked ruff check --fix "$component"
+          done
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- frontend/src frontend/tests frontend/*.ts backend/app backend/tests bot/vnyatno_bot bot/tests
+          if ! git diff --cached --quiet; then
+            git commit -m "Apply locked project formatters"
+            git push origin HEAD:refs/heads/feature/m0-foundation
+          fi

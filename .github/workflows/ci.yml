@@ -1,0 +1,66 @@
+name: M0 checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run build
+      - run: npx --no-install playwright install --with-deps chromium
+      - run: npm test
+
+  python:
+    strategy:
+      matrix:
+        component: [backend, bot]
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ matrix.component }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.9"
+      - run: uv sync --locked
+      - run: uv run --locked ruff check .
+      - run: uv run --locked ruff format --check .
+      - run: uv run --locked pytest -q
+
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate manifests and build all images
+        run: |
+          docker compose --profile telegram config --quiet
+          docker compose --profile telegram build
+      - name: Start the browser stack and exercise the production build
+        run: |
+          docker compose up -d --wait --wait-timeout 90
+          curl --fail --retry 6 --retry-all-errors --retry-delay 2 -s http://127.0.0.1:8080/api/v1/health | jq -e '.status == "ok"'
+          curl -fsS http://127.0.0.1:8080/work/portfolio | grep -q '<div id="root">'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"init_data":"fixture"}' http://127.0.0.1:8080/api/v1/auth/telegram)" = 503
+          docker compose --profile telegram run --rm --no-deps bot python -c "from vnyatno_bot.__main__ import main; assert callable(main)"
+      - if: always()
+        run: docker compose --profile telegram down --remove-orphans
