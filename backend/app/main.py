@@ -1,7 +1,12 @@
 import logging
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from starlette.concurrency import run_in_threadpool
+
+from app.api.profile import router as profile_router
+from app.db.migrate import migrate
 
 from app.api.errors import install_error_handlers
 from app.api.routes import router
@@ -14,6 +19,8 @@ logger = logging.getLogger("uvicorn.error")
 async def lifespan(_: FastAPI):
     settings = get_settings()
     logger.info("API started; Telegram verification configured: %s", bool(settings.bot_token))
+    if os.environ.get("PGHOST"):
+        await run_in_threadpool(migrate)
     yield
     logger.info("API stopped")
 
@@ -21,3 +28,4 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="внятно", version="0.1.0", lifespan=lifespan)
 install_error_handlers(app)
 app.include_router(router)
+app.include_router(profile_router)

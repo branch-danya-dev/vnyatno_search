@@ -1,7 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { lastPath } from "./navigation/history";
-import { pathFor, sections } from "./navigation/sections";
+import { hireMy, pathFor, sections } from "./navigation/sections";
 import { TelegramStatus } from "./telegram/TelegramStatus";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 import { Shell } from "./ui/Shell";
@@ -29,6 +29,7 @@ createRoot(root).render(
               />
             )),
           )}
+          <Route path="/hire/my/profile" element={<Shell mode="hire" section={hireMy} personalProfile />} />
           <Route path="*" element={<Resume />} />
         </Routes>
       </div>

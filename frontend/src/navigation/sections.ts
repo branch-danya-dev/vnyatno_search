@@ -19,6 +19,14 @@ export interface Section {
 }
 
 export const modes = { work: "Ищу работу", hire: "Ищу специалистов" } as const;
+export const hireMy: Section = {
+      slug: "my",
+      title: "Моё",
+      icon: Bookmark,
+      empty: "Пока ничего не сохранено",
+      description: "Здесь будут специалисты, к которым вы захотите вернуться.",
+    };
+
 export const sections: Record<Mode, readonly Section[]> = {
   work: [
     {
@@ -65,13 +73,7 @@ export const sections: Record<Mode, readonly Section[]> = {
       empty: "Пока нет предложений о работе",
       description: "Здесь будут предложения, которые вы разместите для специалистов.",
     },
-    {
-      slug: "my",
-      title: "Моё",
-      icon: Bookmark,
-      empty: "Пока ничего не сохранено",
-      description: "Здесь будут специалисты, к которым вы захотите вернуться.",
-    },
+    hireMy,
     {
       slug: "team",
       title: "Команда",

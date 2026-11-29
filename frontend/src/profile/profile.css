@@ -1,0 +1,36 @@
+.profile-card, .profile-form {
+  border: 1px solid var(--rule); border-radius: var(--radius); padding: clamp(16px, 4vw, 28px);
+  overflow-wrap: anywhere;
+}
+.profile-card { display: grid; gap: 22px; }
+.profile-card h2, .profile-card h3, .profile-card p, .profile-form p { margin: 0; }
+.profile-intro h2 { font-size: clamp(25px, 6vw, 36px); margin: 12px 0 4px; letter-spacing: -0.035em; }
+.profile-privacy, .profile-city, .profile-form label span { color: var(--muted); font-size: 13px; }
+.profile-headline { font-size: 18px; line-height: 1.4; }
+.profile-card .profile-city { display: flex; gap: 5px; align-items: center; margin-top: 10px; }
+.profile-card section { border-top: 1px solid var(--rule); padding-top: 16px; }
+.profile-card h3 { font-size: 14px; margin-bottom: 8px; }
+.profile-about { white-space: pre-wrap; line-height: 1.5; }
+.profile-action, .skill-entry button, .profile-link {
+  display: inline-flex; align-items: center; justify-content: center; width: fit-content; max-width: 100%;
+  min-height: 44px; padding: 8px 15px; border: 1px solid var(--ink); border-radius: 10px;
+  color: var(--surface); background: var(--ink); text-decoration: none; font-weight: 600;
+}
+.profile-action.secondary, .skill-entry button, .profile-link { color: var(--ink); border-color: var(--rule); background: var(--surface); }
+.profile-link { margin-bottom: 16px; }
+.profile-form fieldset { min-width: 0; border: 0; padding: 0; margin: 18px 0 0; display: grid; gap: 16px; }
+.profile-form label { display: block; font-size: 14px; font-weight: 600; }
+.profile-form label span { font-weight: 400; }
+.profile-form input, .profile-form textarea {
+  display: block; width: 100%; min-width: 0; margin-top: 6px; padding: 11px; color: var(--ink);
+  background: var(--surface); border: 1px solid var(--muted); border-radius: 8px; font: inherit; font-size: 16px; font-weight: 400;
+}
+.profile-form textarea { resize: vertical; }
+.profile-form :is(input, textarea):focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.skill-entry, .profile-actions { display: flex; gap: 8px; }
+.skill-entry { align-items: stretch; margin-top: 6px; }
+.skill-entry input { margin: 0; }
+.skill-list { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 8px 0 0; }
+.skill-list li { min-width: 0; max-width: 100%; background: var(--soft); border-radius: 8px; padding: 5px 9px; }
+.skill-list button { border: 0; background: transparent; overflow-wrap: anywhere; max-width: 100%; min-height: 30px; }
+.profile-form button:disabled { opacity: 0.55; }

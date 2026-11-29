@@ -1,7 +1,28 @@
 services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-vnyatno}
+      POSTGRES_USER: ${POSTGRES_USER:-vnyatno}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - profile_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
   backend:
     build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
     environment:
+      PGHOST: db
+      PGDATABASE: ${POSTGRES_DB:-vnyatno}
+      PGUSER: ${POSTGRES_USER:-vnyatno}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       BOT_TOKEN: ${BOT_TOKEN:-}
       INIT_DATA_TTL_SECONDS: ${INIT_DATA_TTL_SECONDS:-3600}
     healthcheck:
@@ -24,3 +45,6 @@ services:
     environment:
       BOT_TOKEN: ${BOT_TOKEN:-}
       MINI_APP_URL: ${MINI_APP_URL:-}
+
+volumes:
+  profile_data:
