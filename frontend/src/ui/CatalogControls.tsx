@@ -15,6 +15,6 @@ export function CatalogControls({ slug, hiring }: { slug: string; hiring: boolea
       <label className="search-field"><Icon name="search" /><input type="search" aria-label={catalog.search} placeholder={catalog.search} disabled /></label>
       <button type="button" className="button outline filter" aria-label="Расширенные фильтры" disabled><Icon name="filter" /></button>
     </div>}
-    <div className="filter-tabs" aria-label="Категории">{tabs.map((tab, i) => <button type="button" className="button filter-tab" key={tab} aria-pressed={i===0} disabled>{tab}</button>)}</div>
+    <fieldset className="filter-tabs" aria-label="Категории">{tabs.map((tab, i) => <button type="button" className="button filter-tab" key={tab} aria-pressed={i===0} disabled>{tab}</button>)}</fieldset>
   </div>;
 }

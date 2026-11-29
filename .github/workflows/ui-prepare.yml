@@ -1,4 +1,4 @@
-name: Prepare design comparison
+name: Check original layout against integrated UI
 on:
   push:
     branches: [feature/ui-01-design-integration]
@@ -6,36 +6,90 @@ on:
 permissions:
   contents: write
 jobs:
-  prepare:
+  compare:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: 24
-      - run: npm ci
-        working-directory: frontend
-      - name: Format changed UI and build preview
+      - name: Format and compile production UI
         working-directory: frontend
         run: |
+          npm ci
           npm run format
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add src tests
-          if ! git diff --cached --quiet; then git commit -m "Format integrated frontend and browser checks"; git push; fi
+          git add src tests playwright.config.ts
+          if ! git diff --cached --quiet; then git commit -m "Format design integration components and checks"; git push; fi
           npm run build
-      - name: Make offline reference tools and production assets available for visual review
+      - name: Render source snapshot with its original Tailwind theme
+        working-directory: frontend
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cd "$RUNNER_TEMP"
-          for sha in 17f4114dbc1df116dc4825aff7364c06fb757b89 9bd5c92845724fee2e599fc527103be419581874 adb4139a5c5dbea18d4c9cb9344bd3e8402e632c 2085049157968531817d29711b33b21d82670f61 1824a65da15a6a5395b9ea314226049aff79e630 63377d0fba40680b5dc809ce4f8fbf702273a3e0 1a27efe6f965c36fa04beb25de6138505012aced ac1b3b13d0c1089c53438ff4c48843f4cd3aa977; do
-            gh api "repos/$GITHUB_REPOSITORY/git/blobs/$sha" --jq .content | base64 -d >> tooling.tar.gz
-          done
-          tar -C "$GITHUB_WORKSPACE/frontend/dist" -czf production.tar.gz .
-          for name in tooling production; do
-            split -b 22000 -d "$name.tar.gz" "$name-part-"
-            for part in "$name"-part-*; do
-              jq -n --arg content "$(base64 -w0 "$part")" '{content:$content,encoding:"utf-8"}' | gh api --method POST "repos/$GITHUB_REPOSITORY/git/blobs" --input - --jq "\"offline-$name \" + .sha"
+          mkdir -p .reference
+          gh api repos/$GITHUB_REPOSITORY/git/blobs/70262ce9f3cb8a9f23b4cb438f83e0c48e4e9232 --jq .content | base64 -d > .reference/index.html
+          npm install --no-save --package-lock=false @tailwindcss/cli@4 tailwindcss@4
+          cp node_modules/@fontsource-variable/manrope/files/manrope-{cyrillic,latin}-wght-normal.woff2 .reference/
+          cat > .reference/source.css <<'CSS'
+          @import "tailwindcss" source(none);
+          @source "./index.html";
+          @theme {
+            --font-sans: "Manrope", sans-serif;
+            --breakpoint-md: 50rem;
+            --color-background: #F7F7F5; --color-surface: #FFFFFF; --color-primary: #111111;
+            --color-secondary: #242424; --color-muted: #737373; --color-border: #E2E2E0;
+          }
+          @font-face {font-family:Manrope;font-weight:200 800;src:url(/manrope-cyrillic-wght-normal.woff2);unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;}
+          @font-face {font-family:Manrope;font-weight:200 800;src:url(/manrope-latin-wght-normal.woff2);unicode-range:U+0000-00FF,U+2000-206F,U+2190-2199;}
+          CSS
+          ./node_modules/.bin/tailwindcss -i .reference/source.css -o .reference/ref.css --minify
+          npx --no-install playwright install --with-deps chromium
+          python -m http.server 4190 --bind 127.0.0.1 --directory .reference > /tmp/reference-ui.log 2>&1 &
+          npm run dev -- --host 127.0.0.1 --port 4173 --strictPort > /tmp/implemented-ui.log 2>&1 &
+          curl --retry 10 --retry-all-errors --retry-delay 1 -fsS -o /dev/null http://127.0.0.1:4173/
+          node --input-type=module <<'JS'
+          import {chromium} from '@playwright/test';
+          const b=await chromium.launch();
+          for (const [label,url] of [['source','http://127.0.0.1:4190'],['app','http://127.0.0.1:4173/work/my']]){
+            const page=await b.newPage({deviceScaleFactor:1,colorScheme:'light'});
+            await page.route('https://telegram.org/js/**',r=>r.fulfill({body:''}));
+            await page.goto(url);
+            for(const [name,w,h] of [['mobile',390,844],['desktop',1440,900]]){
+              await page.setViewportSize({width:w,height:h});
+              await page.getByRole('heading',{level:1}).waitFor();
+              await page.evaluate(()=>document.fonts.ready);
+              await page.screenshot({path:'.reference/'+label+'-'+name+'.png'});
+              const geom=await page.evaluate(()=>[...document.querySelectorAll('header,main,h1')].map(el=>[el.tagName,...['x','y','width','height'].map(k=>Math.round(el.getBoundingClientRect()[k]))]));
+              console.log('layout',label,name,JSON.stringify(geom));
+            }
+            await page.close();
+          }
+          await b.close();
+          JS
+          python -m pip install -q Pillow
+          mkdir -p ../docs/ui-01
+          python - <<'PY'
+          from PIL import Image, ImageDraw, ImageFont
+          from pathlib import Path
+          for name in ['mobile','desktop']:
+              a,b=[Image.open('.reference/'+v+'-'+name+'.png').convert('RGB') for v in ['source','app']]
+              w,h=a.size
+              out=Image.new('RGB',(2*w+4,h+42),'#e2e2e0')
+              d=ImageDraw.Draw(out)
+              font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',17)
+              d.text((16,10),'Макет Figma Make',fill='#111111',font=font)
+              d.text((w+20,10),'Приложение UI-01',fill='#111111',font=font)
+              out.paste(a,(0,42));out.paste(b,(w+4,42))
+              out.save('../docs/ui-01/saved-'+name+'.png',optimize=True)
+              out.thumbnail((1100,820));out.save('.reference/'+name+'-review.jpg',quality=82)
+          PY
+          git add ../docs/ui-01/*.png
+          if ! git diff --cached --quiet; then git commit -m "Capture side-by-side original and integrated mobile and desktop screens"; git push; fi
+          for name in mobile desktop; do
+            split -b 14000 -d ".reference/$name-review.jpg" ".reference/$name-jpgpart-"
+            for part in .reference/"$name"-jpgpart-*; do
+              jq -n --arg content "$(base64 -w0 "$part")" '{content:$content,encoding:"utf-8"}' | gh api --method POST "repos/$GITHUB_REPOSITORY/git/blobs" --input - --jq "\"review-$name \" + .sha"
             done
           done

@@ -69,7 +69,7 @@ export function Shell({ mode, section, personalProfile = false }: { mode: Mode; 
       <div className="layout">
         <aside className="left-rail"><div className="rail-inner"><p className="eyebrow">Твоё пространство</p>
           <SectionNav mode={mode} layout="side" /><div className="side-note"><strong>Без лишних условностей.</strong><p>Только люди, их дело<br/>и понятные условия.</p>
-          <button type="button" className="button quiet" onClick={() => setDialog("О приложении")}>О проекте ↗</button></div></div></aside>
+          <button type="button" className="button quiet" onClick={() => setDialog("О приложении")}>О проекте ↗</button></div><p className="copyright">© внятно, 2026</p></div></aside>
         <main id="content"><ModeSwitch mode={mode} choose={choose} />
           {personalProfile && <Link className="button quiet return-link" to="/hire/my">← Моё</Link>}
           <div className="page-heading"><p className="eyebrow">{section.slug === "feed" ? "Новая работа начинается с ясности" : "Профессиональное пространство"}</p>
