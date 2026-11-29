@@ -56,3 +56,47 @@ def test_dispatcher_routes_private_start_only():
         await bot.session.close()
 
     asyncio.run(dispatch())
+
+
+def test_polling_stops_and_closes_session(monkeypatch):
+    from aiogram import Bot, Dispatcher, Router
+    from aiogram.client.session.base import BaseSession
+    from aiogram.methods import GetMe, GetUpdates
+    from aiogram.types import User
+
+    from vnyatno_bot import __main__ as entry
+
+    monkeypatch.setenv("BOT_TOKEN", "123:" + "test")
+    monkeypatch.setenv("MINI_APP_URL", "https://example.org/")
+
+    async def exercise():
+        polling = asyncio.Event()
+        session = AsyncMock(spec=BaseSession)
+        session.timeout = 5
+
+        async def transport(_bot, method, **_kwargs):
+            if isinstance(method, GetMe):
+                return User(id=123, is_bot=True, first_name="Test", username="test_bot")
+            assert isinstance(method, GetUpdates)
+            polling.set()
+            await asyncio.Event().wait()
+
+        session.side_effect = transport
+        bot = Bot(token="123:" + "test", session=session)
+        dispatcher = Dispatcher()
+        monkeypatch.setattr(entry, "Bot", lambda _: bot)
+        monkeypatch.setattr(entry, "Dispatcher", lambda: dispatcher)
+        # The routing test attaches the command router to its own dispatcher.
+        monkeypatch.setattr(entry, "router", Router())
+        task = asyncio.create_task(entry.main())
+        try:
+            await asyncio.wait_for(polling.wait(), timeout=5)
+            await asyncio.wait_for(dispatcher.stop_polling(), timeout=5)
+            await asyncio.wait_for(task, timeout=5)
+        finally:
+            if not task.done():
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+        session.close.assert_awaited_once()
+
+    asyncio.run(exercise())
