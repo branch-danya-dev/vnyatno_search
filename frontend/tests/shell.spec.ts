@@ -68,7 +68,13 @@ test("Telegram SDK theme, safe area, stable viewport and authentication retry", 
       document.documentElement.style.setProperty('--tg-viewport-stable-height', '700px');
       document.documentElement.style.setProperty('--tg-safe-area-inset-top', '12px');
       document.documentElement.style.setProperty('--tg-content-safe-area-inset-top', '8px');
+      document.documentElement.style.setProperty('--tg-theme-bg-color', '#352049');
+      document.documentElement.style.setProperty('--tg-theme-button-color', '#ee00aa');
       window.Telegram = { WebApp: {
+        isVersionAtLeast() { return true },
+        setHeaderColor(color) { document.body.dataset.header = color },
+        setBackgroundColor(color) { document.body.dataset.background = color },
+        setBottomBarColor(color) { document.body.dataset.bottom = color },
         initData: 'signed-fixture', platform: 'android', colorScheme: 'dark',
         ready() { document.body.dataset.ready = 'yes' }, expand() {},
         onEvent(name, cb) { window.addEventListener(name, cb) },
@@ -86,6 +92,13 @@ test("Telegram SDK theme, safe area, stable viewport and authentication retry", 
   await page.goto("/");
   await expect(page.locator("body")).toHaveAttribute("data-ready", "yes");
   await expect(page.locator("html")).toHaveAttribute("data-telegram-theme", "dark");
+  const activeMode = page.getByRole("button", { pressed: true });
+  const activeTab = page.locator('[aria-current="page"] .nav-icon');
+  await expect(page.locator(".app")).toHaveCSS("background-color", "rgb(17, 17, 17)");
+  await expect(activeMode).toHaveCSS("background-color", "rgb(245, 245, 245)");
+  await expect(activeTab).toHaveCSS("background-color", "rgb(245, 245, 245)");
+  await expect(page.locator("body")).toHaveAttribute("data-header", "#111111");
+  await expect(page.locator("body")).toHaveAttribute("data-bottom", "#111111");
   await expect(page.locator(".app")).toHaveCSS("height", "700px");
   await expect(page.locator(".app")).toHaveCSS("padding-top", "20px");
   await page.evaluate(() => {
@@ -94,6 +107,12 @@ test("Telegram SDK theme, safe area, stable viewport and authentication retry", 
     window.dispatchEvent(new Event("themeChanged"));
   });
   await expect(page.locator("html")).toHaveAttribute("data-telegram-theme", "light");
+  await expect(page.locator(".app")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(activeMode).toHaveCSS("background-color", "rgb(17, 17, 17)");
+  await expect(activeTab).toHaveCSS("background-color", "rgb(17, 17, 17)");
+  await expect(page.locator("body")).toHaveAttribute("data-header", "#ffffff");
+  await expect(page.locator("body")).toHaveAttribute("data-background", "#ffffff");
+  await expect(page.locator("body")).toHaveAttribute("data-bottom", "#ffffff");
   await page.getByRole("button", { name: "Повторить" }).click();
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect.poll(() => requests).toBe(2);
@@ -109,4 +128,7 @@ test("ordinary browser follows system theme and keeps navigation available at 32
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Моё");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   await expect(page.getByRole("navigation")).toBeInViewport();
+  await expect(page.locator(".app")).toHaveCSS("background-color", "rgb(17, 17, 17)");
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(page.locator(".app")).toHaveCSS("background-color", "rgb(255, 255, 255)");
 });

@@ -1,13 +1,13 @@
 :root {
   color-scheme: light;
-  --canvas: #f6f7f5;
+  --canvas: #f5f5f5;
   --surface: #ffffff;
-  --ink: #202522;
-  --muted: #616963;
-  --rule: #dce1db;
-  --soft: #e9eee9;
-  --accent: #304d3e;
-  --on-accent: #fff;
+  --ink: #111111;
+  --muted: color-mix(in srgb, var(--ink) 66%, var(--surface));
+  --rule: color-mix(in srgb, var(--ink) 16%, var(--surface));
+  --soft: color-mix(in srgb, var(--ink) 7%, var(--surface));
+  accent-color: var(--ink);
+  -webkit-tap-highlight-color: rgb(128 128 128 / 25%);
   --gutter: clamp(16px, 5vw, 36px);
   --radius: 16px;
   --height: 100dvh;
@@ -20,25 +20,12 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-telegram-theme]) {
     color-scheme: dark;
-    --canvas: #151916;
-    --surface: #202521;
-    --ink: #f1f4ef;
-    --muted: #b1bbb2;
-    --rule: #374039;
-    --soft: #303a32;
-    --accent: #c4d9c9;
-    --on-accent: #17271c;
+    --canvas: #080808;
+    --surface: #111111;
+    --ink: #f5f5f5;
   }
 }
 :root[data-telegram-theme] {
-  --canvas: var(--tg-theme-secondary-bg-color, #f6f7f5);
-  --surface: var(--tg-theme-bg-color, #fff);
-  --ink: var(--tg-theme-text-color, #202522);
-  --muted: var(--tg-theme-hint-color, #616963);
-  --accent: var(--tg-theme-button-color, #304d3e);
-  --on-accent: var(--tg-theme-button-text-color, #fff);
-  --rule: color-mix(in srgb, var(--ink) 16%, var(--surface));
-  --soft: color-mix(in srgb, var(--ink) 7%, var(--surface));
   --height: var(--tg-viewport-stable-height, 100dvh);
   --top: calc(
     var(--tg-safe-area-inset-top, env(safe-area-inset-top, 0px)) +
@@ -59,12 +46,9 @@
 }
 :root[data-telegram-theme="dark"] {
   color-scheme: dark;
-  --canvas: var(--tg-theme-secondary-bg-color, #151916);
-  --surface: var(--tg-theme-bg-color, #202521);
-  --ink: var(--tg-theme-text-color, #f1f4ef);
-  --muted: var(--tg-theme-hint-color, #b1bbb2);
-  --accent: var(--tg-theme-button-color, #c4d9c9);
-  --on-accent: var(--tg-theme-button-text-color, #17271c);
+  --canvas: #080808;
+  --surface: #111111;
+  --ink: #f5f5f5;
 }
 * {
   box-sizing: border-box;
@@ -78,13 +62,20 @@ button,
 a {
   font: inherit;
 }
+a {
+  color: inherit;
+}
+::selection {
+  color: var(--surface);
+  background: var(--ink);
+}
 button {
   color: inherit;
   cursor: pointer;
 }
 button:focus-visible,
 a:focus-visible {
-  outline: 3px solid var(--accent);
+  outline: 3px solid var(--ink);
   outline-offset: 2px;
 }
 .app {
@@ -127,8 +118,8 @@ header {
   font-weight: 600;
 }
 .modes button[aria-pressed="true"] {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--ink);
+  color: var(--surface);
 }
 main {
   flex: 1;
@@ -155,7 +146,7 @@ h1 {
   height: 64px;
   border-radius: 20px;
   background: var(--soft);
-  color: var(--accent);
+  color: var(--ink);
 }
 h2 {
   margin: 18px 0 8px;
@@ -199,8 +190,8 @@ h2 {
   color: var(--ink);
 }
 .bottom-nav a[aria-current="page"] .nav-icon {
-  background: var(--soft);
-  color: var(--accent);
+  background: var(--ink);
+  color: var(--surface);
 }
 .notice,
 .app > [role="alert"] {
