@@ -8,18 +8,23 @@ export function AboutDialog({
   close,
   choose,
   title,
+  trigger,
 }: {
   close: () => void;
   choose: (mode: Mode) => void;
   title: string;
+  trigger: HTMLButtonElement | null;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
     dialog?.setAttribute("closedby", "any");
     dialog?.showModal();
-    return () => dialog?.close();
-  }, []);
+    return () => {
+      dialog?.close();
+      if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+    };
+  }, [trigger]);
   useTelegramBack(close, 3, true);
   return (
     <dialog

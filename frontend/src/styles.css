@@ -177,7 +177,7 @@ button:disabled,
   width: var(--control);
   height: var(--control);
   border: var(--border);
-  border-radius: 50%;
+  border-radius: var(--r-control);
 }
 .layout {
   display: grid;
@@ -233,6 +233,7 @@ button:disabled,
   font-size: var(--caption);
 }
 .page-heading .eyebrow {
+  line-height: 16px;
   margin-bottom: var(--s2);
 }
 .section-nav a {

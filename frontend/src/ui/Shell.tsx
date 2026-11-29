@@ -44,7 +44,7 @@ function SectionNav({ mode, layout }: { mode: Mode; layout: "side" | "bottom" })
   );
 }
 
-function EditorialRail({ open }: { open: () => void }) {
+function EditorialRail({ open }: { open: (button: HTMLButtonElement) => void }) {
   return (
     <aside className="editorial-rail">
       <div className="rail-inner">
@@ -62,7 +62,7 @@ function EditorialRail({ open }: { open: () => void }) {
             <br />
             которое имеет смысл.
           </p>
-          <button className="button quiet" type="button" onClick={open}>
+          <button className="button quiet" type="button" onClick={(event) => open(event.currentTarget)}>
             Найти своё <Icon name="arrow" />
           </button>
         </div>
@@ -98,6 +98,11 @@ export function Shell({
   const title = personalProfile ? "Мой профиль" : section.title;
   const isProfile = personalProfile || (mode === "work" && section.slug === "profile");
   const [dialog, setDialog] = useState("");
+  const dialogTrigger = useRef<HTMLButtonElement | null>(null);
+  function openDialog(title: string, trigger: HTMLButtonElement) {
+    dialogTrigger.current = trigger;
+    setDialog(title);
+  }
   const scroller = useRef<HTMLDivElement>(null);
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -137,7 +142,7 @@ export function Shell({
               <button
                 type="button"
                 className="button quiet about-link"
-                onClick={() => setDialog("О приложении")}
+                onClick={(event) => openDialog("О приложении", event.currentTarget)}
               >
                 Как это работает <span aria-hidden="true">↗</span>
               </button>
@@ -161,7 +166,7 @@ export function Shell({
                 <button
                   type="button"
                   className="button quiet"
-                  onClick={() => setDialog("О приложении")}
+                  onClick={(event) => openDialog("О приложении", event.currentTarget)}
                 >
                   О проекте ↗
                 </button>
@@ -210,11 +215,11 @@ export function Shell({
               </>
             )}
           </main>
-          <EditorialRail open={() => setDialog("внятно")} />
+          <EditorialRail open={(button) => openDialog("внятно", button)} />
         </div>
       </div>
       <SectionNav mode={mode} layout="bottom" />
-      {dialog && <AboutDialog title={dialog} close={() => setDialog("")} choose={choose} />}
+      {dialog && <AboutDialog trigger={dialogTrigger.current} title={dialog} close={() => setDialog("")} choose={choose} />}
     </>
   );
 }

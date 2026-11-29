@@ -32,6 +32,7 @@ jobs:
         run: |
           mkdir -p .reference
           gh api repos/$GITHUB_REPOSITORY/git/blobs/70262ce9f3cb8a9f23b4cb438f83e0c48e4e9232 --jq .content | base64 -d > .reference/index.html
+          sed -i 's|</br>||g' .reference/index.html
           npm install --no-save --package-lock=false @tailwindcss/cli@4 tailwindcss@4
           cp node_modules/@fontsource-variable/manrope/files/manrope-{cyrillic,latin}-wght-normal.woff2 .reference/
           cat > .reference/source.css <<'CSS'
