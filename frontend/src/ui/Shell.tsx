@@ -62,7 +62,11 @@ function EditorialRail({ open }: { open: (button: HTMLButtonElement) => void }) 
             <br />
             которое имеет смысл.
           </p>
-          <button className="button quiet" type="button" onClick={(event) => open(event.currentTarget)}>
+          <button
+            className="button quiet"
+            type="button"
+            onClick={(event) => open(event.currentTarget)}
+          >
             Найти своё <Icon name="arrow" />
           </button>
         </div>
@@ -219,7 +223,14 @@ export function Shell({
         </div>
       </div>
       <SectionNav mode={mode} layout="bottom" />
-      {dialog && <AboutDialog trigger={dialogTrigger.current} title={dialog} close={() => setDialog("")} choose={choose} />}
+      {dialog && (
+        <AboutDialog
+          trigger={dialogTrigger.current}
+          title={dialog}
+          close={() => setDialog("")}
+          choose={choose}
+        />
+      )}
     </>
   );
 }
