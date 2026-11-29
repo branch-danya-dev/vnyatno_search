@@ -5,12 +5,11 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from starlette.concurrency import run_in_threadpool
 
-from app.api.profile import router as profile_router
-from app.db.migrate import migrate
-
 from app.api.errors import install_error_handlers
+from app.api.profile import router as profile_router
 from app.api.routes import router
 from app.core.config import get_settings
+from app.db.migrate import migrate
 
 logger = logging.getLogger("uvicorn.error")
 

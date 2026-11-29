@@ -18,7 +18,7 @@ def get_profile(owner: Owner) -> ProfileResult:
         profile = fetch_profile(owner.id)
     except OperationalError:
         raise ApiError(503, "profile_unavailable", "Профиль временно недоступен.") from None
-    return ProfileResult(profile=profile, suggested_name=owner.name[:LIMITS.name])
+    return ProfileResult(profile=profile, suggested_name=owner.name[: LIMITS.name])
 
 
 @router.put("/profile")
@@ -27,4 +27,4 @@ def put_profile(owner: Owner, value: Profile) -> ProfileResult:
         save_profile(owner.id, value)
     except OperationalError:
         raise ApiError(503, "profile_unavailable", "Профиль временно недоступен.") from None
-    return ProfileResult(profile=value, suggested_name=owner.name[:LIMITS.name])
+    return ProfileResult(profile=value, suggested_name=owner.name[: LIMITS.name])

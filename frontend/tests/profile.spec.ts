@@ -1,19 +1,24 @@
-import { expect, test, type BrowserContext, type Route } from "@playwright/test";
+import { type BrowserContext, expect, type Route, test } from "@playwright/test";
 import type { Profile } from "../src/profile/model";
 
 const limits = { name: 80, headline: 140, about: 2000, skills: 20, skill: 40, city: 100 };
 const example: Profile = {
-  name: "Анна Тестова", headline: "Сервис-менеджер", about: "Развиваю поддержку рабочих мест.",
-  city: "Казань", skills: ["Управление сервисом", "SQL"],
+  name: "Анна Тестова",
+  headline: "Сервис-менеджер",
+  about: "Развиваю поддержку рабочих мест.",
+  city: "Казань",
+  skills: ["Управление сервисом", "SQL"],
 };
 
 async function telegram(context: BrowserContext, theme: "light" | "dark" = "light") {
-  await context.route("https://telegram.org/js/**", (route) => route.fulfill({
-    contentType: "application/javascript",
-    body: `window.Telegram = { WebApp: { initData: 'profile-fixture', platform: 'android',
+  await context.route("https://telegram.org/js/**", (route) =>
+    route.fulfill({
+      contentType: "application/javascript",
+      body: `window.Telegram = { WebApp: { initData: 'profile-fixture', platform: 'android',
       colorScheme: '${theme}', isVersionAtLeast() { return false }, ready() {}, expand() {},
       onEvent() {}, offEvent() {} } };`,
-  }));
+    }),
+  );
   await context.route("**/api/v1/auth/telegram", (r) => r.fulfill({ json: { verified: true } }));
 }
 
@@ -53,7 +58,10 @@ test("create, reopen in hire mode, cancel and save edits", async ({ context, pag
   const next = await context.newPage();
   await next.goto("/hire/my");
   await next.getByRole("link", { name: "Мой профиль" }).click();
-  await expect(next.getByRole("button", { name: "Ищу специалистов" })).toHaveAttribute("aria-pressed", "true");
+  await expect(next.getByRole("button", { name: "Ищу специалистов" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await expect(next.getByText(example.name)).toBeVisible();
   await next.getByRole("button", { name: "Редактировать" }).click();
   await next.getByLabel(/^Имя/).fill("Отменено");
@@ -90,13 +98,21 @@ test("field limits, network retry and duplicate submission", async ({ context, p
   await expect(page.getByRole("alert")).toContainText("140");
   expect(api.writes).toBe(0);
   await title.fill("Аналитик");
-  api.onPut = async (route) => { await route.abort(); return true; };
+  api.onPut = async (route) => {
+    await route.abort();
+    return true;
+  };
   await save.click();
   await expect(page.getByRole("alert")).toContainText("соединение");
   await expect(title).toHaveValue("Аналитик");
   let release = () => {};
-  const gate = new Promise<void>((resolve) => { release = resolve; });
-  api.onPut = async () => { await gate; return false; };
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  api.onPut = async () => {
+    await gate;
+    return false;
+  };
   await save.click();
   await expect(page.getByRole("button", { name: "Сохранение…" })).toBeDisabled();
   await page.locator("form").evaluate((form) => (form as HTMLFormElement).requestSubmit());
@@ -125,7 +141,9 @@ for (const theme of ["light", "dark"] as const) {
 
 test("opening the shell outside Telegram does not request a private profile", async ({ page }) => {
   const requests: string[] = [];
-  page.on("request", (req) => { if (req.url().includes("/me/profile")) requests.push(req.url()); });
+  page.on("request", (req) => {
+    if (req.url().includes("/me/profile")) requests.push(req.url());
+  });
   await page.route("https://telegram.org/js/**", (route) => route.fulfill({ body: "" }));
   await page.goto("/work/profile");
   await expect(page.getByRole("heading", { name: "Откройте профиль в Telegram" })).toBeVisible();

@@ -30,7 +30,10 @@ export function withSkill(skills: string[], input: string) {
 export function validate(profile: Profile, limits: ProfileLimits): string {
   if (!profile.name || !profile.headline) return "Заполните имя и профессиональный заголовок.";
   for (const [key, label] of [
-    ["name", "Имя"], ["headline", "Профессиональный заголовок"], ["about", "О себе"], ["city", "Город"],
+    ["name", "Имя"],
+    ["headline", "Профессиональный заголовок"],
+    ["about", "О себе"],
+    ["city", "Город"],
   ] as const) {
     if ([...profile[key]].length > limits[key]) return `${label}: до ${limits[key]} символов.`;
   }

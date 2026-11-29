@@ -25,7 +25,9 @@ def verified_fields(raw: str, settings: Settings) -> dict[str, str]:
     if not token:
         raise ApiError(503, "auth_unavailable", "Проверка Telegram временно недоступна.")
     try:
-        return verify_init_data(raw, token, now=int(time.time()), ttl=settings.init_data_ttl_seconds)
+        return verify_init_data(
+            raw, token, now=int(time.time()), ttl=settings.init_data_ttl_seconds
+        )
     except InvalidInitData:
         raise unauthorized() from None
 

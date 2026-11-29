@@ -63,9 +63,15 @@ VALUE = {"name": "Ирина", "headline": "Аналитик", "skills": ["SQL",
 @pytest.mark.parametrize(
     "credentials",
     [
-        {}, {"Authorization": "tma invalid"},
-        headers({"id": 12}, age=600), headers(), headers({}), headers({"id": True}),
-        headers({"id": -1}), headers({"id": "123"}), headers({"id": 2**52}),
+        {},
+        {"Authorization": "tma invalid"},
+        headers({"id": 12}, age=600),
+        headers(),
+        headers({}),
+        headers({"id": True}),
+        headers({"id": -1}),
+        headers({"id": "123"}),
+        headers({"id": 2**52}),
         {k: v.replace("%3A+15", "%3A+16") for k, v in headers({"id": 15}).items()},
     ],
 )
@@ -81,11 +87,17 @@ async def test_unauthorized_read_and_write(client, credentials):
 @pytest.mark.parametrize(
     "patch",
     [
-        {"name": "  "}, {"headline": " "}, {"name": "x" * (LIMITS.name + 1)},
-        {"about": "x" * (LIMITS.about + 1)}, {"city": "x" * (LIMITS.city + 1)},
-        {"headline": "x" * (LIMITS.headline + 1)}, {"skills": ["x" * (LIMITS.skill + 1)]},
-        {"skills": [str(i) for i in range(LIMITS.skills + 1)]}, {"telegram_id": 11},
-        {"city": "invalid\x00"}, {"skills": [False]},
+        {"name": "  "},
+        {"headline": " "},
+        {"name": "x" * (LIMITS.name + 1)},
+        {"about": "x" * (LIMITS.about + 1)},
+        {"city": "x" * (LIMITS.city + 1)},
+        {"headline": "x" * (LIMITS.headline + 1)},
+        {"skills": ["x" * (LIMITS.skill + 1)]},
+        {"skills": [str(i) for i in range(LIMITS.skills + 1)]},
+        {"telegram_id": 11},
+        {"city": "invalid\x00"},
+        {"skills": [False]},
     ],
 )
 async def test_profile_validation(client, patch):

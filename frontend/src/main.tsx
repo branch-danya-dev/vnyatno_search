@@ -29,7 +29,10 @@ createRoot(root).render(
               />
             )),
           )}
-          <Route path="/hire/my/profile" element={<Shell mode="hire" section={hireMy} personalProfile />} />
+          <Route
+            path="/hire/my/profile"
+            element={<Shell mode="hire" section={hireMy} personalProfile />}
+          />
           <Route path="*" element={<Resume />} />
         </Routes>
       </div>
