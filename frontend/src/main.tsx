@@ -5,7 +5,10 @@ import { hireMy, pathFor, sections } from "./navigation/sections";
 import { TelegramStatus } from "./telegram/TelegramStatus";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 import { Shell } from "./ui/Shell";
+import "@fontsource-variable/manrope/cyrillic.css";
+import "@fontsource-variable/manrope/latin.css";
 import "./styles.css";
+import { fitViewport } from "./telegram/viewport";
 
 function Resume() {
   return <Navigate replace to={lastPath()} />;
@@ -13,6 +16,9 @@ function Resume() {
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing application root");
+
+const stopViewport = fitViewport();
+if (import.meta.hot) import.meta.hot.dispose(stopViewport);
 
 createRoot(root).render(
   <ErrorBoundary>

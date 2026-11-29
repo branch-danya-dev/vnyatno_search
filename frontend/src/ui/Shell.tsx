@@ -1,95 +1,92 @@
-import { useEffect } from "react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { lastPath, remember } from "../navigation/history";
 import { type Mode, modes, pathFor, type Section, sections } from "../navigation/sections";
 import { ProfilePage } from "../profile/ProfilePage";
+import { useTelegramBack } from "../telegram/useTelegramBack";
+import { AboutDialog } from "./AboutDialog";
+import { CatalogControls } from "./CatalogControls";
+import { EmptyState } from "./EmptyState";
+import { Fluid } from "./Fluid";
+import { Icon } from "./Icon";
 
-function ModeSwitch({ mode }: { mode: Mode }) {
-  const navigate = useNavigate();
-  return (
-    <fieldset className="modes" aria-label="Режим использования">
-      {(["work", "hire"] as const).map((option) => (
-        <button
-          type="button"
-          key={option}
-          aria-pressed={option === mode}
-          onClick={() => {
-            if (option !== mode) navigate(lastPath(option));
-          }}
-        >
-          {modes[option]}
-        </button>
-      ))}
-    </fieldset>
-  );
+function ModeSwitch({ mode, choose }: { mode: Mode; choose: (mode: Mode) => void }) {
+  return <fieldset className="modes" data-mode={mode} aria-label="Режим использования">
+    {(["work","hire"] as const).map((option) => <button type="button" key={option}
+      aria-pressed={mode === option} onClick={() => choose(option)}>{modes[option]}</button>)}
+  </fieldset>;
 }
 
-function BottomNav({ mode }: { mode: Mode }) {
-  return (
-    <nav aria-label="Разделы приложения" className="bottom-nav">
-      {sections[mode].map((section) => (
-        <NavLink
-          key={section.slug}
-          end={mode !== "hire" || section.slug !== "my"}
-          to={pathFor(mode, section)}
-        >
-          <span className="nav-icon">
-            <section.icon size={21} aria-hidden="true" />
-          </span>
-          <span>{section.title}</span>
-        </NavLink>
-      ))}
-    </nav>
-  );
+function SectionNav({ mode, layout }: { mode: Mode; layout: "side" | "bottom" }) {
+  return <nav className={`section-nav ${layout}-nav`} aria-label="Разделы приложения">
+    {sections[mode].map((section) => <NavLink key={section.slug}
+      end={mode !== "hire" || section.slug !== "my"} to={pathFor(mode, section)}>
+      <Icon name={section.icon} /><span>{section.title}</span>
+    </NavLink>)}
+  </nav>;
 }
 
-export function Shell({
-  mode,
-  section,
-  personalProfile = false,
-}: {
-  mode: Mode;
-  section: Section;
-  personalProfile?: boolean;
-}) {
+function EditorialRail({ open }: { open: () => void }) {
+  return <aside className="editorial-rail"><div className="rail-inner">
+    <div className="editorial-card"><Fluid /><p className="editorial-title">Притягивается<br />то, что твоё.</p>
+    <p>Не просто работа.<br />Люди, идеи и дело,<br />которое имеет смысл.</p>
+    <button className="button quiet" type="button" onClick={open}>Найти своё <Icon name="arrow" /></button></div>
+    <div className="principle"><p className="eyebrow">НАШ ПРИНЦИП</p><p>Зарплата — сразу.<br />Условия — открыто.<br />Общение — на равных.</p>
+    <p className="rail-footer">Меньше неопределённости.<br />Больше внятного.</p></div>
+  </div></aside>;
+}
+
+export function Shell({ mode, section, personalProfile = false }: { mode: Mode; section: Section; personalProfile?: boolean }) {
   const title = personalProfile ? "Мой профиль" : section.title;
   const isProfile = personalProfile || (mode === "work" && section.slug === "profile");
+  const [dialog, setDialog] = useState("");
+  const scroller = useRef<HTMLDivElement>(null);
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const first = pathFor(mode, sections[mode][0]);
+  const profilePath = mode === "work" ? "/work/profile" : "/hire/my/profile";
+  const isSaved = section.slug === "my" && !personalProfile;
+  const choose = (next: Mode) => { setDialog(""); if (next !== mode) navigate(lastPath(next)); };
+  const hasHistory = (window.history.state?.idx ?? 0) > 0;
+  useTelegramBack(() => {
+    if (personalProfile) navigate("/hire/my", { replace: true });
+    else if (hasHistory) navigate(-1);
+    else navigate(first, { replace: true });
+  }, 1, personalProfile || pathname !== first || hasHistory);
   useEffect(() => {
     remember(mode, section.slug);
     document.title = `${title} · внятно`;
+    scroller.current?.scrollTo(0, 0);
   }, [mode, section, title]);
-
-  return (
-    <>
-      <header>
-        <span className="brand">внятно</span>
-        <ModeSwitch mode={mode} />
-      </header>
-      <main id="content">
-        {personalProfile && (
-          <Link className="profile-link" to="/hire/my">
-            ← Моё
-          </Link>
-        )}
-        <h1>{title}</h1>
-        {mode === "hire" && section.slug === "my" && !personalProfile && (
-          <Link className="profile-link" to="/hire/my/profile">
-            Мой профиль
-          </Link>
-        )}
-        {isProfile ? (
-          <ProfilePage />
-        ) : (
-          <section className="empty" aria-label={section.empty}>
-            <span className="empty-icon">
-              <section.icon size={32} strokeWidth={1.5} aria-hidden="true" />
-            </span>
-            <h2>{section.empty}</h2>
-            <p>{section.description}</p>
-          </section>
-        )}
-      </main>
-      <BottomNav mode={mode} />
-    </>
-  );
+  return <>
+    <div className="scroll-area" ref={scroller}>
+      <header className="app-header"><div className="header-inner">
+        <Link className="brand" aria-label="внятно — главная" to={first}>внятно<span aria-hidden="true" /></Link>
+        <span className="header-motto">Возможности притягиваются.</span>
+        <div className="header-actions"><button type="button" className="button quiet about-link" onClick={() => setDialog("О приложении")}>Как это работает <span aria-hidden="true">↗</span></button>
+        <Link className="account" aria-label="Открыть личный профиль" to={profilePath}><Icon name="user" /></Link></div>
+      </div></header>
+      <div className="layout">
+        <aside className="left-rail"><div className="rail-inner"><p className="eyebrow">Твоё пространство</p>
+          <SectionNav mode={mode} layout="side" /><div className="side-note"><strong>Без лишних условностей.</strong><p>Только люди, их дело<br/>и понятные условия.</p>
+          <button type="button" className="button quiet" onClick={() => setDialog("О приложении")}>О проекте ↗</button></div></div></aside>
+        <main id="content"><ModeSwitch mode={mode} choose={choose} />
+          {personalProfile && <Link className="button quiet return-link" to="/hire/my">← Моё</Link>}
+          <div className="page-heading"><p className="eyebrow">{section.slug === "feed" ? "Новая работа начинается с ясности" : "Профессиональное пространство"}</p>
+          {!isProfile && <h1>{section.heading ?? title}</h1>}</div>
+          {isProfile ? <ProfilePage title={title} /> : <>
+            <CatalogControls slug={section.slug} hiring={mode === "hire"} />
+            {isSaved && mode === "hire" && <Link className="button outline profile-link" to={profilePath}>Мой профиль <Icon name="arrow" /></Link>}
+            <EmptyState title={isSaved ? "Сохраните то, к чему хочется вернуться" : section.empty}
+              action={isSaved && <Link className="button outline" to={first}>{mode === "work" ? "К предложениям" : "К специалистам"} <Icon name="arrow" /></Link>}>
+              {isSaved ? "Возможности ещё притянутся." : section.description}
+            </EmptyState>
+          </>}
+        </main>
+        <EditorialRail open={() => setDialog("внятно")} />
+      </div>
+    </div>
+    <SectionNav mode={mode} layout="bottom" />
+    {dialog && <AboutDialog title={dialog} close={() => setDialog("")} choose={choose} />}
+  </>;
 }

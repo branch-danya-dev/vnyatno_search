@@ -1,16 +1,14 @@
-import { MapPin } from "lucide-react";
 import type { Profile } from "./model";
 
 export function ProfileCard({ profile, edit }: { profile: Profile; edit: () => void }) {
   return (
     <article className="profile-card" aria-label="Моя карточка">
       <div className="profile-intro">
-        <p className="profile-privacy">Личный черновик · Видно только вам</p>
-        <h2>{profile.name}</h2>
-        <p className="profile-headline">{profile.headline}</p>
+        <h1>{profile.name}</h1>
+        <div className="identity"><span className="initials" aria-hidden="true">{profile.name.trim().split(/\s+/u).slice(0, 2).map((part) => [...part][0]).join("").toUpperCase()}</span>
+        <div><p className="profile-headline">{profile.headline}</p><p className="profile-privacy">Личный черновик · Видно только вам</p></div></div>
         {profile.city && (
           <p className="profile-city">
-            <MapPin size={16} aria-hidden="true" />
             {profile.city}
           </p>
         )}

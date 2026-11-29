@@ -23,11 +23,11 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run build
-      - run: npx --no-install playwright install --with-deps chromium
+      - run: npx --no-install playwright install --with-deps chromium webkit
       - run: npm test
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: profile-mobile-previews
+          name: ui-01-previews
           path: frontend/test-results/**/*.png
           if-no-files-found: error
 

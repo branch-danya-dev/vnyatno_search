@@ -1,4 +1,4 @@
-name: Prepare design resources
+name: Prepare design comparison
 on:
   push:
     branches: [feature/ui-01-design-integration]
@@ -13,28 +13,29 @@ jobs:
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: 24
-      - name: Lock the self-hosted typeface
+      - run: npm ci
+        working-directory: frontend
+      - name: Format changed UI and build preview
         working-directory: frontend
         run: |
-          npm ci
-          npm install --save-exact @fontsource-variable/manrope
+          npm run format
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package.json package-lock.json
-          if ! git diff --cached --quiet; then git commit -m "Lock self-hosted Manrope with Cyrillic and Latin subsets"; git push; fi
-      - name: Prepare offline renderer for comparison with the local Figma export
-        working-directory: frontend
+          git add src tests
+          if ! git diff --cached --quiet; then git commit -m "Format integrated frontend and browser checks"; git push; fi
+          npm run build
+      - name: Make offline reference tools and production assets available for visual review
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          npm install --no-save --package-lock=false esbuild @tailwindcss/browser@4
-          printf '%s\n' 'import React from "react"; import {createRoot} from "react-dom/client"; window.React=React; window.mountDesign=(C)=>createRoot(document.getElementById("root")).render(React.createElement(C));' > preview-entry.js
-          ./node_modules/.bin/esbuild preview-entry.js --bundle --minify --define:process.env.NODE_ENV='"production"' --outfile="$RUNNER_TEMP/react.js"
-          cp node_modules/@tailwindcss/browser/dist/index.global.js "$RUNNER_TEMP/tailwind.js"
-          cp node_modules/@fontsource-variable/manrope/files/manrope-{cyrillic,latin}-wght-normal.woff2 "$RUNNER_TEMP"
           cd "$RUNNER_TEMP"
-          tar czf preview-tooling.tar.gz react.js tailwind.js *.woff2
-          split -b 24000 -d preview-tooling.tar.gz runtime-part-
-          for part in runtime-part-*; do
-            jq -n --arg content "$(base64 -w0 "$part")" '{content:$content,encoding:"base64"}' | gh api --method POST "repos/$GITHUB_REPOSITORY/git/blobs" --input - --jq '"preview-part " + .sha'
+          for sha in 17f4114dbc1df116dc4825aff7364c06fb757b89 9bd5c92845724fee2e599fc527103be419581874 adb4139a5c5dbea18d4c9cb9344bd3e8402e632c 2085049157968531817d29711b33b21d82670f61 1824a65da15a6a5395b9ea314226049aff79e630 63377d0fba40680b5dc809ce4f8fbf702273a3e0 1a27efe6f965c36fa04beb25de6138505012aced ac1b3b13d0c1089c53438ff4c48843f4cd3aa977; do
+            gh api "repos/$GITHUB_REPOSITORY/git/blobs/$sha" --jq .content | base64 -d >> tooling.tar.gz
+          done
+          tar -C "$GITHUB_WORKSPACE/frontend/dist" -czf production.tar.gz .
+          for name in tooling production; do
+            split -b 22000 -d "$name.tar.gz" "$name-part-"
+            for part in "$name"-part-*; do
+              jq -n --arg content "$(base64 -w0 "$part")" '{content:$content,encoding:"utf-8"}' | gh api --method POST "repos/$GITHUB_REPOSITORY/git/blobs" --input - --jq "\"offline-$name \" + .sha"
+            done
           done
