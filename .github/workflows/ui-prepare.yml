@@ -1,0 +1,40 @@
+name: Prepare design resources
+on:
+  push:
+    branches: [feature/ui-01-design-integration]
+    paths: [.github/workflows/ui-prepare.yml]
+permissions:
+  contents: write
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+      - name: Lock the self-hosted typeface
+        working-directory: frontend
+        run: |
+          npm ci
+          npm install --save-exact @fontsource-variable/manrope
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          if ! git diff --cached --quiet; then git commit -m "Lock self-hosted Manrope with Cyrillic and Latin subsets"; git push; fi
+      - name: Prepare offline renderer for comparison with the local Figma export
+        working-directory: frontend
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          npm install --no-save --package-lock=false esbuild @tailwindcss/browser@4
+          printf '%s\n' 'import React from "react"; import {createRoot} from "react-dom/client"; window.React=React; window.mountDesign=(C)=>createRoot(document.getElementById("root")).render(React.createElement(C));' > preview-entry.js
+          ./node_modules/.bin/esbuild preview-entry.js --bundle --minify --define:process.env.NODE_ENV='"production"' --outfile="$RUNNER_TEMP/react.js"
+          cp node_modules/@tailwindcss/browser/dist/index.global.js "$RUNNER_TEMP/tailwind.js"
+          cp node_modules/@fontsource-variable/manrope/files/manrope-{cyrillic,latin}-wght-normal.woff2 "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP"
+          tar czf preview-tooling.tar.gz react.js tailwind.js *.woff2
+          split -b 24000 -d preview-tooling.tar.gz runtime-part-
+          for part in runtime-part-*; do
+            jq -n --arg content "$(base64 -w0 "$part")" '{content:$content,encoding:"base64"}' | gh api --method POST "repos/$GITHUB_REPOSITORY/git/blobs" --input - --jq '"preview-part " + .sha'
+          done
