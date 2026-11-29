@@ -15,7 +15,7 @@ export const hireMy: Section = {
   slug: "my",
   title: "Моё",
   icon: "bookmark",
-    heading: "Всё, что откликнулось.",
+  heading: "Всё, что откликнулось.",
   empty: "Пока ничего не сохранено",
   description: "Здесь будут специалисты, к которым вы захотите вернуться.",
 };
@@ -42,7 +42,7 @@ export const sections: Record<Mode, readonly Section[]> = {
       slug: "my",
       title: "Моё",
       icon: "bookmark",
-    heading: "Всё, что откликнулось.",
+      heading: "Всё, что откликнулось.",
       empty: "Пока ничего не сохранено",
       description: "Здесь будут предложения, к которым вы захотите вернуться.",
     },

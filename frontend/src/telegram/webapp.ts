@@ -1,5 +1,10 @@
 interface WebApp {
-  BackButton?: { onClick(cb: () => void): void; offClick(cb: () => void): void; show(): void; hide(): void };
+  BackButton?: {
+    onClick(cb: () => void): void;
+    offClick(cb: () => void): void;
+    show(): void;
+    hide(): void;
+  };
   initData: string;
   platform: string;
   colorScheme: "light" | "dark";

@@ -1,23 +1,126 @@
-.profile-card, .profile-form { margin-top: var(--s6); overflow-wrap: anywhere; }
-.profile-card { display: grid; gap: var(--s7); justify-items: start; }
-.profile-card:has(h1) { margin-top: 0; }
-.profile-intro { width: 100%; }
-.identity { display: flex; gap: var(--s4); align-items: center; margin-top: var(--s7); }
-.initials { flex: none; display: grid; place-items: center; width: 80px; height: 80px; border-radius: 50%; background: var(--line); font-size: var(--dialog-title); }
-.profile-headline { color: var(--ink); font-size: var(--lead); font-weight: 600; }
-.profile-privacy, .profile-city, .profile-form label span { color: var(--body-text); font-size: var(--small); }
-.profile-city, .profile-privacy { margin-top: var(--s2); }
-.profile-card section { width: 100%; border-top: var(--border); padding-top: var(--s5); }
-.profile-card h3 { font-size: var(--section); }
-.profile-about { margin-top: var(--s3); white-space: pre-wrap; line-height: 1.75; color: var(--body-text); font-size: var(--small); }
-.profile-form fieldset { min-width: 0; border: 0; padding: 0; margin: var(--s6) 0 0; display: grid; gap: var(--s5); }
-.profile-form label { display: block; font-size: var(--small); font-weight: 600; }
-.profile-form label span { font-weight: 400; font-size: var(--caption); }
-.profile-form input, .profile-form textarea { display: block; width: 100%; min-height: var(--field); margin-top: var(--s2); padding: var(--s3); font-size: var(--body); font-weight: 400; }
-.profile-form textarea { resize: vertical; }
-.skill-entry, .profile-actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
-.skill-entry { margin-top: var(--s2); }
-.skill-entry input { flex: 1; min-width: 6ch; margin: 0; }
-.skill-list { display: flex; flex-wrap: wrap; gap: var(--s2); list-style: none; padding: 0; margin: var(--s3) 0 0; }
-.skill-list li { max-width: 100%; background: var(--soft); color: var(--body-text); border-radius: var(--r-tag); padding: 6px 10px; font-size: var(--caption); }
-.skill-list button { min-height: 32px; overflow-wrap: anywhere; }
+.profile-card,
+.profile-form {
+  margin-top: var(--s6);
+  overflow-wrap: anywhere;
+}
+.profile-card {
+  display: grid;
+  gap: var(--s7);
+  justify-items: start;
+}
+.profile-card:has(h1) {
+  margin-top: 0;
+}
+.profile-intro {
+  width: 100%;
+}
+.identity {
+  display: flex;
+  gap: var(--s4);
+  align-items: center;
+  margin-top: var(--s7);
+}
+.initials {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background: var(--line);
+  font-size: var(--dialog-title);
+}
+.profile-headline {
+  color: var(--ink);
+  font-size: var(--lead);
+  font-weight: 600;
+}
+.profile-privacy,
+.profile-city,
+.profile-form label span {
+  color: var(--body-text);
+  font-size: var(--small);
+}
+.profile-city,
+.profile-privacy {
+  margin-top: var(--s2);
+}
+.profile-card section {
+  width: 100%;
+  border-top: var(--border);
+  padding-top: var(--s5);
+}
+.profile-card h3 {
+  font-size: var(--section);
+}
+.profile-about {
+  margin-top: var(--s3);
+  white-space: pre-wrap;
+  line-height: 1.75;
+  color: var(--body-text);
+  font-size: var(--small);
+}
+.profile-form fieldset {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: var(--s6) 0 0;
+  display: grid;
+  gap: var(--s5);
+}
+.profile-form label {
+  display: block;
+  font-size: var(--small);
+  font-weight: 600;
+}
+.profile-form label span {
+  font-weight: 400;
+  font-size: var(--caption);
+}
+.profile-form input,
+.profile-form textarea {
+  display: block;
+  width: 100%;
+  min-height: var(--field);
+  margin-top: var(--s2);
+  padding: var(--s3);
+  font-size: var(--body);
+  font-weight: 400;
+}
+.profile-form textarea {
+  resize: vertical;
+}
+.skill-entry,
+.profile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.skill-entry {
+  margin-top: var(--s2);
+}
+.skill-entry input {
+  flex: 1;
+  min-width: 6ch;
+  margin: 0;
+}
+.skill-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  list-style: none;
+  padding: 0;
+  margin: var(--s3) 0 0;
+}
+.skill-list li {
+  max-width: 100%;
+  background: var(--soft);
+  color: var(--body-text);
+  border-radius: var(--r-tag);
+  padding: 6px 10px;
+  font-size: var(--caption);
+}
+.skill-list button {
+  min-height: 32px;
+  overflow-wrap: anywhere;
+}

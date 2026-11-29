@@ -5,10 +5,14 @@ export function fitViewport() {
   if (!viewport) return () => {};
   const root = document.documentElement;
   function update() {
-    if (viewport && viewport.scale === 1) root.style.setProperty("--visible-height", `${viewport.height}px`);
+    if (viewport && viewport.scale === 1)
+      root.style.setProperty("--visible-height", `${viewport.height}px`);
     else root.style.removeProperty("--visible-height");
   }
   update();
   viewport.addEventListener("resize", update);
-  return () => { viewport.removeEventListener("resize", update); root.style.removeProperty("--visible-height"); };
+  return () => {
+    viewport.removeEventListener("resize", update);
+    root.style.removeProperty("--visible-height");
+  };
 }
