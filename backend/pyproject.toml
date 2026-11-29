@@ -2,7 +2,7 @@
 name = "vnyatno-backend"
 version = "0.1.0"
 requires-python = ">=3.12,<3.13"
-dependencies = ["fastapi", "uvicorn", "pydantic-settings"]
+dependencies = ["fastapi", "uvicorn", "pydantic-settings", "psycopg[binary]>=3.2,<4"]
 
 [dependency-groups]
 dev = ["httpx", "pytest", "ruff"]

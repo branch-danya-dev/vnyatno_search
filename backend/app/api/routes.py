@@ -1,12 +1,10 @@
-import time
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.api.errors import ApiError
+from app.api.identity import verified_fields
 from app.core.config import Settings, get_settings
-from app.core.telegram import InvalidInitData, verify_init_data
 
 router = APIRouter(prefix="/api/v1")
 
@@ -31,13 +29,5 @@ def health() -> Health:
 
 @router.post("/auth/telegram", response_model=Verification)
 def verify(credentials: TelegramCredentials, settings: Annotated[Settings, Depends(get_settings)]):
-    token = settings.bot_token.get_secret_value() if settings.bot_token else ""
-    if not token:
-        raise ApiError(503, "auth_unavailable", "Проверка Telegram временно недоступна.")
-    try:
-        verify_init_data(
-            credentials.init_data, token, now=int(time.time()), ttl=settings.init_data_ttl_seconds
-        )
-    except InvalidInitData:
-        raise ApiError(401, "invalid_init_data", "Откройте приложение заново в Telegram.") from None
+    verified_fields(credentials.init_data, settings)
     return Verification()

@@ -1,4 +1,4 @@
-name: M0 checks
+name: Project checks
 on:
   pull_request:
   push:
@@ -25,6 +25,11 @@ jobs:
       - run: npm run build
       - run: npx --no-install playwright install --with-deps chromium
       - run: npm test
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: profile-mobile-previews
+          path: frontend/test-results/**/*.png
+          if-no-files-found: error
 
   python:
     strategy:
@@ -43,6 +48,25 @@ jobs:
       - uses: astral-sh/setup-uv@v10.4.0
         with:
           version: "0.13.9"
+      - name: Start isolated PostgreSQL for backend integration tests
+        if: matrix.component == 'backend'
+        run: |
+          password=$(openssl rand -hex 24)
+          echo "::add-mask::$password"
+          docker run --detach --name profile-tests -p 127.0.0.1:5432:5432 \
+            -e POSTGRES_PASSWORD="$password" -e POSTGRES_DB=profile_test \
+            --health-cmd='pg_isready -U postgres -d profile_test' --health-interval=1s \
+            --health-timeout=3s --health-retries=45 postgres:18-alpine
+          for i in {1..60}; do
+            if [ "$(docker inspect -f '{{.State.Health.Status}}' profile-tests)" = healthy ]; then break; fi
+            sleep 1
+          done
+          test "$(docker inspect -f '{{.State.Health.Status}}' profile-tests)" = healthy
+          echo "PGHOST=127.0.0.1" >> "$GITHUB_ENV"
+          echo "PGUSER=postgres" >> "$GITHUB_ENV"
+          echo "PGDATABASE=profile_test" >> "$GITHUB_ENV"
+          echo "PGPASSWORD=$password" >> "$GITHUB_ENV"
+          echo "PROFILE_TEST_DATABASE=1" >> "$GITHUB_ENV"
       - run: uv sync --locked
       - run: uv run --locked ruff check .
       - run: uv run --locked ruff format --check .
@@ -52,6 +76,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
+      - name: Set ephemeral database credentials
+        run: |
+          password=$(openssl rand -hex 24)
+          echo "::add-mask::$password"
+          echo "POSTGRES_PASSWORD=$password" >> "$GITHUB_ENV"
       - name: Validate manifests and build all images
         run: |
           docker compose --profile telegram config --quiet
@@ -63,5 +92,14 @@ jobs:
           curl -fsS http://127.0.0.1:8080/work/portfolio | grep -q '<div id="root">'
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"init_data":"fixture"}' http://127.0.0.1:8080/api/v1/auth/telegram)" = 503
           docker compose --profile telegram run --rm --no-deps bot python -c "from vnyatno_bot.__main__ import main; assert callable(main)"
+      - name: Check profile persistence through volume reuse
+        env:
+          BOT_TOKEN: ci-profile-fixture
+        run: |
+          docker compose up -d --wait --wait-timeout 90
+          python backend/tests/compose_profile_smoke.py create
+          docker compose down
+          docker compose up -d --wait --wait-timeout 90
+          python backend/tests/compose_profile_smoke.py read
       - if: always()
         run: docker compose --profile telegram down --remove-orphans

@@ -37,7 +37,9 @@ def install_error_handlers(app: FastAPI) -> None:
     @app.middleware("http")
     async def safe_server_errors(request: Request, call_next):
         try:
-            return await call_next(request)
+            response = await call_next(request)
         except Exception as exc:
             logger.error("Unhandled API error (%s)", type(exc).__name__)
-            return error_response(500, "internal_error", "Внутренняя ошибка.")
+            response = error_response(500, "internal_error", "Внутренняя ошибка.")
+        response.headers["Cache-Control"] = "no-store"
+        return response

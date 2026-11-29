@@ -10,7 +10,7 @@ class InvalidInitData(ValueError):
     pass
 
 
-def verify_init_data(raw: str, token: str, *, now: int, ttl: int) -> None:
+def verify_init_data(raw: str, token: str, *, now: int, ttl: int) -> dict[str, str]:
     if not token or not raw.isascii() or len(raw) > 16384 or re.search(r"%(?![\da-fA-F]{2})", raw):
         raise InvalidInitData
     try:
@@ -39,3 +39,4 @@ def verify_init_data(raw: str, token: str, *, now: int, ttl: int) -> None:
     timestamp = fields.get("auth_date", "")
     if not re.fullmatch(r"[0-9]{1,12}", timestamp) or not 0 <= now - int(timestamp) <= ttl:
         raise InvalidInitData
+    return fields
