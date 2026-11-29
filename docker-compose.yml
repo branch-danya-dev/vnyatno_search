@@ -1,0 +1,26 @@
+services:
+  backend:
+    build: ./backend
+    environment:
+      BOT_TOKEN: ${BOT_TOKEN:-}
+      INIT_DATA_TTL_SECONDS: ${INIT_DATA_TTL_SECONDS:-3600}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  bot:
+    profiles: ["telegram"]
+    build: ./bot
+    environment:
+      BOT_TOKEN: ${BOT_TOKEN:-}
+      MINI_APP_URL: ${MINI_APP_URL:-}
