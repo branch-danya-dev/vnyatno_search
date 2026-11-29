@@ -5,8 +5,7 @@ import { hireMy, pathFor, sections } from "./navigation/sections";
 import { TelegramStatus } from "./telegram/TelegramStatus";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 import { Shell } from "./ui/Shell";
-import "@fontsource-variable/manrope/cyrillic.css";
-import "@fontsource-variable/manrope/latin.css";
+import "@fontsource-variable/manrope";
 import "./styles.css";
 import { fitViewport } from "./telegram/viewport";
 
