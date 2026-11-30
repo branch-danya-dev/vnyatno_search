@@ -1,17 +1,19 @@
 import { useEffect, useRef } from "react";
 import { telegramApp } from "../telegram/webapp";
 import spriteUrl from "./assets/platinum-koi.png";
-import { drawKoi } from "./swim";
+import { drawKoi, swimPose } from "./swim";
 
 export function Koi() {
   const stageRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
   useEffect(() => {
     const stage = stageRef.current;
+    const body = bodyRef.current;
     const canvas = canvasRef.current;
     const sprite = imageRef.current;
-    if (!stage || !canvas || !sprite || typeof ResizeObserver === "undefined") return;
+    if (!stage || !body || !canvas || !sprite || typeof ResizeObserver === "undefined") return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -20,6 +22,8 @@ export function Koi() {
     let frame = 0;
     let previous = 0;
     let elapsed = 0;
+    let sceneWidth = 0;
+    let sceneHeight = 0;
     let width = 0;
     let height = 0;
     let budget = 1000 / 60;
@@ -31,7 +35,7 @@ export function Koi() {
       nextPaint = 0;
     }
     function render(now: number) {
-      if (!ctx || !sprite || !stage) return;
+      if (!ctx || !sprite || !stage || !body) return;
       const dt = previous ? now - previous : 0;
       if (now < nextPaint - 0.75) {
         frame = requestAnimationFrame(render);
@@ -42,6 +46,8 @@ export function Koi() {
       if (!nextPaint) nextPaint = now;
       nextPaint += (1 + Math.floor(Math.max(0, now - nextPaint) / budget)) * budget;
       const start = performance.now();
+      const { x, y, heading } = swimPose(sceneWidth, sceneHeight, elapsed);
+      body.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) rotate(${heading}rad)`;
       drawKoi(ctx, sprite, width, height, elapsed);
       if (performance.now() - start > 14) budget = 1000 / 30;
       if (!stage.hasAttribute("data-swimming")) stage.dataset.swimming = "";
@@ -49,15 +55,18 @@ export function Koi() {
     }
     function sync() {
       stop();
-      if (!stage || !canvas || !sprite || !ctx) return;
+      if (!stage || !body || !canvas || !sprite || !ctx) return;
       if (media.matches) {
         delete stage.dataset.swimming;
+        body.style.removeProperty("transform");
         canvas.width = 0;
         return;
       }
       if (document.hidden || !active || !sprite.complete || !sprite.naturalWidth) return;
-      width = stage.clientWidth;
-      height = stage.clientHeight;
+      sceneWidth = stage.clientWidth;
+      sceneHeight = stage.clientHeight;
+      width = body.clientWidth;
+      height = body.clientHeight;
       if (!width || !height) return;
       const density = Math.min(window.devicePixelRatio || 1, 1.5, 1200 / Math.max(width, height));
       canvas.width = Math.max(1, Math.round(width * density));
@@ -100,8 +109,10 @@ export function Koi() {
   }, []);
   return (
     <div className="welcome-koi" ref={stageRef} aria-hidden="true">
-      <img src={spriteUrl} alt="" ref={imageRef} draggable={false} />
-      <canvas ref={canvasRef} />
+      <div className="koi-body" ref={bodyRef}>
+        <img src={spriteUrl} alt="" ref={imageRef} draggable={false} />
+        <canvas ref={canvasRef} />
+      </div>
     </div>
   );
 }

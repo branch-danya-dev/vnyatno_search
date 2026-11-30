@@ -10,9 +10,9 @@ interface Props {
 export function Welcome({ busy, leaving, error, activate }: Props) {
   return (
     <main className="welcome" data-leaving={leaving || undefined} aria-labelledby="welcome-heading">
+      <Koi />
       <div className="welcome-layout">
         <p className="welcome-brand">внятно.</p>
-        <Koi />
         <div className="welcome-copy">
           <h1 id="welcome-heading">
             Работа на

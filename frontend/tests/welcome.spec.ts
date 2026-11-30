@@ -1,5 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
+import { swimPose } from "../src/welcome/swim";
+
 async function sdk(page: Page, initData = "welcome-fixture") {
   await page.route("https://telegram.org/js/**", (route) =>
     route.fulfill({
@@ -238,4 +240,69 @@ test("Telegram compact viewport keeps the error and retry action inside safe are
   expect(brand?.y).toBeGreaterThanOrEqual(34);
   expect((action?.y ?? Infinity) + (action?.height ?? Infinity)).toBeLessThanOrEqual(416);
   await expect(page.locator(".welcome")).toHaveCSS("height", "440px");
+});
+
+test("the koi covers the welcome viewport without shifting or intercepting foreground content", async ({
+  page,
+}) => {
+  await sdk(page);
+  await page.route("**/api/v1/auth/telegram", (r) => r.fulfill({ status: 503 }));
+  await page.goto("/");
+  const retry = page.getByRole("button", { name: "Повторить" });
+  await expect(retry).toBeEnabled();
+  await expect(page.getByText("внятно.", { exact: true })).toHaveCount(1);
+  for (const [w, h] of [
+    [320, 440],
+    [390, 844],
+    [1440, 900],
+  ]) {
+    await page.setViewportSize({ width: w, height: h });
+    const result = await page.locator(".welcome").evaluate((main) => {
+      const scene = main.querySelector<HTMLElement>(".welcome-koi");
+      const ui = main.querySelector<HTMLElement>(".welcome-layout");
+      if (!scene || !ui) throw Error("Missing welcome layers");
+      const elements = [
+        ...ui.querySelectorAll(".welcome-brand,h1,.welcome-copy p,[role=alert],button"),
+      ];
+      const boxes = () => elements.map((el) => el.getBoundingClientRect().toJSON());
+      const before = boxes();
+      const reachable = elements.every((el) => {
+        const r = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      });
+      const area = scene.getBoundingClientRect().toJSON();
+      scene.style.display = "none";
+      const after = boxes();
+      scene.style.removeProperty("display");
+      return {
+        before,
+        after,
+        reachable,
+        area,
+        viewport: main.getBoundingClientRect().toJSON(),
+        siblings: scene.parentElement === ui.parentElement,
+        inFront: Number(getComputedStyle(ui).zIndex) > Number(getComputedStyle(scene).zIndex),
+        pointer: getComputedStyle(scene).pointerEvents,
+      };
+    });
+    expect(result.area).toEqual(result.viewport);
+    expect(result.before).toHaveLength(5);
+    expect(result.after).toEqual(result.before);
+    expect(result.reachable && result.siblings && result.inFront).toBe(true);
+    expect(result.pointer).toBe("none");
+  }
+});
+
+test("swim path passes through each quadrant and reaches the screen margins", () => {
+  const samples = Array.from({ length: 100 }, (_, seconds) => swimPose(1, 1, seconds));
+  for (const axis of ["x", "y"] as const) {
+    expect(Math.min(...samples.map((p) => p[axis]))).toBeLessThan(0.15);
+    expect(Math.max(...samples.map((p) => p[axis]))).toBeGreaterThan(0.85);
+  }
+  expect(new Set(samples.map((p) => `${p.x > 0.5}:${p.y > 0.5}`)).size).toBe(4);
+  const start = swimPose(390, 844, 0),
+    end = swimPose(390, 844, 100);
+  expect(end.x).toBeCloseTo(start.x, 6);
+  expect(end.y).toBeCloseTo(start.y, 6);
+  expect(end.heading).toBeCloseTo(start.heading, 6);
 });
