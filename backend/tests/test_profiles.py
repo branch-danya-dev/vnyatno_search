@@ -44,7 +44,7 @@ def owners():
     ids = [first, first + 1]
     yield ids
     with psycopg.connect() as conn:
-        conn.execute("DELETE FROM personal_profiles WHERE telegram_id = ANY(%s)", (ids,))
+        conn.execute("DELETE FROM resumes WHERE telegram_id = ANY(%s)", (ids,))
         conn.execute("DELETE FROM participant_accounts WHERE telegram_id = ANY(%s)", (ids,))
 
 
@@ -184,7 +184,7 @@ async def test_concurrent_first_login_and_repeat_migrations(client, owners):
     assert all(item["participant"]["display_name"] == "Тест" for item in data)
     migrate()
     with psycopg.connect() as conn:
-        for table, count in (("participant_accounts", 1), ("personal_profiles", 0)):
+        for table, count in (("participant_accounts", 1), ("resumes", 0)):
             assert conn.execute(
                 f"SELECT count(*) FROM {table} WHERE telegram_id=%s", (owners[0],)
             ).fetchone() == (count,)
