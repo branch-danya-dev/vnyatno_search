@@ -21,6 +21,7 @@
   font-size: 14px;
 }
 .welcome {
+  --ash: #c8c8c8;
   position: relative;
   isolation: isolate;
   container-type: size;
@@ -36,8 +37,7 @@
   grid-template-rows: auto minmax(0, 1fr) auto;
   transition: opacity 140ms ease-out;
 }
-.welcome[data-leaving] .welcome-layout,
-.welcome[data-leaving] .welcome-koi {
+.welcome:where([data-leaving]) :where(.welcome-layout, .welcome-koi) {
   opacity: 0;
 }
 .welcome-brand {
@@ -199,6 +199,9 @@
   }
 }
 @container (max-height: 490px) {
+  .welcome-koi::after {
+    background-color: rgb(13 13 13 / 23%);
+  }
   .welcome-layout {
     padding-block: 10px;
   }
