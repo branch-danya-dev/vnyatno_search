@@ -1,6 +1,10 @@
 import { type BrowserContext, expect, type Route, test } from "@playwright/test";
 import type { Profile } from "../src/profile/model";
 
+import { returningVisitor } from "./returningVisitor";
+
+test.use({ storageState: returningVisitor });
+
 const limits = { name: 80, headline: 140, about: 2000, skills: 20, skill: 40, city: 100 };
 const example: Profile = {
   name: "Анна Тестова",

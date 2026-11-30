@@ -1,5 +1,9 @@
 import { expect, test } from "@playwright/test";
 
+import { returningVisitor } from "./returningVisitor";
+
+test.use({ storageState: returningVisitor });
+
 test.beforeEach(async ({ page }) => {
   // Browser tests do not depend on connectivity to Telegram's CDN.
   await page.route("https://telegram.org/js/**", (route) => route.fulfill({ body: "" }));
@@ -93,6 +97,10 @@ test("Telegram SDK theme, safe area, stable viewport and authentication retry", 
   await page.goto("/");
   await expect(page.locator("body")).toHaveAttribute("data-ready", "yes");
   await expect(page.locator("html")).toHaveAttribute("data-telegram-theme", "dark");
+  await expect(page.getByRole("alert")).toContainText("Сервер входа");
+  await expect(page.getByRole("navigation")).toHaveCount(0);
+  await expect(page.locator("body")).toHaveAttribute("data-header", "#0d0d0d");
+  await page.getByRole("button", { name: "Повторить" }).click();
   const activeMode = page.getByRole("button", { name: "Ищу работу", pressed: true });
   const activeTab = page.getByRole("navigation").locator('a[aria-current="page"]');
   await expect(page.locator(".app")).toHaveCSS("background-color", "rgb(17, 17, 17)");
@@ -114,7 +122,6 @@ test("Telegram SDK theme, safe area, stable viewport and authentication retry", 
   await expect(page.locator("body")).toHaveAttribute("data-header", "#f7f7f5");
   await expect(page.locator("body")).toHaveAttribute("data-background", "#f7f7f5");
   await expect(page.locator("body")).toHaveAttribute("data-bottom", "#f7f7f5");
-  await page.getByRole("button", { name: "Повторить" }).click();
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect.poll(() => requests).toBe(2);
 });

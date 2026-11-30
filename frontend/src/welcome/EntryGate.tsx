@@ -1,0 +1,113 @@
+import { type ReactNode, useEffect, useLayoutEffect, useState } from "react";
+import { ApiError, verifyTelegram } from "../api/client";
+import { connectTelegram, setTelegramSurface, telegramApp } from "../telegram/webapp";
+import { Welcome } from "./Welcome";
+import "./welcome.css";
+
+type Verification = { status: "pending" | "ready" } | { status: "error"; message: string };
+
+function alreadyVisited(key: string) {
+  try {
+    return localStorage.getItem(key) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function EntryGate({ children }: { children: ReactNode }) {
+  const app = telegramApp();
+  const preview = !app && import.meta.env.DEV;
+  const storageKey = preview ? "vnyatno.welcome.preview.v1" : "vnyatno.welcome.telegram.v1";
+  const [visited, setVisited] = useState(() => alreadyVisited(storageKey));
+  const [check, setCheck] = useState<Verification>({ status: preview ? "ready" : "pending" });
+  const [request, setRequest] = useState(() => ({ initData: app?.initData, retry: false }));
+  const [leaving, setLeaving] = useState(false);
+  const admitted = visited && check.status === "ready";
+
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.toggleAttribute("data-welcome", !admitted);
+    if (app) setTelegramSurface(app);
+    return () => root.removeAttribute("data-welcome");
+  }, [app, admitted]);
+
+  useEffect(() => {
+    if (app) return connectTelegram(app);
+  }, [app]);
+
+  useEffect(() => {
+    if (preview) return;
+    if (!request.initData) {
+      setCheck({
+        status: "error",
+        message: "Для входа откройте приложение кнопкой в личном чате с ботом.",
+      });
+      return;
+    }
+    const controller = new AbortController();
+    let active = true;
+    const timer = window.setTimeout(() => controller.abort(), 12000);
+    async function verify(initData: string) {
+      try {
+        await verifyTelegram(initData, controller.signal);
+        if (active) setCheck({ status: "ready" });
+      } catch (error) {
+        if (active)
+          setCheck({
+            status: "error",
+            message:
+              error instanceof ApiError
+                ? error.message
+                : "Не удалось связаться с сервером. Проверьте соединение и повторите попытку.",
+          });
+      } finally {
+        window.clearTimeout(timer);
+      }
+    }
+    void verify(request.initData);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [request, preview]);
+
+  useEffect(() => {
+    if (!leaving || check.status !== "ready") return;
+    const timer = window.setTimeout(
+      () => {
+        try {
+          localStorage.setItem(storageKey, "1");
+        } catch {
+          /* Continue for this visit when storage is unavailable. */
+        }
+        setVisited(true);
+        setLeaving(false);
+      },
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 140,
+    );
+    return () => window.clearTimeout(timer);
+  }, [leaving, check.status, storageKey]);
+
+  if (admitted) return children;
+  if (visited && !request.retry && check.status === "pending") {
+    return (
+      <main className="entry-pending" aria-label="Вход">
+        <p role="status">Подтверждаем вход…</p>
+      </main>
+    );
+  }
+  return (
+    <Welcome
+      busy={check.status === "pending" || leaving}
+      leaving={leaving}
+      error={check.status === "error" ? check.message : undefined}
+      activate={() => {
+        if (check.status === "error") {
+          setCheck({ status: "pending" });
+          setRequest({ initData: telegramApp()?.initData, retry: true });
+        } else if (check.status === "ready") setLeaving(true);
+      }}
+    />
+  );
+}
