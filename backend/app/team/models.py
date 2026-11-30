@@ -5,7 +5,7 @@ from uuid import UUID
 from pydantic import Field, StringConstraints, field_validator
 
 from app.api.errors import ApiError
-from app.core.fields import Fields, validate_web_link
+from app.core.fields import Fields, has_visible_text, validate_web_link
 
 Kind = Literal["organization", "startup", "project"]
 Status = Literal["draft", "published", "archived"]
@@ -95,12 +95,12 @@ class Workspace(Fields):
 
 def require_publication(data: TeamData):
     needed = [
-        (data.name, "название"),
-        (data.activity, "направление деятельности"),
-        (data.brief or data.description, "описание"),
+        (has_visible_text(data.name), "название"),
+        (has_visible_text(data.activity), "направление деятельности"),
+        (has_visible_text(data.brief) or has_visible_text(data.description), "описание"),
     ]
     if isinstance(data, Startup | Project):
-        needed.extend([(data.goal, "цель"), (data.stage, "стадию")])
+        needed.extend([(has_visible_text(data.goal), "цель"), (data.stage, "стадию")])
     missing = [label for value, label in needed if not value]
     if missing:
         raise ApiError(422, "incomplete_team", "Укажите " + ", ".join(missing) + ".")

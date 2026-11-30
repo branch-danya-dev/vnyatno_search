@@ -99,3 +99,10 @@
   padding: var(--s4);
   overflow-wrap: anywhere;
 }
+.record-field [aria-invalid="true"] {
+  border-color: var(--ink);
+  border-width: 2px;
+}
+.record-field .field-error {
+  font-weight: 600;
+}

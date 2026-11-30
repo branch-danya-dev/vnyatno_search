@@ -64,7 +64,7 @@ function Items<T>({
   set: (v: T[]) => void;
   title: string;
   add: string;
-  children: (row: T, patch: (v: Partial<T>) => void) => ReactNode;
+  children: (row: T, patch: (v: Partial<T>) => void, index: number) => ReactNode;
 }) {
   return (
     <>
@@ -74,7 +74,11 @@ function Items<T>({
           <legend>
             {title} {index + 1}
           </legend>
-          {children(row, (p) => set(items.map((r, i) => (i === index ? { ...r, ...p } : r))))}
+          {children(
+            row,
+            (p) => set(items.map((r, i) => (i === index ? { ...r, ...p } : r))),
+            index,
+          )}
           <button
             className="button quiet"
             type="button"
@@ -119,10 +123,25 @@ export function Sections({ data: d, change, photo }: { photo: ReactNode } & Prop
       | "extra",
     label: string,
     long = false,
-  ) => <Field label={label} value={d[key]} set={(v) => change({ [key]: v })} long={long} />;
+  ) => (
+    <Field
+      label={label}
+      path={[key]}
+      value={d[key]}
+      set={(v) => change({ [key]: v })}
+      long={long}
+    />
+  );
   const lines = (key: "skills" | "certificates" | "links", label: string) => (
     <Field
       label={label}
+      path={[key]}
+      limit={null}
+      hint={
+        key === "links"
+          ? "До 20 ссылок, до 2000 символов в каждой."
+          : "До 50 записей, до 200 символов в каждой."
+      }
       value={d[key].join("\n")}
       set={(v) => change({ [key]: v.split("\n") })}
       long
@@ -145,12 +164,16 @@ export function Sections({ data: d, change, photo }: { photo: ReactNode } & Prop
       <Section title="Условия работы">
         <Field
           label="Ожидаемый доход"
+          path={["salary"]}
+          hint="Целое число от 0 до 1 000 000 000 000."
           type="number"
           value={d.salary?.toString() ?? ""}
           set={(v) => change({ salary: v === "" ? null : Number(v) })}
         />
         <Field
           label="Валюта (код, например RUB)"
+          path={["currency"]}
+          limit={3}
           value={d.currency}
           set={(v) => change({ currency: v.toUpperCase() })}
         />
@@ -207,12 +230,23 @@ export function Sections({ data: d, change, photo }: { photo: ReactNode } & Prop
             title="Место работы"
             add="Добавить место работы"
           >
-            {(r, p) => (
+            {(r, p, i) => (
               <>
-                <Field label="Организация" value={r.company} set={(v) => p({ company: v })} />
-                <Field label="Должность" value={r.role} set={(v) => p({ role: v })} />
+                <Field
+                  label="Организация"
+                  path={["experience", i, "company"]}
+                  value={r.company}
+                  set={(v) => p({ company: v })}
+                />
+                <Field
+                  label="Должность"
+                  path={["experience", i, "role"]}
+                  value={r.role}
+                  set={(v) => p({ role: v })}
+                />
                 <Field
                   label="Начало работы"
+                  path={["experience", i, "start"]}
                   type="month"
                   value={r.start ?? ""}
                   set={(v) => p({ start: v || null })}
@@ -225,14 +259,22 @@ export function Sections({ data: d, change, photo }: { photo: ReactNode } & Prop
                 {!r.current && (
                   <Field
                     label="Окончание работы"
+                    path={["experience", i, "end"]}
                     type="month"
                     value={r.end ?? ""}
                     set={(v) => p({ end: v || null })}
                   />
                 )}
-                <Field label="Обязанности" value={r.duties} set={(v) => p({ duties: v })} long />
+                <Field
+                  label="Обязанности"
+                  path={["experience", i, "duties"]}
+                  value={r.duties}
+                  set={(v) => p({ duties: v })}
+                  long
+                />
                 <Field
                   label="Достижения и результаты"
+                  path={["experience", i, "results"]}
                   value={r.results}
                   set={(v) => p({ results: v })}
                   long
@@ -251,13 +293,30 @@ export function Sections({ data: d, change, photo }: { photo: ReactNode } & Prop
           title="Образование"
           add="Добавить образование"
         >
-          {(r, p) => (
+          {(r, p, i) => (
             <>
-              <Field label="Учебное заведение" value={r.school} set={(v) => p({ school: v })} />
-              <Field label="Специальность" value={r.subject} set={(v) => p({ subject: v })} />
-              <Field label="Уровень образования" value={r.level} set={(v) => p({ level: v })} />
+              <Field
+                label="Учебное заведение"
+                path={["education", i, "school"]}
+                value={r.school}
+                set={(v) => p({ school: v })}
+              />
+              <Field
+                label="Специальность"
+                path={["education", i, "subject"]}
+                value={r.subject}
+                set={(v) => p({ subject: v })}
+              />
+              <Field
+                label="Уровень образования"
+                path={["education", i, "level"]}
+                value={r.level}
+                set={(v) => p({ level: v })}
+              />
               <Field
                 label="Год окончания"
+                path={["education", i, "year"]}
+                hint="Целое число от 1900 до 2100."
                 type="number"
                 value={r.year?.toString() ?? ""}
                 set={(v) => p({ year: v ? Number(v) : null })}
@@ -279,10 +338,20 @@ export function Sections({ data: d, change, photo }: { photo: ReactNode } & Prop
           title="Язык"
           add="Добавить язык"
         >
-          {(r, p) => (
+          {(r, p, i) => (
             <>
-              <Field label="Язык" value={r.name} set={(v) => p({ name: v })} />
-              <Field label="Уровень владения" value={r.level} set={(v) => p({ level: v })} />
+              <Field
+                label="Язык"
+                path={["languages", i, "name"]}
+                value={r.name}
+                set={(v) => p({ name: v })}
+              />
+              <Field
+                label="Уровень владения"
+                path={["languages", i, "level"]}
+                value={r.level}
+                set={(v) => p({ level: v })}
+              />
             </>
           )}
         </Items>

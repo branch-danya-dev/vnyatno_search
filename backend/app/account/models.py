@@ -39,6 +39,7 @@ class Owner(Participant):
 
 class Login(BaseModel):
     verified: Literal[True] = True
+    account_id: str
     access_token: str = Field(repr=False)
     expires_in: int
     participant: Participant

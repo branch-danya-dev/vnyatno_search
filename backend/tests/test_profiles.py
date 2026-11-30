@@ -134,6 +134,7 @@ async def test_accounts_profiles_and_session_lifecycle(client, owners):
     assert other["participant"]["display_name"] == "Нина"
     assert (await client.get(URL, headers=bearer(other))).json()["profile"] is None
     assert first["access_token"] != second["access_token"]
+    assert first["account_id"] == second["account_id"] != other["account_id"]
     with psycopg.connect() as conn:
         conn.execute(
             "UPDATE participant_sessions SET expires_at=now() WHERE token_hash=%s",

@@ -23,6 +23,8 @@ export async function verifyTelegram(initData: string, signal: AbortSignal): Pro
   const result = response.ok ? await response.json().catch(() => null) : null;
   if (
     result?.verified !== true ||
+    typeof result.account_id !== "string" ||
+    !/^[1-9][0-9]*$/.test(result.account_id) ||
     typeof result.access_token !== "string" ||
     !/^[A-Za-z0-9_-]{43}$/.test(result.access_token) ||
     typeof result.participant?.display_name !== "string" ||

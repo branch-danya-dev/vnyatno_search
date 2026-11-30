@@ -1,6 +1,13 @@
+from unicodedata import category
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, field_validator
+
+
+def has_visible_text(value: str) -> bool:
+    # Marks and formatting controls may accompany text, but cannot fill a required field alone.
+    fillers = "\u115f\u1160\u3164\uffa0\u2800"
+    return any(category(ch)[0] in "LNPS" and ch not in fillers for ch in value)
 
 
 class Fields(BaseModel):

@@ -36,6 +36,7 @@ def start_session(user: TelegramUser, lifetime: int) -> Login:
             (token_hash(token), account["id"], lifetime),
         )
         return Login(
+            account_id=str(account["id"]),
             access_token=token,
             expires_in=lifetime,
             participant=Participant.model_validate(account),
