@@ -180,7 +180,7 @@ test("Telegram avatar and identity remain independent from professional edits", 
   page,
 }) => {
   await telegram(context);
-  const photo = "https://avatar.example.test/profile.png";
+  const photo = "https://avatar.example.test/profile.svg";
   await context.route("**/api/v1/auth/telegram", (route) =>
     route.fulfill({
       json: {
@@ -191,17 +191,15 @@ test("Telegram avatar and identity remain independent from professional edits", 
   );
   await context.route(photo, (route) =>
     route.fulfill({
-      contentType: "image/png",
-      body: Buffer.from(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2rkAAAAASUVORK5CYII=",
-        "base64",
-      ),
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><circle cx="4" cy="4" r="3"/></svg>',
     }),
   );
   await mockProfile(context, example);
   await page.goto("/work/profile");
   const avatar = page.locator(".telegram-identity img");
   await expect(avatar).toHaveAttribute("src", photo);
+  await avatar.evaluate((img) => (img as HTMLImageElement).decode());
   await expect(page.locator(".account img")).toHaveAttribute("src", photo);
   await expect(page.getByRole("heading", { name: example.name })).toBeVisible();
   await expect(page.getByText("@test_account")).toBeVisible();
