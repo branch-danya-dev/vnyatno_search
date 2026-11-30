@@ -31,20 +31,34 @@ def test_m1_profile_survives_account_migration(monkeypatch):
                 )
                 conn.execute((folder / "002_accounts_and_sessions.sql").read_text(encoding="utf-8"))
                 conn.execute("INSERT INTO schema_migrations VALUES ('002_accounts_and_sessions')")
-                conn.execute("UPDATE participant_accounts SET first_name='Имя', last_name='Фамилия', "
-                             "username='obsolete', photo_url='https://example.test/old'")
-                conn.execute("INSERT INTO participant_accounts (telegram_id,first_name,last_name) "
-                             "VALUES (43,'Аня','Тестова')")
-                conn.execute("INSERT INTO personal_profiles (telegram_id,name,headline) "
-                             "VALUES (43,'Аня Тестова','')")
+                conn.execute(
+                    "UPDATE participant_accounts SET first_name='Имя', last_name='Фамилия', "
+                    "username='obsolete', photo_url='https://example.test/old'"
+                )
+                conn.execute(
+                    "INSERT INTO participant_accounts (telegram_id,first_name,last_name) "
+                    "VALUES (43,'Аня','Тестова'), (44,'Вера','Новая')"
+                )
+                conn.execute(
+                    "INSERT INTO personal_profiles (telegram_id,name,headline) "
+                    "VALUES (43,'Аня Тестова',''), (44,'Старое Имя','')"
+                )
             migrate()
             migrate()
             with psycopg.connect() as conn:
-                columns = {r[0] for r in conn.execute(
-                    "SELECT column_name FROM information_schema.columns WHERE table_schema=%s "
-                    "AND table_name='participant_accounts'", (schema,))}
-                assert not columns.intersection({"first_name","last_name","username","photo_url","language_code"})
+                columns = {
+                    r[0]
+                    for r in conn.execute(
+                        "SELECT column_name FROM information_schema.columns WHERE table_schema=%s "
+                        "AND table_name='participant_accounts'",
+                        (schema,),
+                    )
+                }
+                assert not columns.intersection(
+                    {"first_name", "last_name", "username", "photo_url", "language_code"}
+                )
             assert fetch_profile(43).name == "Аня"
+            assert fetch_profile(44).name == "Вера"
             result = start_session(TelegramUser(id=42, first_name="Telegram"), 60)
             assert fetch_profile(42).name == "Моё имя"
             assert fetch_profile(42).headline == "Моя профессия"

@@ -19,11 +19,11 @@ function signed(index, age) {
       username: "unused",
     }),
   });
-  const check = [...fields].map(([k, v]) => k + "=" + v).join("\n");
+  const check = [...fields].map(([k, v]) => `${k}=${v}`).join("\n");
   fields.set("hash", createHmac("sha256", key).update(check).digest("hex"));
   return fields.toString();
 }
-assert.equal((await fetch(origin + "/api/v1/me")).status, 401);
+assert.equal((await fetch(`${origin}/api/v1/me`)).status, 401);
 const browser = await chromium.launch();
 try {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -46,7 +46,7 @@ try {
       }
       assert.ok(!req.url().includes("unused.example"));
     });
-    await page.goto(origin + "/work/profile#" + new URLSearchParams({ tgWebAppData: launch }));
+    await page.goto(`${origin}/work/profile#${new URLSearchParams({ tgWebAppData: launch })}`);
     if (!i) await page.getByRole("button", { name: "Продолжить" }).click();
     await page.getByText("Участник", { exact: true }).waitFor();
     assert.equal(posts, 1);

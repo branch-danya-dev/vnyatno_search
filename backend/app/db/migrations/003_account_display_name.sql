@@ -8,12 +8,13 @@ FROM personal_profiles AS p
 WHERE p.telegram_id = a.telegram_id AND p.headline <> ''
   AND p.name <> left(concat_ws(' ', a.display_name, a.last_name), 80);
 
+-- User submissions in M1/M2 require a headline. Empty technical rows can still
+-- contain a previous Telegram full name after the user changed it in Telegram.
 UPDATE personal_profiles AS p
 SET name = a.display_name
 FROM participant_accounts AS a
 WHERE a.telegram_id = p.telegram_id AND a.display_name IS NOT NULL
-  AND p.headline = '' AND p.about = '' AND p.city = '' AND cardinality(p.skills) = 0
-  AND p.name = left(concat_ws(' ', a.display_name, a.last_name), 80);
+  AND p.headline = '' AND p.about = '' AND p.city = '' AND cardinality(p.skills) = 0;
 
 ALTER TABLE participant_accounts
     DROP COLUMN last_name, DROP COLUMN username, DROP COLUMN photo_url, DROP COLUMN language_code;

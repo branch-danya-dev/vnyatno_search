@@ -82,8 +82,6 @@ button {
   filter: var(--fluid-filter, none);
 }
 .button,
-.profile-action,
-.skill-entry button,
 .notice button {
   display: inline-flex;
   align-items: center;
@@ -101,20 +99,22 @@ button {
     transform var(--motion) var(--ease),
     background-color var(--motion) var(--ease);
 }
+.modes button,
+.section-nav a {
+  transition:
+    color var(--motion) var(--ease),
+    background-color var(--motion) var(--ease);
+}
 .button:active:not(:disabled),
-.profile-action:active:not(:disabled),
 .account:active,
 .section-nav a:active {
   transform: scale(var(--press));
 }
-.primary,
-.profile-action {
+.primary {
   background: var(--ink);
   color: var(--on-ink);
 }
-.outline,
-.profile-action.secondary,
-.skill-entry button {
+.outline {
   background: transparent;
   color: var(--ink);
   border: var(--border);
@@ -125,8 +125,7 @@ button {
 :disabled {
   cursor: default;
 }
-button:disabled,
-.profile-form fieldset:disabled {
+button:disabled {
   opacity: 0.65;
 }
 .app-header {
@@ -271,15 +270,11 @@ button:disabled,
   gap: var(--s2);
   margin-top: var(--s3);
 }
-.search-field,
-.profile-form input,
-.profile-form textarea {
+.search-field {
   min-width: 0;
   border: var(--border);
   border-radius: var(--r-control);
   background: var(--surface);
-}
-.search-field {
   flex: 1;
   display: flex;
   align-items: center;
@@ -353,9 +348,7 @@ button:disabled,
 }
 .feedback,
 .notice,
-.app > [role="alert"],
-.profile-form [role="alert"],
-.profile-card [role="alert"] {
+.app > [role="alert"] {
   font-size: var(--small);
   color: var(--body-text);
 }
@@ -434,8 +427,7 @@ button:disabled,
 @media (hover: hover) {
   .outline:not(:disabled):hover,
   .account:hover,
-  .side-nav a:hover,
-  .profile-action.secondary:hover {
+  .side-nav a:hover {
     background: var(--soft);
   }
 }
@@ -573,12 +565,6 @@ button:disabled,
     opacity: 1;
     transform: translateY(0);
   }
-}
-.modes button,
-.section-nav a {
-  transition:
-    color var(--motion) var(--ease),
-    background-color var(--motion) var(--ease);
 }
 .bottom-nav a[aria-current="page"] {
   background-color: var(--soft);

@@ -14,7 +14,7 @@ from app.api.errors import ApiError
 from app.core.config import Settings
 from app.core.telegram import InvalidAuthDate, auth_timestamp, check_age, signed_fields
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("uvicorn.error")
 
 
 def unauthorized() -> ApiError:

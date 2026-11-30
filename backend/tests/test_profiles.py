@@ -149,15 +149,20 @@ async def test_accounts_profiles_and_session_lifecycle(client, owners):
     result = await client.put(URL, headers=auth, json=VALUE)
     assert result.json()["profile"]["skills"] == ["SQL"]
     assert (await client.patch("/api/v1/me", json={"display_name": "Ира"})).status_code == 401
-    for value in ({"display_name": " "}, {"display_name": "x" * 81},
-                  {"display_name": "Чужое", "telegram_id": owners[1]}):
+    for value in (
+        {"display_name": " "},
+        {"display_name": "x" * 81},
+        {"display_name": "Чужое", "telegram_id": owners[1]},
+    ):
         assert (await client.patch("/api/v1/me", headers=auth, json=value)).status_code == 422
     changed = await client.patch("/api/v1/me", headers=auth, json={"display_name": "Ира"})
     assert changed.json()["display_name"] == "Ира"
     second = await login(client, {"id": owners[0], "first_name": "Другое", "username": "after"})
     assert second["participant"]["display_name"] == "Ира"
     assert second["participant"]["created_at"] == a["created_at"]
-    assert (await client.get(URL, headers=bearer(second))).json()["profile"] == result.json()["profile"]
+    assert (await client.get(URL, headers=bearer(second))).json()["profile"] == result.json()[
+        "profile"
+    ]
     other = await login(client, {"id": owners[1], "first_name": "Нина"})
     assert other["participant"]["display_name"] == "Нина"
     assert (await client.get(URL, headers=bearer(other))).json()["profile"] is None
@@ -197,4 +202,6 @@ async def test_signed_second_reached_in_one_request(client, owners):
     assert result.status_code == 200
     assert int(time()) >= future
     for invalid in (signed(user, age=-20), signed(user, age=400), raw.replace("user=", "x=")):
-        assert (await client.post("/api/v1/auth/telegram", json={"init_data": invalid})).status_code == 401
+        assert (
+            await client.post("/api/v1/auth/telegram", json={"init_data": invalid})
+        ).status_code == 401
