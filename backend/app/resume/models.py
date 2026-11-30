@@ -1,11 +1,8 @@
 from datetime import date, datetime
 from typing import Annotated, Literal
-from urllib.parse import urlsplit
 from uuid import UUID
 
 from pydantic import (
-    BaseModel,
-    ConfigDict,
     Field,
     StringConstraints,
     field_validator,
@@ -13,6 +10,7 @@ from pydantic import (
 )
 
 from app.api.errors import ApiError
+from app.core.fields import Fields, validate_web_link
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
 LongText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=4000)]
@@ -21,20 +19,6 @@ Employment = Literal["full", "part", "project", "internship", "temporary"]
 Format = Literal["office", "remote", "hybrid", "field"]
 Status = Literal["draft", "published", "archived"]
 Action = Literal["publish", "unpublish", "archive", "restore", "duplicate"]
-
-
-class Fields(BaseModel):
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-
-    @field_validator("*")
-    @classmethod
-    def postgres_text(cls, value):
-        for item in value if isinstance(value, list) else (value,):
-            if isinstance(item, str) and (
-                "\0" in item or any(0xD800 <= ord(c) <= 0xDFFF for c in item)
-            ):
-                raise ValueError("Invalid text")
-        return value
 
 
 class Experience(Fields):
@@ -94,18 +78,7 @@ class ResumeData(Fields):
     @field_validator("links")
     @classmethod
     def web_links(cls, links):
-        for link in links:
-            url = urlsplit(link)
-            if (
-                url.scheme not in {"http", "https"}
-                or not url.hostname
-                or url.username
-                or url.password
-                or "\\" in link
-                or any(ch.isspace() for ch in link)
-            ):
-                raise ValueError("Expected a web link")
-        return links
+        return [validate_web_link(link) for link in links]
 
     @model_validator(mode="after")
     def check_experience(self):

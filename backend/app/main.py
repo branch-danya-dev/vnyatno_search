@@ -9,6 +9,7 @@ from app.api.errors import install_error_handlers
 from app.api.profile import router as profile_router
 from app.api.resumes import router as resume_router
 from app.api.routes import router
+from app.api.teams import router as team_router
 from app.core.config import get_settings
 from app.db.migrate import migrate
 
@@ -30,3 +31,4 @@ install_error_handlers(app)
 app.include_router(router)
 app.include_router(profile_router)
 app.include_router(resume_router)
+app.include_router(team_router)
