@@ -5,8 +5,8 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from starlette.concurrency import run_in_threadpool
 
 from app.account.models import Owner
-from app.api.images import image_response, uploaded_image
 from app.api.identity import current_owner
+from app.api.images import image_response, uploaded_image
 from app.resume import repository as repo
 from app.resume.models import Action, Resume, ResumeData, ResumeSummary
 

@@ -1,7 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, Navigate, Route, RouterProvider, Routes } from "react-router-dom";
 import { lastPath } from "./navigation/history";
-import { hireMy, pathFor, sections } from "./navigation/sections";
+import { hireMy, hireTeam, pathFor, sections } from "./navigation/sections";
 import { PublishedTeam } from "./team/TeamRecord";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 import { Shell } from "./ui/Shell";
@@ -66,13 +66,7 @@ const router = createBrowserRouter([
               <Route
                 key={view}
                 path={view === "new" ? "/hire/team/new" : `/hire/team/:tid/${view}`}
-                element={
-                  <Shell
-                    mode="hire"
-                    section={sections.hire.find((s) => s.slug === "team")!}
-                    teamView={view}
-                  />
-                }
+                element={<Shell mode="hire" section={hireTeam} teamView={view} />}
               />
             ))}
             <Route path="*" element={<Resume />} />
