@@ -141,29 +141,26 @@ async def test_accounts_profiles_and_session_lifecycle(client, owners):
     first = await login(client, user)
     auth = bearer(first)
     a = first["participant"]
-    assert (a["telegram_id"], a["last_name"], a["language_code"], a["photo_url"]) == (
-        owners[0],
-        "Иванова",
-        "ru",
-        "https://example.org/a.jpg",
-    )
-    assert first["profile"]["name"] == "Анна Иванова"
-    assert first["profile"]["headline"] == ""
+    assert a["display_name"] == "Анна"
+    assert set(a) == {"display_name", "created_at", "updated_at", "last_login_at"}
+    assert "profile" not in first
     assert (await client.get("/api/v1/me", headers=auth)).json() == a
-    assert (await client.get(URL, headers=auth)).json()["profile"] == first["profile"]
-    assert (await client.get(URL, headers=auth)).headers["Cache-Control"] == "no-store"
-    result = await client.put(URL, headers=auth, json=VALUE | {"city": "Москва"})
+    assert (await client.get(URL, headers=auth)).json()["profile"] is None
+    result = await client.put(URL, headers=auth, json=VALUE)
     assert result.json()["profile"]["skills"] == ["SQL"]
+    assert (await client.patch("/api/v1/me", json={"display_name": "Ира"})).status_code == 401
+    for value in ({"display_name": " "}, {"display_name": "x" * 81},
+                  {"display_name": "Чужое", "telegram_id": owners[1]}):
+        assert (await client.patch("/api/v1/me", headers=auth, json=value)).status_code == 422
+    changed = await client.patch("/api/v1/me", headers=auth, json={"display_name": "Ира"})
+    assert changed.json()["display_name"] == "Ира"
     second = await login(client, {"id": owners[0], "first_name": "Другое", "username": "after"})
-    assert second["participant"]["username"] == "after"
-    assert second["participant"]["photo_url"] is None
+    assert second["participant"]["display_name"] == "Ира"
     assert second["participant"]["created_at"] == a["created_at"]
-    assert second["participant"]["last_login_at"] >= a["last_login_at"]
-    assert second["profile"] == result.json()["profile"]
+    assert (await client.get(URL, headers=bearer(second))).json()["profile"] == result.json()["profile"]
     other = await login(client, {"id": owners[1], "first_name": "Нина"})
-    assert other["participant"]["username"] is None
-    assert other["profile"]["name"] == "Нина"
-    assert (await client.get(URL, headers=bearer(other))).json()["profile"]["headline"] == ""
+    assert other["participant"]["display_name"] == "Нина"
+    assert (await client.get(URL, headers=bearer(other))).json()["profile"] is None
     assert first["access_token"] != second["access_token"]
     with psycopg.connect() as conn:
         conn.execute(
@@ -179,13 +176,25 @@ async def test_concurrent_first_login_and_repeat_migrations(client, owners):
     user = {"id": owners[0], "first_name": "Тест"}
     data = await asyncio.gather(*(login(client, user) for _ in range(6)))
     assert len({item["access_token"] for item in data}) == 6
-    assert all(item["profile"] == data[0]["profile"] for item in data)
+    assert all(item["participant"]["display_name"] == "Тест" for item in data)
     migrate()
     with psycopg.connect() as conn:
-        for table in ("participant_accounts", "personal_profiles"):
+        for table, count in (("participant_accounts", 1), ("personal_profiles", 0)):
             assert conn.execute(
                 f"SELECT count(*) FROM {table} WHERE telegram_id=%s", (owners[0],)
-            ).fetchone() == (1,)
+            ).fetchone() == (count,)
         assert conn.execute(
             "SELECT count(*) FROM schema_migrations WHERE version='002_accounts_and_sessions'"
         ).fetchone() == (1,)
+
+
+async def test_signed_second_reached_in_one_request(client, owners):
+    # The old verifier rejected this on the first request and accepted it after a manual retry.
+    user = {"id": owners[0], "first_name": "Тест"}
+    future = int(time()) + 1
+    raw = signed(user, age=int(time()) - future)
+    result = await client.post("/api/v1/auth/telegram", json={"init_data": raw})
+    assert result.status_code == 200
+    assert int(time()) >= future
+    for invalid in (signed(user, age=-20), signed(user, age=400), raw.replace("user=", "x=")):
+        assert (await client.post("/api/v1/auth/telegram", json={"init_data": invalid})).status_code == 401

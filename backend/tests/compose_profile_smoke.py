@@ -25,7 +25,7 @@ def main(operation: str) -> None:
     )
     with urlopen(auth, timeout=10) as response:
         session = json.load(response)
-    assert session["participant"]["telegram_id"] == 8821
+    assert session["participant"]["display_name"] == "Тест"
     headers = {
         "Authorization": "Bearer " + session["access_token"],
         "Content-Type": "application/json",

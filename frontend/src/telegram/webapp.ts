@@ -55,3 +55,10 @@ export function connectTelegram(app: WebApp) {
     delete root.dataset.telegramTheme;
   };
 }
+
+// The launch fragment belongs to this opening. The SDK can also restore parameters
+// from its own session storage when the host opens a document without a fragment.
+export function launchCredentials(): string {
+  const params = new URLSearchParams(window.location.hash.slice(1));
+  return params.get("tgWebAppData") ?? telegramApp()?.initData ?? "";
+}

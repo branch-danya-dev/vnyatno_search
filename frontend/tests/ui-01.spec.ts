@@ -29,6 +29,16 @@ test("responsive navigation, source typeface and clean console on every route", 
     await expect(nav.getByRole("link")).toHaveCount(4);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     await expect(page.locator(".editorial-rail")).toBeVisible({ visible: width >= 1280 });
+    if (width < 800) {
+      for (const el of await page
+        .locator("main button, .bottom-nav a, .header-actions a, .search-field input")
+        .all()) {
+        if (!(await el.isVisible())) continue;
+        const box = await el.boundingBox();
+        expect(box?.width).toBeGreaterThanOrEqual(44);
+        expect(box?.height).toBeGreaterThanOrEqual(44);
+      }
+    }
     if (width === 390 || width === 1440)
       await page.screenshot({ path: info.outputPath(`feed-${width}.png`) });
   }
@@ -87,18 +97,9 @@ test("Telegram BackButton cancels editing before leaving the nested profile", as
     }),
   );
   await page.route("**/api/v1/auth/telegram", (r) => r.fulfill({ json: loginFixture }));
-  await page.route("**/api/v1/me/profile", (r) =>
-    r.fulfill({
-      json: {
-        profile: null,
-        suggested_name: "Анна",
-        limits: { name: 80, headline: 140, city: 100, about: 2000, skills: 20, skill: 40 },
-      },
-    }),
-  );
   await page.goto("/hire/my/profile");
-  await page.getByRole("button", { name: "Заполнить профиль" }).click();
-  const field = page.getByLabel(/^Имя/);
+  await page.getByRole("button", { name: "Изменить имя" }).click();
+  const field = page.getByLabel("Отображаемое имя");
   await field.focus();
   await page.evaluate(() => {
     const viewport = window.visualViewport;
@@ -112,7 +113,7 @@ test("Telegram BackButton cancels editing before leaving the nested profile", as
   const nav = await page.getByRole("navigation").boundingBox();
   expect((bounds?.y ?? 0) + (bounds?.height ?? 0)).toBeLessThanOrEqual((nav?.y ?? 0) + 1);
   await page.evaluate(() => window.dispatchEvent(new Event("test-telegram-back")));
-  await expect(page.getByRole("button", { name: "Заполнить профиль" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Изменить имя" })).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event("test-telegram-back")));
   await expect(page).toHaveURL(/\/hire\/my$/);
 });

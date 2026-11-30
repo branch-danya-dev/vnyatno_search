@@ -122,8 +122,8 @@ jobs:
           node tests/compose-account.mjs
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: m2-authorized-profile
-          path: frontend/test-results/m2-profile.png
+          name: account-ui03
+          path: frontend/test-results/account.png
           if-no-files-found: error
       - if: always()
         run: docker compose --profile telegram down --remove-orphans

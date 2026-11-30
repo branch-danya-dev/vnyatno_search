@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
-import { useAccount } from "../api/session";
 import { lastPath, remember } from "../navigation/history";
 import { type Mode, modes, pathFor, type Section, sections } from "../navigation/sections";
 import { ProfilePage } from "../profile/ProfilePage";
 import { useTelegramBack } from "../telegram/useTelegramBack";
 import { AboutDialog } from "./AboutDialog";
-import { AccountAvatar } from "./AccountAvatar";
 import { CatalogControls } from "./CatalogControls";
 import { EmptyState } from "./EmptyState";
 import { Fluid } from "./Fluid";
@@ -101,7 +99,6 @@ export function Shell({
   section: Section;
   personalProfile?: boolean;
 }) {
-  const account = useAccount();
   const title = personalProfile ? "Мой профиль" : section.title;
   const isProfile = personalProfile || (mode === "work" && section.slug === "profile");
   const [dialog, setDialog] = useState("");
@@ -154,7 +151,7 @@ export function Shell({
                 Как это работает <span aria-hidden="true">↗</span>
               </button>
               <Link className="account" aria-label="Открыть личный профиль" to={profilePath}>
-                <AccountAvatar url={account?.session.participant.photo_url} />
+                <Icon name="settings" />
               </Link>
             </div>
           </div>
@@ -183,44 +180,46 @@ export function Shell({
           </aside>
           <main id="content">
             <ModeSwitch mode={mode} choose={choose} />
-            {personalProfile && (
-              <Link className="button quiet return-link" to="/hire/my">
-                ← Моё
-              </Link>
-            )}
-            <div className="page-heading">
-              <p className="eyebrow">
-                {section.slug === "feed"
-                  ? "Новая работа начинается с ясности"
-                  : "Профессиональное пространство"}
-              </p>
-              {!isProfile && <h1>{section.heading ?? title}</h1>}
+            <div className="section-content" key={pathname}>
+              {personalProfile && (
+                <Link className="button quiet return-link" to="/hire/my">
+                  ← Моё
+                </Link>
+              )}
+              <div className="page-heading">
+                <p className="eyebrow">
+                  {section.slug === "feed"
+                    ? "Новая работа начинается с ясности"
+                    : "Профессиональное пространство"}
+                </p>
+                {!isProfile && <h1>{section.heading ?? title}</h1>}
+              </div>
+              {isProfile ? (
+                <ProfilePage title={title} />
+              ) : (
+                <>
+                  <CatalogControls slug={section.slug} hiring={mode === "hire"} />
+                  {isSaved && mode === "hire" && (
+                    <Link className="button outline profile-link" to={profilePath}>
+                      Мой профиль <Icon name="arrow" />
+                    </Link>
+                  )}
+                  <EmptyState
+                    title={isSaved ? "Сохраните то, к чему хочется вернуться" : section.empty}
+                    action={
+                      isSaved && (
+                        <Link className="button outline" to={first}>
+                          {mode === "work" ? "К предложениям" : "К специалистам"}{" "}
+                          <Icon name="arrow" />
+                        </Link>
+                      )
+                    }
+                  >
+                    {isSaved ? "Возможности ещё притянутся." : section.description}
+                  </EmptyState>
+                </>
+              )}
             </div>
-            {isProfile ? (
-              <ProfilePage title={title} />
-            ) : (
-              <>
-                <CatalogControls slug={section.slug} hiring={mode === "hire"} />
-                {isSaved && mode === "hire" && (
-                  <Link className="button outline profile-link" to={profilePath}>
-                    Мой профиль <Icon name="arrow" />
-                  </Link>
-                )}
-                <EmptyState
-                  title={isSaved ? "Сохраните то, к чему хочется вернуться" : section.empty}
-                  action={
-                    isSaved && (
-                      <Link className="button outline" to={first}>
-                        {mode === "work" ? "К предложениям" : "К специалистам"}{" "}
-                        <Icon name="arrow" />
-                      </Link>
-                    )
-                  }
-                >
-                  {isSaved ? "Возможности ещё притянутся." : section.description}
-                </EmptyState>
-              </>
-            )}
           </main>
           <EditorialRail open={(button) => openDialog("внятно", button)} />
         </div>

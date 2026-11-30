@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 export type IconName =
   | "search"
+  | "settings"
   | "filter"
   | "bookmark"
   | "grid"
@@ -15,6 +16,13 @@ export type IconName =
   | "team";
 export function Icon({ name, className = "" }: { name: IconName; className?: string }) {
   const paths: Record<IconName, ReactNode> = {
+    settings: (
+      <>
+        <path d="M4 7h5m4 0h7M4 17h9m4 0h3" />
+        <circle cx="11" cy="7" r="2" />
+        <circle cx="15" cy="17" r="2" />
+      </>
+    ),
     search: (
       <>
         <circle cx="10.8" cy="10.8" r="6.8" />

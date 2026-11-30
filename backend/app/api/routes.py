@@ -3,9 +3,10 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends
 from psycopg import OperationalError
 from pydantic import BaseModel, ConfigDict, Field
+from starlette.concurrency import run_in_threadpool
 
-from app.account.models import Login, Participant
-from app.account.repository import start_session
+from app.account.models import Login, Owner, Participant, Rename
+from app.account.repository import rename, start_session
 from app.api.errors import ApiError
 from app.api.identity import current_owner, verified_user
 from app.core.config import Settings, get_settings
@@ -28,12 +29,12 @@ def health() -> Health:
 
 
 @router.post("/auth/telegram")
-def login(
+async def login(
     credentials: TelegramCredentials, settings: Annotated[Settings, Depends(get_settings)]
 ) -> Login:
-    user = verified_user(credentials.init_data, settings)
+    user = await verified_user(credentials.init_data, settings)
     try:
-        return start_session(user, settings.session_ttl_seconds)
+        return await run_in_threadpool(start_session, user, settings.session_ttl_seconds)
     except OperationalError:
         raise ApiError(
             503, "account_unavailable", "Сервис аккаунтов временно недоступен."
@@ -41,5 +42,13 @@ def login(
 
 
 @router.get("/me")
-def me(owner: Annotated[Participant, Depends(current_owner)]) -> Participant:
+def me(owner: Annotated[Owner, Depends(current_owner)]) -> Participant:
     return owner
+
+
+@router.patch("/me")
+def update_me(value: Rename, owner: Annotated[Owner, Depends(current_owner)]) -> Participant:
+    try:
+        return rename(owner.telegram_id, value.display_name)
+    except OperationalError:
+        raise ApiError(503, "account_unavailable", "Аккаунт временно недоступен.") from None

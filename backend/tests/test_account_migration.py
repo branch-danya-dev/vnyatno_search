@@ -9,6 +9,7 @@ from psycopg import sql
 from app.account.models import TelegramUser
 from app.account.repository import start_session
 from app.db.migrate import migrate
+from app.profile.repository import fetch_profile
 
 
 @pytest.mark.skipif(os.environ.get("PROFILE_TEST_DATABASE") != "1", reason="isolated PostgreSQL")
@@ -28,11 +29,25 @@ def test_m1_profile_survives_account_migration(monkeypatch):
                     "INSERT INTO personal_profiles (telegram_id, name, headline) "
                     "VALUES (42, 'Моё имя', 'Моя профессия')"
                 )
+                conn.execute((folder / "002_accounts_and_sessions.sql").read_text(encoding="utf-8"))
+                conn.execute("INSERT INTO schema_migrations VALUES ('002_accounts_and_sessions')")
+                conn.execute("UPDATE participant_accounts SET first_name='Имя', last_name='Фамилия', "
+                             "username='obsolete', photo_url='https://example.test/old'")
+                conn.execute("INSERT INTO participant_accounts (telegram_id,first_name,last_name) "
+                             "VALUES (43,'Аня','Тестова')")
+                conn.execute("INSERT INTO personal_profiles (telegram_id,name,headline) "
+                             "VALUES (43,'Аня Тестова','')")
             migrate()
             migrate()
+            with psycopg.connect() as conn:
+                columns = {r[0] for r in conn.execute(
+                    "SELECT column_name FROM information_schema.columns WHERE table_schema=%s "
+                    "AND table_name='participant_accounts'", (schema,))}
+                assert not columns.intersection({"first_name","last_name","username","photo_url","language_code"})
+            assert fetch_profile(43).name == "Аня"
             result = start_session(TelegramUser(id=42, first_name="Telegram"), 60)
-            assert result.profile.name == "Моё имя"
-            assert result.profile.headline == "Моя профессия"
-            assert result.participant.first_name == "Telegram"
+            assert fetch_profile(42).name == "Моё имя"
+            assert fetch_profile(42).headline == "Моя профессия"
+            assert result.participant.display_name == "Моё имя"
         finally:
             admin.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))

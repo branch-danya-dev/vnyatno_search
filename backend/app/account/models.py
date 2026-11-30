@@ -1,56 +1,40 @@
 from datetime import datetime
 from typing import Literal
-from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.profile.models import ProfileDraft
+
+def clean_name(value: str) -> str:
+    value = value.strip()
+    if not value or any(ord(ch) < 32 or 0xD800 <= ord(ch) <= 0xDFFF for ch in value):
+        raise ValueError("Invalid display name")
+    return value
 
 
 class TelegramUser(BaseModel):
-    model_config = ConfigDict(strict=True, str_strip_whitespace=True)
+    model_config = ConfigDict(strict=True, extra="ignore")
     id: int = Field(gt=0, le=2**52 - 1)
-    first_name: str = Field(min_length=1)
-    last_name: str | None = None
-    username: str | None = None
-    photo_url: str | None = None
-    language_code: str | None = None
+    first_name: str
 
-    @field_validator("first_name", "last_name", "username", "photo_url", "language_code")
-    @classmethod
-    def valid_text(cls, value: str | None) -> str | None:
-        if value and ("\x00" in value or any(0xD800 <= ord(ch) <= 0xDFFF for ch in value)):
-            raise ValueError("Invalid Telegram string")
-        return value or None
+    _validate_name = field_validator("first_name")(clean_name)
 
-    @field_validator("photo_url")
-    @classmethod
-    def https_photo(cls, value: str | None) -> str | None:
-        if value:
-            url = urlsplit(value)
-            if url.scheme == "https" and url.hostname and not url.username and not url.password:
-                return value
-        return None
 
-    @property
-    def full_name(self) -> str:
-        return " ".join(filter(None, [self.first_name, self.last_name]))
+class Rename(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    display_name: str = Field(min_length=1, max_length=80)
+
+    _validate_name = field_validator("display_name")(clean_name)
 
 
 class Participant(BaseModel):
-    telegram_id: int
-    first_name: str
-    last_name: str | None
-    username: str | None
-    photo_url: str | None
-    language_code: str | None
+    display_name: str
     created_at: datetime
     updated_at: datetime
     last_login_at: datetime
 
-    @property
-    def name(self) -> str:
-        return " ".join(filter(None, [self.first_name, self.last_name]))
+
+class Owner(Participant):
+    telegram_id: int
 
 
 class Login(BaseModel):
@@ -58,4 +42,3 @@ class Login(BaseModel):
     access_token: str = Field(repr=False)
     expires_in: int
     participant: Participant
-    profile: ProfileDraft

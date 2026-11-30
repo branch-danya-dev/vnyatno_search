@@ -1,119 +1,124 @@
-import { useEffect, useState } from "react";
-import { type Session, useAccount } from "../api/session";
+import { type FormEvent, useRef, useState } from "react";
+import { useAccount } from "../api/session";
+import { useTelegramBack } from "../telegram/useTelegramBack";
 import { EmptyState } from "../ui/EmptyState";
-import { requestProfile } from "./api";
-import type { Profile, ProfileResult } from "./model";
-import { ProfileCard } from "./ProfileCard";
-import { ProfileForm } from "./ProfileForm";
-import { TelegramIdentity } from "./TelegramIdentity";
 import "./profile.css";
-
-function PrivateProfile({
-  session,
-  expire,
-  reload,
-  title,
-}: {
-  session: Session;
-  expire: () => void;
-  reload: () => void;
-  title: string;
-}) {
-  const [data, setData] = useState<ProfileResult | null>(null);
-  const [error, setError] = useState("");
-  const [editing, setEditing] = useState(false);
-  useEffect(() => {
-    const controller = new AbortController();
-    requestProfile(session.access_token, expire, { signal: controller.signal })
-      .then((result) => {
-        if (!controller.signal.aborted) setData(result);
-      })
-      .catch((reason: unknown) => {
-        if (!controller.signal.aborted)
-          setError(reason instanceof Error ? reason.message : "Не удалось загрузить профиль.");
-      });
-    return () => controller.abort();
-  }, [session, expire]);
-  if (error)
-    return (
-      <div className="profile-card">
-        <h1>{title}</h1>
-        <p role="alert">{error}</p>
-        <button type="button" className="profile-action secondary" onClick={reload}>
-          Повторить загрузку
-        </button>
-      </div>
-    );
-  if (!data)
-    return (
-      <>
-        <h1>{title}</h1>
-        <p className="feedback" role="status">
-          Загружаем профиль…
-        </p>
-      </>
-    );
-  const populated = Boolean(data.profile?.headline);
-  if (editing)
-    return (
-      <>
-        <h1>{populated ? "Редактирование профиля" : "Заполнить профиль"}</h1>
-        <ProfileForm
-          initial={
-            data.profile ?? {
-              name: data.suggested_name,
-              headline: "",
-              about: "",
-              skills: [],
-              city: "",
-            }
-          }
-          limits={data.limits}
-          cancel={() => setEditing(false)}
-          save={async (value: Profile) => {
-            const result = await requestProfile(session.access_token, expire, { value });
-            setData(result);
-            setEditing(false);
-          }}
-        />
-      </>
-    );
-  const identity = <TelegramIdentity participant={session.participant} />;
-  if (data.profile && populated)
-    return <ProfileCard profile={data.profile} identity={identity} edit={() => setEditing(true)} />;
-  return (
-    <>
-      <h1>{title}</h1>
-      <section className="profile-card">
-        {identity}
-        <p>Укажите имя и чем вы занимаетесь. Черновик виден только вам.</p>
-        <button type="button" className="profile-action" onClick={() => setEditing(true)}>
-          Заполнить профиль
-        </button>
-      </section>
-    </>
-  );
-}
 
 export function ProfilePage({ title }: { title: string }) {
   const account = useAccount();
-  const [attempt, setAttempt] = useState(0);
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState("");
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const pending = useRef(false);
+  const editButton = useRef<HTMLButtonElement>(null);
+  function finish() {
+    setEditing(false);
+    requestAnimationFrame(() => editButton.current?.focus({ preventScroll: true }));
+  }
+  useTelegramBack(
+    () => {
+      if (!pending.current) finish();
+    },
+    2,
+    editing,
+  );
   if (!account)
     return (
       <>
         <h1>{title}</h1>
         <EmptyState title="Откройте профиль в Telegram">
-          Отправьте боту /start в личном чате и нажмите «Открыть внятно».
+          Отправьте боту /start и откройте приложение из личного чата.
         </EmptyState>
       </>
     );
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    if (!account || pending.current) return;
+    const value = name.trim();
+    if (!value || [...value].length > 80) {
+      setError("Введите имя длиной от 1 до 80 символов.");
+      return;
+    }
+    pending.current = true;
+    setSaving(true);
+    setError("");
+    try {
+      const response = await fetch("/api/v1/me", {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${account.session.access_token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ display_name: value }),
+        cache: "no-store",
+      });
+      if (response.status === 401) {
+        account.expire();
+        return;
+      }
+      if (!response.ok) throw new Error();
+      const result = await response.json();
+      if (typeof result.display_name !== "string") throw new Error();
+      account.rename(result.display_name);
+      finish();
+    } catch {
+      setError("Не удалось сохранить имя. Попробуйте ещё раз.");
+    } finally {
+      pending.current = false;
+      setSaving(false);
+    }
+  }
   return (
-    <PrivateProfile
-      key={attempt}
-      title={title}
-      session={account.session}
-      expire={account.expire}
-      reload={() => setAttempt(attempt + 1)}
-    />
+    <>
+      <h1>{title}</h1>
+      <section className="account-settings" aria-label="Настройки аккаунта">
+        {editing ? (
+          <form onSubmit={save}>
+            <label htmlFor="display-name">Отображаемое имя</label>
+            <input
+              id="display-name"
+              autoComplete="off"
+              value={name}
+              disabled={saving}
+              onChange={(e) => setName(e.target.value)}
+              aria-describedby={error ? "name-error" : undefined}
+            />
+            {error && (
+              <p id="name-error" role="alert">
+                {error}
+              </p>
+            )}
+            <div className="account-actions">
+              <button className="button primary" type="submit" disabled={saving}>
+                {saving ? "Сохранение…" : "Сохранить"}
+              </button>
+              <button className="button quiet" type="button" disabled={saving} onClick={finish}>
+                Отмена
+              </button>
+            </div>
+          </form>
+        ) : (
+          <>
+            <div>
+              <p className="account-label">Отображаемое имя</p>
+              <p className="account-name">{account.session.participant.display_name}</p>
+            </div>
+            <button
+              ref={editButton}
+              className="button outline"
+              type="button"
+              onClick={() => {
+                setName(account.session.participant.display_name);
+                setError("");
+                setEditing(true);
+              }}
+            >
+              Изменить имя
+            </button>
+          </>
+        )}
+      </section>
+    </>
   );
 }
