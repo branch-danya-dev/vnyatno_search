@@ -174,3 +174,39 @@ test("expired protected session closes the shell and retry restores the profile"
   await expect(page.getByText("@test_account")).toBeVisible();
   await expect(page.getByRole("button", { name: "Заполнить профиль" })).toBeVisible();
 });
+
+test("Telegram avatar and identity remain independent from professional edits", async ({
+  context,
+  page,
+}) => {
+  await telegram(context);
+  const photo = "https://avatar.example.test/profile.png";
+  await context.route("**/api/v1/auth/telegram", (route) =>
+    route.fulfill({
+      json: {
+        ...loginFixture,
+        participant: { ...loginFixture.participant, photo_url: photo },
+      },
+    }),
+  );
+  await context.route(photo, (route) =>
+    route.fulfill({
+      contentType: "image/png",
+      body: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2rkAAAAASUVORK5CYII=",
+        "base64",
+      ),
+    }),
+  );
+  await mockProfile(context, example);
+  await page.goto("/work/profile");
+  const avatar = page.locator(".telegram-identity img");
+  await expect(avatar).toHaveAttribute("src", photo);
+  await expect(page.locator(".account img")).toHaveAttribute("src", photo);
+  await expect(page.getByRole("heading", { name: example.name })).toBeVisible();
+  await expect(page.getByText("@test_account")).toBeVisible();
+  await context.route(photo, (route) => route.abort());
+  await page.reload();
+  await expect(page.getByText("@test_account")).toBeVisible();
+  await expect(page.locator(".telegram-identity svg")).toBeVisible();
+});
