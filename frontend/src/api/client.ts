@@ -25,9 +25,8 @@ export async function verifyTelegram(initData: string, signal: AbortSignal): Pro
     result?.verified !== true ||
     typeof result.access_token !== "string" ||
     !/^[A-Za-z0-9_-]{43}$/.test(result.access_token) ||
-    !Number.isSafeInteger(result.participant?.telegram_id) ||
-    typeof result.participant?.first_name !== "string" ||
-    !result.participant.first_name ||
+    typeof result.participant?.display_name !== "string" ||
+    !result.participant.display_name ||
     !Number.isSafeInteger(result.expires_in) ||
     result.expires_in <= 0
   ) {

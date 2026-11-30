@@ -21,8 +21,8 @@
   --lead: 18px;
   --section: 20px;
   --dialog-title: 24px;
-  --title: 36px;
-  --tracking-title: -1.6px;
+  --title: 30px;
+  --tracking-title: -1.1px;
   --s1: 4px;
   --s2: 8px;
   --s3: 12px;
@@ -42,11 +42,14 @@
   --r-fluid: 12px 18px 14px 16px;
   --border: 1px solid var(--line);
   --control: 44px;
-  --field: 48px;
-  --icon: 20px;
-  --header: 88px;
+  --field: 44px;
+  --icon: 18px;
+  --header: 56px;
+  --page-gap: 18px;
+  --empty-art: 82px;
+  --mode-width: 340px;
   --max-page: 1440px;
-  --motion: 200ms;
+  --motion: 180ms;
   --ease: cubic-bezier(0.4, 0, 0.2, 1);
   --press: 0.98;
   --layer-nav: 30;
@@ -112,7 +115,9 @@
 }
 @media (min-width: 800px) {
   :root {
-    --title: 42px;
+    --title: 38px;
+    --header: 68px;
+    --page-gap: 24px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

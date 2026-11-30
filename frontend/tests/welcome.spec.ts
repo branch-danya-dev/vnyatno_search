@@ -52,7 +52,7 @@ test("fresh launch waits for confirmation, retains deep link and verifies again 
   release();
   await expect(proceed).toBeEnabled();
   await proceed.click();
-  await expect(page.getByRole("button", { name: "Заполнить профиль" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Изменить имя" })).toBeVisible();
   await expect(page).toHaveURL(/\/hire\/my\/profile$/);
   await page.reload();
   await expect(page.locator("main[aria-busy=true]")).toHaveText("внятно.");
@@ -60,9 +60,9 @@ test("fresh launch waits for confirmation, retains deep link and verifies again 
   releaseReopen();
   await expect(page.getByRole("alert")).toContainText("Срок входа");
   await expect(page.getByRole("navigation")).toHaveCount(0);
-  expect(profileReads).toBe(1);
+  expect(profileReads).toBe(0);
   await page.getByRole("button", { name: "Повторить" }).click();
-  await expect(page.getByRole("button", { name: "Заполнить профиль" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Изменить имя" })).toBeVisible();
   expect(requests).toBe(3);
 });
 

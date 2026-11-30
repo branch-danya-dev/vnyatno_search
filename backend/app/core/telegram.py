@@ -10,7 +10,11 @@ class InvalidInitData(ValueError):
     pass
 
 
-def verify_init_data(raw: str, token: str, *, now: int, ttl: int) -> dict[str, str]:
+class InvalidAuthDate(InvalidInitData):
+    pass
+
+
+def signed_fields(raw: str, token: str) -> dict[str, str]:
     if not token or not raw.isascii() or len(raw) > 16384 or re.search(r"%(?![\da-fA-F]{2})", raw):
         raise InvalidInitData
     try:
@@ -36,7 +40,22 @@ def verify_init_data(raw: str, token: str, *, now: int, ttl: int) -> dict[str, s
     expected = hmac.new(key, message.encode(), hashlib.sha256).hexdigest()
     if not hmac.compare_digest(expected, supplied):
         raise InvalidInitData
+    return fields
+
+
+def auth_timestamp(fields: dict[str, str]) -> int:
     timestamp = fields.get("auth_date", "")
-    if not re.fullmatch(r"[0-9]{1,12}", timestamp) or not 0 <= now - int(timestamp) <= ttl:
+    if not re.fullmatch(r"[0-9]{1,12}", timestamp):
         raise InvalidInitData
+    return int(timestamp)
+
+
+def check_age(timestamp: int, now: int, ttl: int) -> None:
+    if not 0 <= now - timestamp <= ttl:
+        raise InvalidAuthDate("future" if timestamp > now else "expired")
+
+
+def verify_init_data(raw: str, token: str, *, now: int, ttl: int) -> dict[str, str]:
+    fields = signed_fields(raw, token)
+    check_age(auth_timestamp(fields), now, ttl)
     return fields

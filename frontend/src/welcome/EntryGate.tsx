@@ -1,7 +1,12 @@
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { ApiError, verifyTelegram } from "../api/client";
 import { type Session, SessionContext } from "../api/session";
-import { connectTelegram, setTelegramSurface, telegramApp } from "../telegram/webapp";
+import {
+  connectTelegram,
+  launchCredentials,
+  setTelegramSurface,
+  telegramApp,
+} from "../telegram/webapp";
 import { Welcome } from "./Welcome";
 import "./welcome.css";
 
@@ -26,7 +31,7 @@ export function EntryGate({ children }: { children: ReactNode }) {
   const [check, setCheck] = useState<Verification>(
     preview ? { status: "ready", session: null } : { status: "pending" },
   );
-  const [request, setRequest] = useState(() => ({ initData: app?.initData, retry: false }));
+  const [request, setRequest] = useState<{ initData: string; retry: boolean } | null>(null);
   const [leaving, setLeaving] = useState(false);
   const admitted = visited && check.status === "ready";
 
@@ -43,7 +48,36 @@ export function EntryGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (preview) return;
-    if (!request.initData) {
+    let previous = launchCredentials();
+    setRequest({ initData: previous, retry: false });
+    const reopen = () => {
+      previous = launchCredentials();
+      setLeaving(false);
+      setCheck({ status: "pending" });
+      setRequest({ initData: previous, retry: false });
+    };
+    const onHash = () => {
+      if (
+        new URLSearchParams(location.hash.slice(1)).has("tgWebAppData") &&
+        launchCredentials() !== previous
+      )
+        reopen();
+    };
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted) reopen();
+    };
+    window.addEventListener("hashchange", onHash);
+    window.addEventListener("pageshow", onShow);
+    return () => {
+      window.removeEventListener("hashchange", onHash);
+      window.removeEventListener("pageshow", onShow);
+    };
+  }, [preview]);
+
+  useEffect(() => {
+    if (preview || !request) return;
+    const { initData } = request;
+    if (!initData) {
       setCheck({
         status: "error",
         message: "Для входа откройте приложение кнопкой в личном чате с ботом.",
@@ -70,7 +104,7 @@ export function EntryGate({ children }: { children: ReactNode }) {
         window.clearTimeout(timer);
       }
     }
-    void verify(request.initData);
+    void verify(initData);
     return () => {
       active = false;
       window.clearTimeout(timer);
@@ -96,28 +130,50 @@ export function EntryGate({ children }: { children: ReactNode }) {
   }, [leaving, check.status, storageKey]);
 
   const session = check.status === "ready" ? check.session : null;
+  const token = session?.access_token;
+  const expiresIn = session?.expires_in;
   const expire = useCallback(() => {
-    if (!session) return;
+    if (!token) return;
     setCheck((current) =>
-      current.status === "ready" && current.session === session
+      current.status === "ready" && current.session?.access_token === token
         ? { status: "error", message: "Сессия истекла. Повторите вход через Telegram." }
         : current,
     );
     setLeaving(false);
-  }, [session]);
+  }, [token]);
   useEffect(() => {
-    if (!session) return;
-    const timer = window.setTimeout(expire, session.expires_in * 1000);
+    if (!expiresIn) return;
+    const timer = window.setTimeout(expire, expiresIn * 1000);
     return () => window.clearTimeout(timer);
-  }, [session, expire]);
+  }, [expiresIn, expire]);
 
   if (admitted)
     return (
-      <SessionContext.Provider value={session ? { session, expire } : null}>
+      <SessionContext.Provider
+        value={
+          session
+            ? {
+                session,
+                expire,
+                rename: (name) =>
+                  setCheck((current) =>
+                    current.status === "ready" &&
+                    current.session?.access_token === token &&
+                    current.session
+                      ? {
+                          ...current,
+                          session: { ...current.session, participant: { display_name: name } },
+                        }
+                      : current,
+                  ),
+              }
+            : null
+        }
+      >
         {children}
       </SessionContext.Provider>
     );
-  if (visited && !request.retry && check.status === "pending") {
+  if (visited && !request?.retry && check.status === "pending") {
     return (
       <main className="entry-pending" aria-label="Вход" aria-busy="true">
         <div className="welcome-layout">
@@ -134,7 +190,7 @@ export function EntryGate({ children }: { children: ReactNode }) {
       activate={() => {
         if (check.status === "error") {
           setCheck({ status: "pending" });
-          setRequest({ initData: telegramApp()?.initData, retry: true });
+          setRequest({ initData: launchCredentials(), retry: true });
         } else if (check.status === "ready") setLeaving(true);
       }}
     />

@@ -1,12 +1,7 @@
 import { createContext, useContext } from "react";
 
 export interface Participant {
-  telegram_id: number;
-  first_name: string;
-  last_name: string | null;
-  username: string | null;
-  photo_url: string | null;
-  language_code: string | null;
+  display_name: string;
 }
 
 export interface Session {
@@ -15,5 +10,9 @@ export interface Session {
   participant: Participant;
 }
 
-export const SessionContext = createContext<{ session: Session; expire: () => void } | null>(null);
+export const SessionContext = createContext<{
+  session: Session;
+  expire: () => void;
+  rename: (name: string) => void;
+} | null>(null);
 export const useAccount = () => useContext(SessionContext);
