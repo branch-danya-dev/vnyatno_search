@@ -82,6 +82,23 @@ def main(operation: str) -> None:
         assert json.loads(call(target))["data"]["education"][0]["school"] == "Университет"
         assert row["status"] == "draft" and call(target + "/photo").startswith(b"\xff\xd8")
 
+    teams = "http://127.0.0.1:8080/api/v1/me/teams"
+    if operation == "create":
+        a = json.loads(call(teams, "POST", b'{"kind":"project"}'))
+        team = teams + "/" + a["id"]
+        data = {"kind": "project", "name": "Persistent project", "stage": "testing"}
+        a = json.loads(call(team + "?version=1", "PUT", json.dumps(data).encode()))
+        call(team + "/logo?version=" + str(a["revision"]), "PUT", tiny_png(), "image/png")
+        call(teams, "POST", b'{"kind":"startup"}')
+        call(team + "/active", "PUT", b"")
+    else:
+        state = json.loads(call(teams))
+        assert len(state["teams"]) == 2
+        team = teams + "/" + state["active_id"]
+        saved = json.loads(call(team))
+        assert saved["data"]["name"] == "Persistent project" and saved["status"] == "draft"
+        assert call(team + "/logo").startswith(b"\xff\xd8")
+
 
 if __name__ == "__main__":
     main(sys.argv[1])

@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate, useParams } from "react-router-dom";
 import { lastPath, remember } from "../navigation/history";
 import { type Mode, modes, pathFor, type Section, sections } from "../navigation/sections";
 import { ProfilePage } from "../profile/ProfilePage";
 import { ResumeScreen } from "../resume/ResumeScreen";
+import { TeamRecord } from "../team/TeamRecord";
+import { NewTeam, TeamWorkspace } from "../team/TeamWorkspace";
 import { useTelegramBack } from "../telegram/useTelegramBack";
 import { AboutDialog } from "./AboutDialog";
 import { CatalogControls } from "./CatalogControls";
@@ -34,7 +36,11 @@ function SectionNav({ mode, layout }: { mode: Mode; layout: "side" | "bottom" })
       {sections[mode].map((section) => (
         <NavLink
           key={section.slug}
-          end={section.slug !== "profile" && (mode !== "hire" || section.slug !== "my")}
+          end={
+            section.slug !== "team" &&
+            section.slug !== "profile" &&
+            (mode !== "hire" || section.slug !== "my")
+          }
           to={pathFor(mode, section)}
         >
           <Icon name={section.icon} />
@@ -96,12 +102,16 @@ export function Shell({
   section,
   personalProfile = false,
   resumeView,
+  teamView,
 }: {
   mode: Mode;
   section: Section;
   personalProfile?: boolean;
   resumeView?: "edit" | "preview";
+  teamView?: "new" | "edit" | "preview";
 }) {
+  const { tid } = useParams();
+  const teamSection = mode === "hire" && (section.slug === "team" || section.slug === "hiring");
   const title = personalProfile ? "Мой профиль" : section.title;
   const isProfile = personalProfile || (mode === "work" && section.slug === "profile");
   const [dialog, setDialog] = useState("");
@@ -192,7 +202,7 @@ export function Shell({
                   ← Моё
                 </Link>
               )}
-              {!resumeView && (
+              {!resumeView && !teamView && (
                 <div className="page-heading">
                   <p className="eyebrow">
                     {section.slug === "feed"
@@ -202,7 +212,13 @@ export function Shell({
                   {!isProfile && <h1>{section.heading ?? title}</h1>}
                 </div>
               )}
-              {resumeView ? (
+              {teamView === "new" ? (
+                <NewTeam />
+              ) : teamView && tid ? (
+                <TeamRecord id={tid} view={teamView} />
+              ) : teamSection ? (
+                <TeamWorkspace hiring={section.slug === "hiring"} />
+              ) : resumeView ? (
                 <ResumeScreen profile={profilePath} preview={resumeView === "preview"} />
               ) : isProfile ? (
                 <ProfilePage title={title} />

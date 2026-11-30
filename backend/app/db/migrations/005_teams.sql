@@ -13,7 +13,7 @@ CREATE TABLE teams (
     UNIQUE (owner_id, id)
 );
 CREATE INDEX teams_kind_status ON teams (kind, status);
-CREATE INDEX teams_published ON teams (status, published_at DESC) WHERE status='published';
+CREATE INDEX teams_status_date ON teams (status, published_at DESC);
 
 CREATE TABLE account_team_selection (
     owner_id bigint PRIMARY KEY,

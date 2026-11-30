@@ -1,32 +1,8 @@
-import { type ReactNode, useId } from "react";
+import type { ReactNode } from "react";
+import { TextField as Field } from "../ui/TextField";
 import { employment, formats, newJob, newStudy, type ResumeData } from "./model";
 
 type Props = { data: ResumeData; change: (patch: Partial<ResumeData>) => void };
-function Field({
-  label,
-  value,
-  set,
-  type = "text",
-  long = false,
-}: {
-  label: string;
-  value: string;
-  set: (v: string) => void;
-  type?: string;
-  long?: boolean;
-}) {
-  const id = useId();
-  return (
-    <label htmlFor={id} className="resume-field">
-      {label}
-      {long ? (
-        <textarea id={id} value={value} rows={3} onChange={(e) => set(e.target.value)} />
-      ) : (
-        <input id={id} type={type} value={value} onChange={(e) => set(e.target.value)} />
-      )}
-    </label>
-  );
-}
 function Check({
   label,
   checked,

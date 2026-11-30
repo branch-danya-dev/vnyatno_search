@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useBlocker, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { useTelegramBack } from "../telegram/useTelegramBack";
-import { telegramApp } from "../telegram/webapp";
+import { useDraftGuard } from "../ui/useDraftGuard";
 import { problem, useResumeClient } from "./api";
 import { prepare, type Resume, type ResumeData, statuses } from "./model";
 import { Photo } from "./Photo";
 import { Preview } from "./Preview";
 import { Sections } from "./Sections";
-import "./resume.css";
+import "../ui/records.css";
 
 export function ResumeScreen({ profile, preview }: { profile: string; preview: boolean }) {
   const api = useResumeClient(),
@@ -19,30 +19,9 @@ export function ResumeScreen({ profile, preview }: { profile: string; preview: b
     [message, setMessage] = useState(""),
     [reload, setReload] = useState(0),
     [busy, setBusy] = useState(false);
-  const pending = useRef(false),
-    allow = useRef(false);
+  const pending = useRef(false);
   const dirty = !!row && !!form && JSON.stringify(form) !== JSON.stringify(row.data);
-  const blocker = useBlocker(() => !allow.current && (dirty || pending.current));
-  useEffect(() => {
-    if (blocker.state === "blocked") {
-      if (!pending.current && window.confirm("Выйти без сохранения изменений?")) blocker.proceed();
-      else blocker.reset();
-    }
-  }, [blocker]);
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = "";
-    };
-    window.addEventListener("beforeunload", warn);
-    const app = telegramApp();
-    if (app?.isVersionAtLeast("6.2")) app.enableClosingConfirmation?.();
-    return () => {
-      window.removeEventListener("beforeunload", warn);
-      if (app?.isVersionAtLeast("6.2")) app.disableClosingConfirmation?.();
-    };
-  }, [dirty]);
+  const allow = useDraftGuard(dirty, pending);
   useTelegramBack(() => navigate(profile), 3, true);
   // biome-ignore lint/correctness/useExhaustiveDependencies: The refresh button reloads the current server revision.
   useEffect(() => {
@@ -133,7 +112,7 @@ export function ResumeScreen({ profile, preview }: { profile: string; preview: b
         !error && <p role="status">Загрузка резюме…</p>
       ) : preview || row.status === "archived" ? (
         <>
-          <Preview row={row} api={api} />
+          <Preview row={row} />
           {row.status !== "archived" && (
             <Link className="button outline" to={address + "/edit"}>
               Редактировать резюме
@@ -172,7 +151,7 @@ export function ResumeScreen({ profile, preview }: { profile: string; preview: b
               }}
               photo={
                 <>
-                  <Photo api={api} row={row} />
+                  <Photo row={row} />
                   <label className="resume-field">
                     {row.has_photo ? "Заменить фотографию" : "Загрузить фотографию"}
                     <input

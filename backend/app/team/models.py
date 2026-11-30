@@ -94,8 +94,11 @@ class Workspace(Fields):
 
 
 def require_publication(data: TeamData):
-    needed = [(data.name, "название"), (data.activity, "направление деятельности"),
-              (data.brief or data.description, "описание")]
+    needed = [
+        (data.name, "название"),
+        (data.activity, "направление деятельности"),
+        (data.brief or data.description, "описание"),
+    ]
     if isinstance(data, Startup | Project):
         needed.extend([(data.goal, "цель"), (data.stage, "стадию")])
     missing = [label for value, label in needed if not value]

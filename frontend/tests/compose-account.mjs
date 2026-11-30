@@ -4,16 +4,17 @@ import { createHmac } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright";
 import { exerciseResume } from "./resume-flow.mjs";
+import { exerciseTeams } from "./team-flow.mjs";
 
 assert.equal(process.env.CI, "true");
 const origin = "http://127.0.0.1:8080";
 const key = createHmac("sha256", "WebAppData").update(process.env.BOT_TOKEN).digest();
-function signed(index, age) {
+function signed(index, age, uid = 8822) {
   const fields = new URLSearchParams({
     auth_date: String(Math.floor(Date.now() / 1000) - age),
     query_id: String(index),
     user: JSON.stringify({
-      id: 8822,
+      id: uid,
       first_name: "Участник",
       last_name: "Лишнее",
       photo_url: "https://unused.example/photo",
@@ -81,6 +82,29 @@ try {
   await editor.getByLabel("Заменить фотографию", { exact: true }).setInputFiles(file);
   await editor.getByRole("button", { name: "Удалить фотографию" }).click();
   await editor.getByText("Фотография удалена.").waitFor();
+  await editor.goto(origin + "/hire/team");
+  const otherContext = await browser.newContext();
+  const viewer = await otherContext.newPage();
+  const other = signed(13, 0, 8823);
+  await viewer.route("https://telegram.org/js/**", (r) =>
+    r.fulfill({
+      contentType: "application/javascript",
+      body: `window.Telegram={WebApp:{initData:${JSON.stringify(other)},platform:"android",colorScheme:"light",ready(){},expand(){},onEvent(){},offEvent(){},isVersionAtLeast(){return false}}}`,
+    }),
+  );
+  let firstVisit = true;
+  await exerciseTeams(editor, "test-results/m4", async (url, visible) => {
+    await viewer.goto(url);
+    if (firstVisit) {
+      await viewer.getByRole("button", { name: "Продолжить" }).click();
+      firstVisit = false;
+    }
+    if (visible) {
+      await viewer.getByRole("heading", { name: "Студия Точка", exact: true }).waitFor();
+      assert.equal(await viewer.getByRole("link", { name: "Редактировать" }).count(), 0);
+    } else await viewer.getByRole("alert").filter({ hasText: "Команда недоступна" }).waitFor();
+  });
+  await otherContext.close();
   await editor.close();
   console.log(
     "10/10 fresh WebViews: exactly one POST and successful protected account per opening",

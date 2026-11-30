@@ -20,6 +20,6 @@ async def uploaded_image(request: Request) -> bytes:
     raw = bytearray()
     async for chunk in request.stream():
         if len(raw) + len(chunk) > MAX_BYTES:
-            raise ApiError(413, "photo_too_large", "Максимальный размер фотографии — 5 МБ.")
+            raise ApiError(413, "photo_too_large", "Максимальный размер изображения — 5 МБ.")
         raw.extend(chunk)
     return await run_in_threadpool(sanitize, bytes(raw), mime)

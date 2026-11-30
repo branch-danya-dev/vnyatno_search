@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client";
 import { createBrowserRouter, Navigate, Route, RouterProvider, Routes } from "react-router-dom";
 import { lastPath } from "./navigation/history";
 import { hireMy, pathFor, sections } from "./navigation/sections";
+import { PublishedTeam } from "./team/TeamRecord";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 import { Shell } from "./ui/Shell";
 import { EntryGate } from "./welcome/EntryGate";
@@ -60,6 +61,20 @@ const router = createBrowserRouter([
                 );
               }),
             )}
+            <Route path="/teams/:tid" element={<PublishedTeam />} />
+            {(["new", "edit", "preview"] as const).map((view) => (
+              <Route
+                key={view}
+                path={view === "new" ? "/hire/team/new" : `/hire/team/:tid/${view}`}
+                element={
+                  <Shell
+                    mode="hire"
+                    section={sections.hire.find((s) => s.slug === "team")!}
+                    teamView={view}
+                  />
+                }
+              />
+            ))}
             <Route path="*" element={<Resume />} />
           </Routes>
         </div>
