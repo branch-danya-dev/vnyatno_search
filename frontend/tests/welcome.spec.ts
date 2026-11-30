@@ -216,11 +216,17 @@ test("Telegram compact viewport keeps the error and retry action inside safe are
 }) => {
   await sdk(page);
   await page.addInitScript(() => {
-    const root = document.documentElement;
-    root.style.setProperty("--tg-viewport-stable-height", "440px");
-    root.style.setProperty("--tg-safe-area-inset-top", "22px");
-    root.style.setProperty("--tg-content-safe-area-inset-top", "12px");
-    root.style.setProperty("--tg-safe-area-inset-bottom", "24px");
+    document.addEventListener(
+      "DOMContentLoaded",
+      () => {
+        const root = document.documentElement;
+        root.style.setProperty("--tg-viewport-stable-height", "440px");
+        root.style.setProperty("--tg-safe-area-inset-top", "22px");
+        root.style.setProperty("--tg-content-safe-area-inset-top", "12px");
+        root.style.setProperty("--tg-safe-area-inset-bottom", "24px");
+      },
+      { once: true },
+    );
   });
   await page.setViewportSize({ width: 320, height: 568 });
   await page.route("**/api/v1/auth/telegram", (r) => r.fulfill({ status: 503 }));
