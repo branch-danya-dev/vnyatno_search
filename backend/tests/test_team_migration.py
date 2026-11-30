@@ -36,8 +36,12 @@ def test_existing_m3_rows_and_sessions_survive(monkeypatch):
             migrate()
             assert find_participant(login.access_token).display_name == "Имя"
             with psycopg.connect() as conn:
-                assert conn.execute("SELECT * FROM resumes WHERE id=%s", (rid,)).fetchone() == before
+                assert (
+                    conn.execute("SELECT * FROM resumes WHERE id=%s", (rid,)).fetchone() == before
+                )
                 assert conn.execute("SELECT count(*) FROM teams").fetchone() == (0,)
-                assert conn.execute("SELECT count(*) FROM account_team_selection").fetchone() == (0,)
+                assert conn.execute("SELECT count(*) FROM account_team_selection").fetchone() == (
+                    0,
+                )
         finally:
             admin.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))

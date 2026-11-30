@@ -57,6 +57,7 @@ def owner_logo(tid: UUID, owner: Member) -> Response:
 
 @router.put("/me/teams/{tid}/logo")
 async def upload(tid: UUID, version: Version, request: Request, owner: Member) -> Team:
+    await run_in_threadpool(repo.check_logo_upload, owner.telegram_id, tid, version)
     image = await uploaded_image(request)
     return await run_in_threadpool(repo.set_logo, owner.telegram_id, tid, version, image)
 

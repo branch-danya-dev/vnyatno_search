@@ -37,7 +37,7 @@ class Common(Fields):
     @field_validator("links")
     @classmethod
     def link_urls(cls, values):
-        return [validate_web_link(link) for link in values]
+        return list(dict.fromkeys(validate_web_link(link) for link in values))
 
 
 class Organization(Common):

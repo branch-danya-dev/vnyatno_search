@@ -183,6 +183,11 @@ def logo(tid, owner=None):
         return row["logo"]
 
 
+def check_logo_upload(owner, tid, version):
+    with transaction() as conn:
+        editable(owned(conn, owner, tid, version))
+
+
 def set_logo(owner, tid, version, image):
     with transaction() as conn:
         editable(owned(conn, owner, tid, version))

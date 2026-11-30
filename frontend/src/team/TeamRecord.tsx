@@ -25,6 +25,7 @@ export function TeamRecord({ id, view }: { id: string; view: "edit" | "preview" 
       const request = new AbortController();
       c = request;
       setError("");
+      if (published) setRow(null);
       (published ? api.page(id, request.signal) : api.read(id, request.signal))
         .then((r) => {
           if (!request.signal.aborted) setRow(r);

@@ -12,6 +12,15 @@ export async function exerciseTeams(page, directory, visitAsOther) {
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: path.join(directory, name + ".png"), animations: "disabled" });
   };
+  async function confirmAction(control, message, accept) {
+    const decision = page.waitForEvent("dialog").then(async (dialog) => {
+      assert.equal(dialog.type(), "confirm");
+      assert.match(dialog.message(), message);
+      if (accept) await dialog.accept();
+      else await dialog.dismiss();
+    });
+    await Promise.all([decision, control.click()]);
+  }
   const upload = {
     name: "logo.png",
     mimeType: "image/png",
@@ -38,8 +47,7 @@ export async function exerciseTeams(page, directory, visitAsOther) {
   await field("Юридическое наименование").fill("Студия Точка");
   await field("Размер команды").fill("8 человек");
   await field("Сайт").fill("https://example.org");
-  page.once("dialog", (d) => d.dismiss());
-  await link("← Команды").click();
+  await confirmAction(link("← Команды"), /без сохранения/, false);
   assert.equal(await field("Название").inputValue(), "Студия Точка");
   await field("Загрузить логотип").setInputFiles(upload);
   await page.getByRole("img", { name: "Логотип команды" }).waitFor();
@@ -111,11 +119,9 @@ export async function exerciseTeams(page, directory, visitAsOther) {
   await nav("Команда").click();
   await btn("Восстановить").click();
   await btn("Опубликовать").waitFor();
-  page.once("dialog", (d) => d.dismiss());
-  await btn("Удалить").click();
+  await confirmAction(btn("Удалить"), /Удалить команду/, false);
   await heading("Студия Точка").waitFor();
-  page.once("dialog", (d) => d.accept());
-  await btn("Удалить").click();
+  await confirmAction(btn("Удалить"), /Удалить команду/, true);
   await heading("Пульс").waitFor();
   await nav("Найм").click();
   await heading("Пульс").waitFor();

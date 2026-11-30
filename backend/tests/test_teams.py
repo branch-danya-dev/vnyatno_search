@@ -183,6 +183,7 @@ async def test_logo_permissions_and_lifetime(client, owners):
             content=body,
         )
 
+    assert (await upload(b"xx", 1, other)).status_code == 404
     assert (await upload(raw.getvalue(), 1, other)).status_code == 404
     assert (await upload(raw.getvalue(), 1, {})).status_code == 401
     assert (await upload(b"text", 1)).status_code == 422
