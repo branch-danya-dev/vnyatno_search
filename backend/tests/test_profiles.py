@@ -2,50 +2,17 @@ import asyncio
 import hashlib
 import hmac
 import json
-import os
-import secrets
 from time import time
 from urllib.parse import urlencode
 
 import psycopg
 import pytest
-from httpx import ASGITransport, AsyncClient
 
 from app.account.repository import token_hash
-from app.core.config import get_settings
 from app.db.migrate import migrate
-from app.main import app
 from app.profile.models import LIMITS
 
 pytestmark = pytest.mark.anyio
-
-
-@pytest.fixture
-def anyio_backend():
-    return "asyncio"
-
-
-@pytest.fixture
-async def client(monkeypatch):
-    monkeypatch.setenv("BOT_TOKEN", "profile-tests")
-    monkeypatch.setenv("INIT_DATA_TTL_SECONDS", "300")
-    get_settings.cache_clear()
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as api:
-        yield api
-    get_settings.cache_clear()
-
-
-@pytest.fixture
-def owners():
-    if os.environ.get("PROFILE_TEST_DATABASE") != "1":
-        pytest.skip("Requires an isolated PostgreSQL database with PROFILE_TEST_DATABASE=1")
-    migrate()
-    first = secrets.randbelow(2**50) + 1
-    ids = [first, first + 1]
-    yield ids
-    with psycopg.connect() as conn:
-        conn.execute("DELETE FROM personal_profiles WHERE telegram_id = ANY(%s)", (ids,))
-        conn.execute("DELETE FROM participant_accounts WHERE telegram_id = ANY(%s)", (ids,))
 
 
 def signed(user=None, age=0):
@@ -184,7 +151,7 @@ async def test_concurrent_first_login_and_repeat_migrations(client, owners):
     assert all(item["participant"]["display_name"] == "Тест" for item in data)
     migrate()
     with psycopg.connect() as conn:
-        for table, count in (("participant_accounts", 1), ("personal_profiles", 0)):
+        for table, count in (("participant_accounts", 1), ("resumes", 0)):
             assert conn.execute(
                 f"SELECT count(*) FROM {table} WHERE telegram_id=%s", (owners[0],)
             ).fetchone() == (count,)

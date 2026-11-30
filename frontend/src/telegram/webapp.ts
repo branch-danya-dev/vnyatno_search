@@ -13,6 +13,8 @@ interface WebApp {
   setHeaderColor(color: string): void;
   setBackgroundColor(color: string): void;
   setBottomBarColor(color: string): void;
+  enableClosingConfirmation?(): void;
+  disableClosingConfirmation?(): void;
   ready(): void;
   expand(): void;
   onEvent(event: "themeChanged" | "activated" | "deactivated", callback: () => void): void;

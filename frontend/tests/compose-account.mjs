@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright";
+import { exerciseResume } from "./resume-flow.mjs";
 
 assert.equal(process.env.CI, "true");
 const origin = "http://127.0.0.1:8080";
@@ -56,6 +57,31 @@ try {
     }
     await page.close();
   }
+  const editor = await context.newPage();
+  const fresh = signed(11, 0);
+  await editor.route("https://telegram.org/js/**", (r) =>
+    r.fulfill({
+      contentType: "application/javascript",
+      body: `window.Telegram={WebApp:{initData:${JSON.stringify(fresh)},platform:"android",colorScheme:"light",ready(){},expand(){},onEvent(){},offEvent(){},isVersionAtLeast(){return false}}}`,
+    }),
+  );
+  await editor.goto(origin + "/work/profile");
+  await exerciseResume(editor, "test-results/m3");
+  await editor.getByRole("link", { name: "Редактировать", exact: true }).click();
+  const file = {
+    name: "photo.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC",
+      "base64",
+    ),
+  };
+  await editor.getByLabel("Загрузить фотографию", { exact: true }).setInputFiles(file);
+  await editor.getByRole("img", { name: "Фотография для резюме" }).waitFor();
+  await editor.getByLabel("Заменить фотографию", { exact: true }).setInputFiles(file);
+  await editor.getByRole("button", { name: "Удалить фотографию" }).click();
+  await editor.getByText("Фотография удалена.").waitFor();
+  await editor.close();
   console.log(
     "10/10 fresh WebViews: exactly one POST and successful protected account per opening",
   );

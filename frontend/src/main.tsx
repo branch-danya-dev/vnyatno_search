@@ -1,5 +1,5 @@
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { createBrowserRouter, Navigate, Route, RouterProvider, Routes } from "react-router-dom";
 import { lastPath } from "./navigation/history";
 import { hireMy, pathFor, sections } from "./navigation/sections";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
@@ -19,9 +19,10 @@ if (!root) throw new Error("Missing application root");
 const stopViewport = fitViewport();
 if (import.meta.hot) import.meta.hot.dispose(stopViewport);
 
-createRoot(root).render(
-  <ErrorBoundary>
-    <BrowserRouter>
+const router = createBrowserRouter([
+  {
+    path: "*",
+    element: (
       <EntryGate>
         <div className="app">
           <Routes>
@@ -38,10 +39,36 @@ createRoot(root).render(
               path="/hire/my/profile"
               element={<Shell mode="hire" section={hireMy} personalProfile />}
             />
+            {(["work", "hire"] as const).flatMap((mode) =>
+              (["edit", "preview"] as const).map((view) => {
+                const path = mode === "work" ? "/work/profile" : "/hire/my/profile";
+                const section =
+                  mode === "work" ? sections.work.find((s) => s.slug === "profile")! : hireMy;
+                return (
+                  <Route
+                    key={path + view}
+                    path={path + "/resumes/:rid/" + view}
+                    element={
+                      <Shell
+                        mode={mode}
+                        section={section}
+                        personalProfile={mode === "hire"}
+                        resumeView={view}
+                      />
+                    }
+                  />
+                );
+              }),
+            )}
             <Route path="*" element={<Resume />} />
           </Routes>
         </div>
       </EntryGate>
-    </BrowserRouter>
+    ),
+  },
+]);
+createRoot(root).render(
+  <ErrorBoundary>
+    <RouterProvider router={router} />
   </ErrorBoundary>,
 );

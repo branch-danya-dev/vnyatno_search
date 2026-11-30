@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { lastPath, remember } from "../navigation/history";
 import { type Mode, modes, pathFor, type Section, sections } from "../navigation/sections";
 import { ProfilePage } from "../profile/ProfilePage";
+import { ResumeScreen } from "../resume/ResumeScreen";
 import { useTelegramBack } from "../telegram/useTelegramBack";
 import { AboutDialog } from "./AboutDialog";
 import { CatalogControls } from "./CatalogControls";
@@ -33,7 +34,7 @@ function SectionNav({ mode, layout }: { mode: Mode; layout: "side" | "bottom" })
       {sections[mode].map((section) => (
         <NavLink
           key={section.slug}
-          end={mode !== "hire" || section.slug !== "my"}
+          end={section.slug !== "profile" && (mode !== "hire" || section.slug !== "my")}
           to={pathFor(mode, section)}
         >
           <Icon name={section.icon} />
@@ -94,10 +95,12 @@ export function Shell({
   mode,
   section,
   personalProfile = false,
+  resumeView,
 }: {
   mode: Mode;
   section: Section;
   personalProfile?: boolean;
+  resumeView?: "edit" | "preview";
 }) {
   const title = personalProfile ? "Мой профиль" : section.title;
   const isProfile = personalProfile || (mode === "work" && section.slug === "profile");
@@ -129,9 +132,12 @@ export function Shell({
   );
   useEffect(() => {
     remember(mode, section.slug);
-    document.title = `${title} · внятно`;
+    document.title = `${resumeView === "edit" ? "Редактор резюме" : resumeView === "preview" ? "Предпросмотр резюме" : title} · внятно`;
+  }, [mode, section, title, resumeView]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Each new route starts at the top of its own screen.
+  useEffect(() => {
     scroller.current?.scrollTo(0, 0);
-  }, [mode, section, title]);
+  }, [pathname]);
   return (
     <>
       <div className="scroll-area" ref={scroller}>
@@ -181,20 +187,24 @@ export function Shell({
           <main id="content">
             <ModeSwitch mode={mode} choose={choose} />
             <div className="section-content" key={pathname}>
-              {personalProfile && (
+              {personalProfile && !resumeView && (
                 <Link className="button quiet return-link" to="/hire/my">
                   ← Моё
                 </Link>
               )}
-              <div className="page-heading">
-                <p className="eyebrow">
-                  {section.slug === "feed"
-                    ? "Новая работа начинается с ясности"
-                    : "Профессиональное пространство"}
-                </p>
-                {!isProfile && <h1>{section.heading ?? title}</h1>}
-              </div>
-              {isProfile ? (
+              {!resumeView && (
+                <div className="page-heading">
+                  <p className="eyebrow">
+                    {section.slug === "feed"
+                      ? "Новая работа начинается с ясности"
+                      : "Профессиональное пространство"}
+                  </p>
+                  {!isProfile && <h1>{section.heading ?? title}</h1>}
+                </div>
+              )}
+              {resumeView ? (
+                <ResumeScreen profile={profilePath} preview={resumeView === "preview"} />
+              ) : isProfile ? (
                 <ProfilePage title={title} />
               ) : (
                 <>

@@ -57,6 +57,13 @@ def test_m1_profile_survives_account_migration(monkeypatch):
                 assert not columns.intersection(
                     {"first_name", "last_name", "username", "photo_url", "language_code"}
                 )
+                assert conn.execute(
+                    "SELECT status, listed, data->>'first_name' FROM resumes WHERE telegram_id=42"
+                ).fetchone() == ("draft", True, "Моё имя")
+                assert conn.execute(
+                    "SELECT listed FROM resumes WHERE telegram_id=43"
+                ).fetchone() == (False,)
+                assert conn.execute("SELECT count(*) FROM published_resumes").fetchone() == (0,)
             assert fetch_profile(43).name == "Аня"
             assert fetch_profile(44).name == "Вера"
             result = start_session(TelegramUser(id=42, first_name="Telegram"), 60)

@@ -1,13 +1,30 @@
 """Exercise the real HTTP proxy and database on an isolated Compose CI stack."""
 
+import binascii
 import hashlib
 import hmac
 import json
 import os
+import struct
 import sys
 import time
+import zlib
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
+
+
+def tiny_png():
+    def chunk(kind, data):
+        payload = kind + data
+        return struct.pack(">I", len(data)) + payload + struct.pack(">I", binascii.crc32(payload))
+
+    hdr = struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0)
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", hdr)
+        + chunk(b"IDAT", zlib.compress(bytes(4)))
+        + chunk(b"IEND", b"")
+    )
 
 
 def main(operation: str) -> None:
@@ -40,6 +57,30 @@ def main(operation: str) -> None:
     )
     with urlopen(request, timeout=10) as response:
         assert json.load(response)["profile"] == value
+    resumes = "http://127.0.0.1:8080/api/v1/me/resumes"
+
+    def call(url, method="GET", data=None, mime="application/json"):
+        req = Request(url, data=data, method=method, headers=headers | {"Content-Type": mime})
+        with urlopen(req, timeout=10) as result:
+            return result.read()
+
+    if operation == "create":
+        row = json.loads(call(resumes, "POST", b""))
+        target = resumes + "/" + row["id"]
+        data = {
+            "first_name": "Анна",
+            "position": "Отдельный черновик",
+            "education": [{"school": "Университет"}],
+        }
+        row = json.loads(call(target + "?version=1", "PUT", json.dumps(data).encode()))
+        raw = tiny_png()
+        call(target + "/photo?version=" + str(row["revision"]), "PUT", raw, "image/png")
+    else:
+        rows = json.loads(call(resumes))
+        row = next(x for x in rows if x["position"] == "Отдельный черновик")
+        target = resumes + "/" + row["id"]
+        assert json.loads(call(target))["data"]["education"][0]["school"] == "Университет"
+        assert row["status"] == "draft" and call(target + "/photo").startswith(b"\xff\xd8")
 
 
 if __name__ == "__main__":
