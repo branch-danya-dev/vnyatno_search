@@ -12,7 +12,11 @@ export async function verifyTelegram(initData: string, signal: AbortSignal): Pro
     throw new ApiError(
       "Срок входа истёк или данные недействительны. Откройте приложение заново в Telegram.",
     );
-  if (!response.ok || (await response.json()).verified !== true) {
+  if (response.status >= 500) {
+    throw new ApiError("Сервер входа временно недоступен. Попробуйте ещё раз.");
+  }
+  const result = response.ok ? await response.json().catch(() => null) : null;
+  if (result?.verified !== true) {
     throw new ApiError("Не удалось подтвердить вход через Telegram.");
   }
 }

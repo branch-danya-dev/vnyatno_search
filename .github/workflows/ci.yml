@@ -31,6 +31,14 @@ jobs:
           path: frontend/test-results/**/*.png
           if-no-files-found: error
 
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: welcome-previews
+          path: |
+            frontend/test-results/**/welcome-*.png
+            frontend/test-results/**/welcome-swim.webm
+          if-no-files-found: error
+
   python:
     strategy:
       fail-fast: false

@@ -7,6 +7,7 @@ interface WebApp {
   };
   initData: string;
   platform: string;
+  isActive?: boolean;
   colorScheme: "light" | "dark";
   isVersionAtLeast(version: string): boolean;
   setHeaderColor(color: string): void;
@@ -14,8 +15,8 @@ interface WebApp {
   setBottomBarColor(color: string): void;
   ready(): void;
   expand(): void;
-  onEvent(event: "themeChanged", callback: () => void): void;
-  offEvent(event: "themeChanged", callback: () => void): void;
+  onEvent(event: "themeChanged" | "activated" | "deactivated", callback: () => void): void;
+  offEvent(event: "themeChanged" | "activated" | "deactivated", callback: () => void): void;
 }
 
 declare global {
@@ -29,14 +30,21 @@ export function telegramApp(): WebApp | undefined {
   return app && (app.initData || (app.platform && app.platform !== "unknown")) ? app : undefined;
 }
 
+export function setTelegramSurface(app: WebApp) {
+  const root = document.documentElement;
+  const surface = root.hasAttribute("data-welcome")
+    ? "#0d0d0d"
+    : getComputedStyle(root).getPropertyValue("--canvas").trim();
+  if (app.isVersionAtLeast("6.1")) app.setBackgroundColor(surface);
+  if (app.isVersionAtLeast("6.9")) app.setHeaderColor(surface);
+  if (app.isVersionAtLeast("7.10")) app.setBottomBarColor(surface);
+}
+
 export function connectTelegram(app: WebApp) {
   const root = document.documentElement;
   const update = () => {
     root.dataset.telegramTheme = app.colorScheme;
-    const surface = getComputedStyle(root).getPropertyValue("--canvas").trim();
-    if (app.isVersionAtLeast("6.1")) app.setBackgroundColor(surface);
-    if (app.isVersionAtLeast("6.9")) app.setHeaderColor(surface);
-    if (app.isVersionAtLeast("7.10")) app.setBottomBarColor(surface);
+    setTelegramSurface(app);
   };
   update();
   app.onEvent("themeChanged", update);

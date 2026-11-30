@@ -1,5 +1,9 @@
 import { expect, test } from "@playwright/test";
 
+import { returningVisitor } from "./returningVisitor";
+
+test.use({ storageState: returningVisitor });
+
 test.beforeEach(async ({ page }) => {
   await page.route("https://telegram.org/js/**", (route) => route.fulfill({ body: "" }));
 });
