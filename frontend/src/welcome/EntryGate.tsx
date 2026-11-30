@@ -92,8 +92,10 @@ export function EntryGate({ children }: { children: ReactNode }) {
   if (admitted) return children;
   if (visited && !request.retry && check.status === "pending") {
     return (
-      <main className="entry-pending" aria-label="Вход">
-        <p role="status">Подтверждаем вход…</p>
+      <main className="entry-pending" aria-label="Вход" aria-busy="true">
+        <div className="welcome-layout">
+          <p className="welcome-brand">внятно.</p>
+        </div>
       </main>
     );
   }

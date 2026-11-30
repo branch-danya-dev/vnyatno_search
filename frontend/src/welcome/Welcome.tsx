@@ -12,38 +12,26 @@ export function Welcome({ busy, leaving, error, activate }: Props) {
     <main className="welcome" data-leaving={leaving || undefined} aria-labelledby="welcome-heading">
       <Koi />
       <div className="welcome-layout">
-        <p className="welcome-brand">внятно.</p>
-        <div className="welcome-copy">
-          <h1 id="welcome-heading">
-            Работа на
-            <br />
-            понятных условиях.
-          </h1>
-          <p>
-            Ищи работу. Собирай команду.
-            <br />
-            Показывай, что умеешь.
-          </p>
-        </div>
+        <h1 id="welcome-heading" className="welcome-slogan">
+          Дело найдётся.
+        </h1>
         <div className="welcome-action">
-          {error && <p role="alert">{error}</p>}
-          <button type="button" onClick={activate} disabled={busy} aria-busy={busy}>
-            <span>{error ? "Повторить" : "Продолжить"}</span>
-            {busy ? (
-              <span className="welcome-spinner" aria-hidden="true" />
-            ) : (
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.4"
-                aria-hidden="true"
-              >
-                <path d="M3 12h17m-6-6 6 6-6 6" />
-              </svg>
-            )}
+          {error && (
+            <p id="welcome-error" role="alert">
+              {error}
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={activate}
+            disabled={busy}
+            aria-busy={busy}
+            aria-describedby={error ? "welcome-error" : undefined}
+          >
+            {error ? "Повторить" : "Продолжить"}
           </button>
         </div>
+        <p className="welcome-brand">внятно.</p>
       </div>
     </main>
   );

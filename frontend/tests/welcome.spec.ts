@@ -21,11 +21,16 @@ test("fresh launch waits for confirmation, retains deep link and verifies again 
   const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
+  let releaseReopen = () => {};
+  const reopenGate = new Promise<void>((resolve) => {
+    releaseReopen = resolve;
+  });
   let requests = 0;
   await page.route("**/api/v1/auth/telegram", async (route) => {
     expect(route.request().postDataJSON()).toEqual({ init_data: "welcome-fixture" });
     requests++;
     if (requests === 1) await gate;
+    if (requests === 2) await reopenGate;
     await route.fulfill(requests === 2 ? { status: 401 } : { json: { verified: true } });
   });
   let profileReads = 0;
@@ -50,6 +55,9 @@ test("fresh launch waits for confirmation, retains deep link and verifies again 
   await expect(page.getByRole("button", { name: "Создать профиль" })).toBeVisible();
   await expect(page).toHaveURL(/\/hire\/my\/profile$/);
   await page.reload();
+  await expect(page.locator("main[aria-busy=true]")).toHaveText("внятно.");
+  await expect(page.getByRole("navigation")).toHaveCount(0);
+  releaseReopen();
   await expect(page.getByRole("alert")).toContainText("Срок входа");
   await expect(page.getByRole("navigation")).toHaveCount(0);
   expect(profileReads).toBe(1);
@@ -102,9 +110,26 @@ test("static composition fits compact, phone and desktop with one primary action
     [1440, 900],
   ]) {
     await page.setViewportSize({ width, height });
-    await expect(
-      page.getByRole("heading", { name: "Работа на понятных условиях." }),
-    ).toBeInViewport();
+    const slogan = page.getByRole("heading", { name: "Дело найдётся.", exact: true });
+    await expect(slogan).toBeInViewport({ ratio: 1 });
+    await expect(slogan).toHaveCSS("font-weight", "300");
+    await expect(page.locator(".welcome-layout")).toHaveText("Дело найдётся.Продолжитьвнятно.");
+    const positions = await page.locator(".welcome-layout").evaluate((el) => {
+      const parts = [
+        el.querySelector("h1"),
+        el.querySelector("button"),
+        el.querySelector(".welcome-brand"),
+      ];
+      return parts.map((part) => {
+        if (!part) throw Error("Missing foreground element");
+        const r = part.getBoundingClientRect();
+        return { middle: r.left + r.width / 2, top: r.top, bottom: r.bottom };
+      });
+    });
+    for (const part of positions) expect(Math.abs(part.middle - width / 2)).toBeLessThan(1);
+    expect((positions[0].top + positions[0].bottom) / 2).toBeGreaterThan((height * 2) / 3);
+    expect(positions[0].bottom).toBeLessThan(positions[1].top);
+    expect(positions[1].bottom).toBeLessThan(positions[2].top);
     const button = page.getByRole("button", { name: "Продолжить" });
     await expect(button).toBeInViewport({ ratio: 1 });
     await expect(page.getByRole("button")).toHaveCount(1);
@@ -237,7 +262,8 @@ test("Telegram compact viewport keeps the error and retry action inside safe are
   await expect(alert).toBeVisible();
   const action = await page.getByRole("button", { name: "Повторить" }).boundingBox();
   const brand = await page.getByText("внятно.", { exact: true }).boundingBox();
-  expect(brand?.y).toBeGreaterThanOrEqual(34);
+  expect((brand?.y ?? Infinity) + (brand?.height ?? Infinity)).toBeLessThanOrEqual(416);
+  expect(brand?.y).toBeGreaterThan((action?.y ?? 0) + (action?.height ?? 0));
   expect((action?.y ?? Infinity) + (action?.height ?? Infinity)).toBeLessThanOrEqual(416);
   await expect(page.locator(".welcome")).toHaveCSS("height", "440px");
 });
@@ -261,9 +287,7 @@ test("the koi covers the welcome viewport without shifting or intercepting foreg
       const scene = main.querySelector<HTMLElement>(".welcome-koi");
       const ui = main.querySelector<HTMLElement>(".welcome-layout");
       if (!scene || !ui) throw Error("Missing welcome layers");
-      const elements = [
-        ...ui.querySelectorAll(".welcome-brand,h1,.welcome-copy p,[role=alert],button"),
-      ];
+      const elements = [...ui.querySelectorAll("h1,[role=alert],button,.welcome-brand")];
       const boxes = () => elements.map((el) => el.getBoundingClientRect().toJSON());
       const before = boxes();
       const reachable = elements.every((el) => {
@@ -286,7 +310,7 @@ test("the koi covers the welcome viewport without shifting or intercepting foreg
       };
     });
     expect(result.area).toEqual(result.viewport);
-    expect(result.before).toHaveLength(5);
+    expect(result.before).toHaveLength(4);
     expect(result.after).toEqual(result.before);
     expect(result.reachable && result.siblings && result.inFront).toBe(true);
     expect(result.pointer).toBe("none");
