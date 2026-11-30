@@ -34,7 +34,7 @@ function SectionNav({ mode, layout }: { mode: Mode; layout: "side" | "bottom" })
       {sections[mode].map((section) => (
         <NavLink
           key={section.slug}
-          end={mode !== "hire" || section.slug !== "my"}
+          end={section.slug !== "profile" && (mode !== "hire" || section.slug !== "my")}
           to={pathFor(mode, section)}
         >
           <Icon name={section.icon} />
@@ -132,9 +132,12 @@ export function Shell({
   );
   useEffect(() => {
     remember(mode, section.slug);
-    document.title = `${title} · внятно`;
+    document.title = `${resumeView === "edit" ? "Редактор резюме" : resumeView === "preview" ? "Предпросмотр резюме" : title} · внятно`;
+  }, [mode, section, title, resumeView]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Each new route starts at the top of its own screen.
+  useEffect(() => {
     scroller.current?.scrollTo(0, 0);
-  }, [mode, section, title]);
+  }, [pathname]);
   return (
     <>
       <div className="scroll-area" ref={scroller}>

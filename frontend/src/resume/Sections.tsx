@@ -179,8 +179,9 @@ export function Sections({ data: d, change, photo }: { photo: ReactNode } & Prop
           set={(v) => change({ currency: v.toUpperCase() })}
         />
         <label className="resume-field">
-          Налоги
+          <span id="salary-tax-label">Налоги</span>
           <select
+            aria-labelledby="salary-tax-label"
             value={d.tax}
             onChange={(e) => change({ tax: e.target.value as "gross" | "net" })}
           >
@@ -201,8 +202,9 @@ export function Sections({ data: d, change, photo }: { photo: ReactNode } & Prop
           set={(v) => change({ formats: v })}
         />
         <label className="resume-field">
-          Готовность к переезду
+          <span id="relocation-label">Готовность к переезду</span>
           <select
+            aria-labelledby="relocation-label"
             value={d.relocation === null ? "" : String(d.relocation)}
             onChange={(e) =>
               change({ relocation: e.target.value === "" ? null : e.target.value === "true" })

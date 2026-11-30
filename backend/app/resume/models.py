@@ -115,6 +115,19 @@ class ResumeData(Fields):
 
 
 def ensure_publishable(data: ResumeData):
+    def has_text(value: str) -> bool:
+        return any(ch.isalnum() for ch in value)
+
+    professional = (
+        has_text(data.about)
+        or any(has_text(skill) for skill in data.skills)
+        or any(
+            has_text(job.duties)
+            or has_text(job.results)
+            or (has_text(job.role) and has_text(job.company))
+            for job in data.experience
+        )
+    )
     missing = [
         label
         for value, label in (
@@ -124,9 +137,7 @@ def ensure_publishable(data: ResumeData):
             (data.employment, "тип занятости"),
             (data.formats, "формат работы"),
             (
-                data.about
-                or any(data.skills)
-                or any(e.duties or e.results or (e.role and e.company) for e in data.experience),
+                professional,
                 "навыки, опыт или описание о себе",
             ),
         )

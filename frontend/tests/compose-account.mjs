@@ -67,6 +67,20 @@ try {
   );
   await editor.goto(origin + "/work/profile");
   await exerciseResume(editor, "test-results/m3");
+  await editor.getByRole("link", { name: "Редактировать", exact: true }).click();
+  const file = {
+    name: "photo.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC",
+      "base64",
+    ),
+  };
+  await editor.getByLabel("Загрузить фотографию", { exact: true }).setInputFiles(file);
+  await editor.getByRole("img", { name: "Фотография для резюме" }).waitFor();
+  await editor.getByLabel("Заменить фотографию", { exact: true }).setInputFiles(file);
+  await editor.getByRole("button", { name: "Удалить фотографию" }).click();
+  await editor.getByText("Фотография удалена.").waitFor();
   await editor.close();
   console.log(
     "10/10 fresh WebViews: exactly one POST and successful protected account per opening",

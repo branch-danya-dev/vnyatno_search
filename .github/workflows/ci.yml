@@ -75,12 +75,6 @@ jobs:
           echo "PGDATABASE=profile_test" >> "$GITHUB_ENV"
           echo "PGPASSWORD=$password" >> "$GITHUB_ENV"
           echo "PROFILE_TEST_DATABASE=1" >> "$GITHUB_ENV"
-      - name: Verify portable image dependency lock and formatting
-        if: matrix.component == 'backend'
-        run: |
-          uv lock --upgrade-package pillow
-          uv run --locked ruff format .
-          git diff --no-color --relative
       - run: uv sync --locked
       - run: uv run --locked ruff format --diff .
       - run: uv run --locked ruff check .
