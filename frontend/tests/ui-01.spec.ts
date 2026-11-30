@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { loginFixture } from "./loginFixture";
 
 import { returningVisitor } from "./returningVisitor";
 
@@ -85,7 +86,7 @@ test("Telegram BackButton cancels editing before leaving the nested profile", as
   `,
     }),
   );
-  await page.route("**/api/v1/auth/telegram", (r) => r.fulfill({ json: { verified: true } }));
+  await page.route("**/api/v1/auth/telegram", (r) => r.fulfill({ json: loginFixture }));
   await page.route("**/api/v1/me/profile", (r) =>
     r.fulfill({
       json: {
@@ -96,7 +97,7 @@ test("Telegram BackButton cancels editing before leaving the nested profile", as
     }),
   );
   await page.goto("/hire/my/profile");
-  await page.getByRole("button", { name: "Создать профиль" }).click();
+  await page.getByRole("button", { name: "Заполнить профиль" }).click();
   const field = page.getByLabel(/^Имя/);
   await field.focus();
   await page.evaluate(() => {
@@ -111,7 +112,7 @@ test("Telegram BackButton cancels editing before leaving the nested profile", as
   const nav = await page.getByRole("navigation").boundingBox();
   expect((bounds?.y ?? 0) + (bounds?.height ?? 0)).toBeLessThanOrEqual((nav?.y ?? 0) + 1);
   await page.evaluate(() => window.dispatchEvent(new Event("test-telegram-back")));
-  await expect(page.getByRole("button", { name: "Создать профиль" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Заполнить профиль" })).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event("test-telegram-back")));
   await expect(page).toHaveURL(/\/hire\/my$/);
 });

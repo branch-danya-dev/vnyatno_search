@@ -16,10 +16,10 @@ class ProfileLimits(BaseModel):
 LIMITS = ProfileLimits()
 
 
-class Profile(BaseModel):
+class ProfileDraft(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     name: Annotated[str, StringConstraints(min_length=1, max_length=LIMITS.name)]
-    headline: Annotated[str, StringConstraints(min_length=1, max_length=LIMITS.headline)]
+    headline: Annotated[str, StringConstraints(max_length=LIMITS.headline)]
     about: Annotated[str, StringConstraints(max_length=LIMITS.about)] = ""
     skills: list[str] = Field(default_factory=list)
     city: Annotated[str, StringConstraints(max_length=LIMITS.city)] = ""
@@ -47,7 +47,11 @@ class Profile(BaseModel):
         return value
 
 
+class Profile(ProfileDraft):
+    headline: Annotated[str, StringConstraints(min_length=1, max_length=LIMITS.headline)]
+
+
 class ProfileResult(BaseModel):
-    profile: Profile | None
+    profile: ProfileDraft | None
     suggested_name: str
     limits: ProfileLimits = LIMITS

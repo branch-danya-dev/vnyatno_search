@@ -1,18 +1,21 @@
 import { useEffect, useState } from "react";
-import { telegramApp } from "../telegram/webapp";
+import { type Session, useAccount } from "../api/session";
 import { EmptyState } from "../ui/EmptyState";
 import { requestProfile } from "./api";
 import type { Profile, ProfileResult } from "./model";
 import { ProfileCard } from "./ProfileCard";
 import { ProfileForm } from "./ProfileForm";
+import { TelegramIdentity } from "./TelegramIdentity";
 import "./profile.css";
 
 function PrivateProfile({
-  initData,
+  session,
+  expire,
   reload,
   title,
 }: {
-  initData: string;
+  session: Session;
+  expire: () => void;
   reload: () => void;
   title: string;
 }) {
@@ -21,7 +24,7 @@ function PrivateProfile({
   const [editing, setEditing] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
-    requestProfile(initData, { signal: controller.signal })
+    requestProfile(session.access_token, expire, { signal: controller.signal })
       .then((result) => {
         if (!controller.signal.aborted) setData(result);
       })
@@ -30,7 +33,7 @@ function PrivateProfile({
           setError(reason instanceof Error ? reason.message : "Не удалось загрузить профиль.");
       });
     return () => controller.abort();
-  }, [initData]);
+  }, [session, expire]);
   if (error)
     return (
       <div className="profile-card">
@@ -50,10 +53,11 @@ function PrivateProfile({
         </p>
       </>
     );
+  const populated = Boolean(data.profile?.headline);
   if (editing)
     return (
       <>
-        <h1>{data.profile ? "Редактирование профиля" : "Создать профиль"}</h1>
+        <h1>{populated ? "Редактирование профиля" : "Заполнить профиль"}</h1>
         <ProfileForm
           initial={
             data.profile ?? {
@@ -67,22 +71,24 @@ function PrivateProfile({
           limits={data.limits}
           cancel={() => setEditing(false)}
           save={async (value: Profile) => {
-            const result = await requestProfile(initData, { value });
+            const result = await requestProfile(session.access_token, expire, { value });
             setData(result);
             setEditing(false);
           }}
         />
       </>
     );
-  if (data.profile) return <ProfileCard profile={data.profile} edit={() => setEditing(true)} />;
+  const identity = <TelegramIdentity participant={session.participant} />;
+  if (data.profile && populated)
+    return <ProfileCard profile={data.profile} identity={identity} edit={() => setEditing(true)} />;
   return (
     <>
       <h1>{title}</h1>
       <section className="profile-card">
-        <h2>Ваш личный профиль</h2>
+        {identity}
         <p>Укажите имя и чем вы занимаетесь. Черновик виден только вам.</p>
         <button type="button" className="profile-action" onClick={() => setEditing(true)}>
-          Создать профиль
+          Заполнить профиль
         </button>
       </section>
     </>
@@ -90,9 +96,9 @@ function PrivateProfile({
 }
 
 export function ProfilePage({ title }: { title: string }) {
-  const initData = telegramApp()?.initData;
+  const account = useAccount();
   const [attempt, setAttempt] = useState(0);
-  if (!initData)
+  if (!account)
     return (
       <>
         <h1>{title}</h1>
@@ -103,9 +109,10 @@ export function ProfilePage({ title }: { title: string }) {
     );
   return (
     <PrivateProfile
-      key={`${attempt}-${initData}`}
+      key={attempt}
       title={title}
-      initData={initData}
+      session={account.session}
+      expire={account.expire}
       reload={() => setAttempt(attempt + 1)}
     />
   );

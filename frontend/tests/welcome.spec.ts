@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
-
 import { swimPose } from "../src/welcome/swim";
+import { loginFixture } from "./loginFixture";
 
 async function sdk(page: Page, initData = "welcome-fixture") {
   await page.route("https://telegram.org/js/**", (route) =>
@@ -31,7 +31,7 @@ test("fresh launch waits for confirmation, retains deep link and verifies again 
     requests++;
     if (requests === 1) await gate;
     if (requests === 2) await reopenGate;
-    await route.fulfill(requests === 2 ? { status: 401 } : { json: { verified: true } });
+    await route.fulfill(requests === 2 ? { status: 401 } : { json: loginFixture });
   });
   let profileReads = 0;
   await page.route("**/api/v1/me/profile", async (route) => {
@@ -52,7 +52,7 @@ test("fresh launch waits for confirmation, retains deep link and verifies again 
   release();
   await expect(proceed).toBeEnabled();
   await proceed.click();
-  await expect(page.getByRole("button", { name: "Создать профиль" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Заполнить профиль" })).toBeVisible();
   await expect(page).toHaveURL(/\/hire\/my\/profile$/);
   await page.reload();
   await expect(page.locator("main[aria-busy=true]")).toHaveText("внятно.");
@@ -62,7 +62,7 @@ test("fresh launch waits for confirmation, retains deep link and verifies again 
   await expect(page.getByRole("navigation")).toHaveCount(0);
   expect(profileReads).toBe(1);
   await page.getByRole("button", { name: "Повторить" }).click();
-  await expect(page.getByRole("button", { name: "Создать профиль" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Заполнить профиль" })).toBeVisible();
   expect(requests).toBe(3);
 });
 
@@ -149,7 +149,7 @@ test("animation pauses on Telegram inactivity, respects motion changes and relea
   page,
 }) => {
   await sdk(page);
-  await page.route("**/api/v1/auth/telegram", (r) => r.fulfill({ json: { verified: true } }));
+  await page.route("**/api/v1/auth/telegram", (r) => r.fulfill({ json: loginFixture }));
   await page.goto("/");
   const stage = page.locator(".welcome-koi");
   await expect(stage).toHaveAttribute("data-swimming", "");

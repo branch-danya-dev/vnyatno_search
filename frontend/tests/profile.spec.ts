@@ -1,5 +1,6 @@
 import { type BrowserContext, expect, type Route, test } from "@playwright/test";
 import type { Profile } from "../src/profile/model";
+import { loginFixture } from "./loginFixture";
 
 import { returningVisitor } from "./returningVisitor";
 
@@ -23,14 +24,14 @@ async function telegram(context: BrowserContext, theme: "light" | "dark" = "ligh
       onEvent() {}, offEvent() {} } };`,
     }),
   );
-  await context.route("**/api/v1/auth/telegram", (r) => r.fulfill({ json: { verified: true } }));
+  await context.route("**/api/v1/auth/telegram", (r) => r.fulfill({ json: loginFixture }));
 }
 
 async function mockProfile(context: BrowserContext, initial: Profile | null = null) {
   let profile = initial;
   const api = { writes: 0, onPut: undefined as undefined | ((route: Route) => Promise<boolean>) };
   await context.route("**/api/v1/me/profile", async (route) => {
-    expect(route.request().headers().authorization).toBe("tma profile-fixture");
+    expect(route.request().headers().authorization).toBe(`Bearer ${loginFixture.access_token}`);
     if (route.request().method() === "PUT") {
       api.writes++;
       if (await api.onPut?.(route)) return;
@@ -45,7 +46,7 @@ test("create, reopen in hire mode, cancel and save edits", async ({ context, pag
   await telegram(context);
   const api = await mockProfile(context);
   await page.goto("/work/profile");
-  await page.getByRole("button", { name: "Создать профиль" }).click();
+  await page.getByRole("button", { name: "Заполнить профиль" }).click();
   await expect(page.getByLabel(/^Имя/)).toHaveValue("Анна");
   await page.getByLabel(/^Имя/).fill(example.name);
   await page.getByLabel(/^Профессиональный/).fill(example.headline);
@@ -91,7 +92,7 @@ test("field limits, network retry and duplicate submission", async ({ context, p
   await telegram(context);
   const api = await mockProfile(context);
   await page.goto("/work/profile");
-  await page.getByRole("button", { name: "Создать профиль" }).click();
+  await page.getByRole("button", { name: "Заполнить профиль" }).click();
   const title = page.getByLabel(/^Профессиональный/);
   const save = page.getByRole("button", { name: "Сохранить", exact: true });
   await title.fill("   ");
@@ -152,4 +153,58 @@ test("opening the shell outside Telegram does not request a private profile", as
   await page.goto("/work/profile");
   await expect(page.getByRole("heading", { name: "Откройте профиль в Telegram" })).toBeVisible();
   expect(requests).toHaveLength(0);
+});
+
+test("expired protected session closes the shell and retry restores the profile", async ({
+  context,
+  page,
+}) => {
+  await telegram(context);
+  let reads = 0;
+  await context.route("**/api/v1/me/profile", (route) => {
+    reads++;
+    return route.fulfill(
+      reads === 1 ? { status: 401 } : { json: { profile: null, limits, suggested_name: "Тест" } },
+    );
+  });
+  await page.goto("/work/profile");
+  await expect(page.getByRole("alert")).toContainText("Сессия истекла");
+  await expect(page.getByRole("navigation")).toHaveCount(0);
+  await page.getByRole("button", { name: "Повторить" }).click();
+  await expect(page.getByText("@test_account")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Заполнить профиль" })).toBeVisible();
+});
+
+test("Telegram avatar and identity remain independent from professional edits", async ({
+  context,
+  page,
+}) => {
+  await telegram(context);
+  const photo = "https://avatar.example.test/profile.svg";
+  await context.route("**/api/v1/auth/telegram", (route) =>
+    route.fulfill({
+      json: {
+        ...loginFixture,
+        participant: { ...loginFixture.participant, photo_url: photo },
+      },
+    }),
+  );
+  await context.route(photo, (route) =>
+    route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><circle cx="4" cy="4" r="3"/></svg>',
+    }),
+  );
+  await mockProfile(context, example);
+  await page.goto("/work/profile");
+  const avatar = page.locator(".telegram-identity img");
+  await expect(avatar).toHaveAttribute("src", photo);
+  await avatar.evaluate((img) => (img as HTMLImageElement).decode());
+  await expect(page.locator(".account img")).toHaveAttribute("src", photo);
+  await expect(page.getByRole("heading", { name: example.name })).toBeVisible();
+  await expect(page.getByText("@test_account")).toBeVisible();
+  await context.route(photo, (route) => route.abort());
+  await page.reload();
+  await expect(page.getByText("@test_account")).toBeVisible();
+  await expect(page.locator(".telegram-identity svg")).toBeVisible();
 });

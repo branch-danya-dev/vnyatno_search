@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent } from "react";
+import { useEffectEvent, useLayoutEffect } from "react";
 import { telegramApp } from "./webapp";
 
 // A sheet or editor takes precedence over returning to the previous route.
@@ -10,7 +10,8 @@ function goBack() {
 
 export function useTelegramBack(action: () => void, priority: number, enabled: boolean) {
   const run = useEffectEvent(action);
-  useEffect(() => {
+  // Keep the native action in sync with the visible editor, including rapid Back taps.
+  useLayoutEffect(() => {
     const app = telegramApp();
     const back = app?.BackButton;
     if (!enabled || !back || !app.isVersionAtLeast("6.1")) return;

@@ -42,10 +42,10 @@ async def test_health(client):
     assert response.json() == {"status": "ok"}
 
 
-async def test_auth(client):
+async def test_signature_without_user_cannot_create_account(client):
     response = await client.post("/api/v1/auth/telegram", json={"init_data": signed(int(time()))})
-    assert response.status_code == 200
-    assert response.json() == {"verified": True}
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "invalid_init_data"
 
 
 @pytest.mark.parametrize("data", ["invalid", signed(1)])

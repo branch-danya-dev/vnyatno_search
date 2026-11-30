@@ -76,8 +76,8 @@ jobs:
           echo "PGPASSWORD=$password" >> "$GITHUB_ENV"
           echo "PROFILE_TEST_DATABASE=1" >> "$GITHUB_ENV"
       - run: uv sync --locked
+      - run: uv run --locked ruff format --diff .
       - run: uv run --locked ruff check .
-      - run: uv run --locked ruff format --check .
       - run: uv run --locked pytest -q
 
   compose:
@@ -109,5 +109,21 @@ jobs:
           docker compose down
           docker compose up -d --wait --wait-timeout 90
           python backend/tests/compose_profile_smoke.py read
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+      - name: Verify production login and capture the private profile with a test identity
+        working-directory: frontend
+        env:
+          BOT_TOKEN: ci-profile-fixture
+        run: |
+          npm ci
+          npx --no-install playwright install --with-deps chromium
+          node tests/compose-account.mjs
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: m2-authorized-profile
+          path: frontend/test-results/m2-profile.png
+          if-no-files-found: error
       - if: always()
         run: docker compose --profile telegram down --remove-orphans
