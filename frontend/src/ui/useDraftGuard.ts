@@ -10,6 +10,11 @@ export function useDraftGuard(dirty: boolean, pending: RefObject<boolean>) {
       else blocker.reset();
     }
   }, [blocker, pending]);
+  useClosingWarning(dirty);
+  return allow;
+}
+
+export function useClosingWarning(dirty: boolean) {
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => {
@@ -24,6 +29,4 @@ export function useDraftGuard(dirty: boolean, pending: RefObject<boolean>) {
       if (app?.isVersionAtLeast("6.2")) app.disableClosingConfirmation?.();
     };
   }, [dirty]);
-
-  return allow;
 }

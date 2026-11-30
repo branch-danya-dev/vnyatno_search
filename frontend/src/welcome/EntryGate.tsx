@@ -7,6 +7,8 @@ import {
   setTelegramSurface,
   telegramApp,
 } from "../telegram/webapp";
+import { DraftStore } from "../ui/drafts";
+import { useClosingWarning } from "../ui/useDraftGuard";
 import { Welcome } from "./Welcome";
 import "./welcome.css";
 
@@ -24,6 +26,7 @@ function alreadyVisited(key: string) {
 }
 
 export function EntryGate({ children }: { children: ReactNode }) {
+  const [drafts] = useState(() => new DraftStore());
   const app = telegramApp();
   const preview = !app && import.meta.env.DEV;
   const storageKey = preview ? "vnyatno.welcome.preview.v1" : "vnyatno.welcome.telegram.v1";
@@ -34,6 +37,7 @@ export function EntryGate({ children }: { children: ReactNode }) {
   const [request, setRequest] = useState<{ initData: string; retry: boolean } | null>(null);
   const [leaving, setLeaving] = useState(false);
   const admitted = visited && check.status === "ready";
+  useClosingWarning(!admitted && drafts.pending);
 
   useLayoutEffect(() => {
     const root = document.documentElement;
@@ -51,6 +55,7 @@ export function EntryGate({ children }: { children: ReactNode }) {
     let previous = launchCredentials();
     setRequest({ initData: previous, retry: false });
     const reopen = () => {
+      drafts.suspended = true;
       previous = launchCredentials();
       setLeaving(false);
       setCheck({ status: "pending" });
@@ -72,7 +77,7 @@ export function EntryGate({ children }: { children: ReactNode }) {
       window.removeEventListener("hashchange", onHash);
       window.removeEventListener("pageshow", onShow);
     };
-  }, [preview]);
+  }, [preview, drafts]);
 
   useEffect(() => {
     if (preview || !request) return;
@@ -90,7 +95,10 @@ export function EntryGate({ children }: { children: ReactNode }) {
     async function verify(initData: string) {
       try {
         const session = await verifyTelegram(initData, controller.signal);
-        if (active) setCheck({ status: "ready", session });
+        if (active) {
+          drafts.authenticate(session.account_id);
+          setCheck({ status: "ready", session });
+        }
       } catch (error) {
         if (active)
           setCheck({
@@ -110,7 +118,7 @@ export function EntryGate({ children }: { children: ReactNode }) {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [request, preview]);
+  }, [request, preview, drafts]);
 
   useEffect(() => {
     if (!leaving || check.status !== "ready") return;
@@ -134,13 +142,13 @@ export function EntryGate({ children }: { children: ReactNode }) {
   const expiresIn = session?.expires_in;
   const expire = useCallback(() => {
     if (!token) return;
-    setCheck((current) =>
-      current.status === "ready" && current.session?.access_token === token
-        ? { status: "error", message: "Сессия истекла. Повторите вход через Telegram." }
-        : current,
-    );
+    setCheck((current) => {
+      if (current.status !== "ready" || current.session?.access_token !== token) return current;
+      drafts.suspended = true;
+      return { status: "error", message: "Сессия истекла. Повторите вход через Telegram." };
+    });
     setLeaving(false);
-  }, [token]);
+  }, [token, drafts]);
   useEffect(() => {
     if (!expiresIn) return;
     const timer = window.setTimeout(expire, expiresIn * 1000);
@@ -154,6 +162,7 @@ export function EntryGate({ children }: { children: ReactNode }) {
           session
             ? {
                 session,
+                drafts,
                 expire,
                 rename: (name) =>
                   setCheck((current) =>

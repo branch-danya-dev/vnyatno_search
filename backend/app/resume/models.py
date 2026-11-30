@@ -8,9 +8,10 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+from pydantic_core import PydanticCustomError
 
 from app.api.errors import ApiError
-from app.core.fields import Fields, validate_web_link
+from app.core.fields import Fields, has_visible_text, validate_web_link
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
 LongText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=4000)]
@@ -33,7 +34,7 @@ class Experience(Fields):
     @model_validator(mode="after")
     def valid_period(self):
         if self.current and self.end or self.start and self.end and self.start > self.end:
-            raise ValueError("Invalid work period")
+            raise PydanticCustomError("invalid_work_period", "Invalid work period")
         return self
 
 
@@ -83,13 +84,13 @@ class ResumeData(Fields):
     @model_validator(mode="after")
     def check_experience(self):
         if self.no_experience and self.experience:
-            raise ValueError("Conflicting experience")
+            raise PydanticCustomError("conflicting_experience", "Conflicting experience")
         return self
 
 
 def ensure_publishable(data: ResumeData):
     def has_text(value: str) -> bool:
-        return any(ch.isalnum() for ch in value)
+        return any(ch.isalnum() and has_visible_text(ch) for ch in value)
 
     professional = (
         has_text(data.about)
@@ -104,9 +105,9 @@ def ensure_publishable(data: ResumeData):
     missing = [
         label
         for value, label in (
-            (data.first_name, "имя"),
-            (data.last_name, "фамилию"),
-            (data.position, "желаемую должность"),
+            (has_visible_text(data.first_name), "имя"),
+            (has_visible_text(data.last_name), "фамилию"),
+            (has_visible_text(data.position), "желаемую должность"),
             (data.employment, "тип занятости"),
             (data.formats, "формат работы"),
             (
