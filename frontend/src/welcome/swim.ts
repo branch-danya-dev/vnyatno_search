@@ -12,6 +12,16 @@ const strips = Array.from({ length: 44 }, (_, index) => {
   };
 });
 
+// The centre travels a broad, asymmetric figure eight in screen coordinates.
+export function swimPose(width: number, height: number, seconds: number) {
+  const phase = 2.96 + seconds * ((Math.PI * 2) / 100);
+  const x = width * (0.5 + 0.395 * Math.sin(phase) + 0.023 * Math.sin(2 * phase));
+  const y = height * (0.5 + 0.385 * Math.sin(2 * phase + 0.48) + 0.018 * Math.cos(phase - 0.3));
+  const dx = width * (0.395 * Math.cos(phase) + 0.046 * Math.cos(2 * phase));
+  const dy = height * (0.77 * Math.cos(2 * phase + 0.48) - 0.018 * Math.sin(phase - 0.3));
+  return { x, y, heading: Math.atan2(-dy, -dx) };
+}
+
 export function drawKoi(
   ctx: CanvasRenderingContext2D,
   sprite: HTMLImageElement,
@@ -19,21 +29,14 @@ export function drawKoi(
   h: number,
   time: number,
 ) {
-  const phase = 3.5 + time * ((Math.PI * 2) / 43);
-  const x = w * (0.5 + 0.155 * (Math.sin(phase) + 0.22 * Math.sin(2 * phase - 0.4)));
-  const y = h * (0.51 + 0.135 * (Math.sin(phase + 1.77) + 0.18 * Math.sin(2 * phase + 0.8)));
-  const dx = w * 0.155 * (Math.cos(phase) + 0.44 * Math.cos(2 * phase - 0.4));
-  const dy = h * 0.135 * (Math.cos(phase + 1.77) + 0.36 * Math.cos(2 * phase + 0.8));
-  const length = Math.min(w * 0.87, h * 0.91) * (1 + 0.017 * Math.sin(phase));
-  const scale = length / sprite.naturalWidth;
+  const scale = w / sprite.naturalWidth;
   const beat = time * 3.35 + 0.35 * Math.sin(time * 0.72);
   const slice = sprite.naturalWidth / strips.length;
   const mid = sprite.naturalHeight / 2;
   const core = Math.round(sprite.naturalHeight * 0.13);
   ctx.clearRect(0, 0, w, h);
   ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(Math.atan2(-dy, -dx));
+  ctx.translate(w / 2, h / 2);
   ctx.scale(scale, scale);
   for (const { u, index, envelope, gradient, fin } of strips) {
     const angle = beat - u * 5.2;
