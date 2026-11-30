@@ -24,8 +24,10 @@ def test_m1_profile_survives_account_migration(monkeypatch):
                 conn.execute(migration.read_text(encoding="utf-8"))
                 conn.execute("CREATE TABLE schema_migrations (version text PRIMARY KEY)")
                 conn.execute("INSERT INTO schema_migrations VALUES ('001_personal_profiles')")
-                conn.execute("INSERT INTO personal_profiles (telegram_id, name, headline) "
-                             "VALUES (42, 'Моё имя', 'Моя профессия')")
+                conn.execute(
+                    "INSERT INTO personal_profiles (telegram_id, name, headline) "
+                    "VALUES (42, 'Моё имя', 'Моя профессия')"
+                )
             migrate()
             migrate()
             result = start_session(TelegramUser(id=42, first_name="Telegram"), 60)

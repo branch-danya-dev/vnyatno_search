@@ -15,6 +15,9 @@ export async function verifyTelegram(initData: string, signal: AbortSignal): Pro
       "Срок входа истёк или данные недействительны. Откройте приложение заново в Telegram.",
     );
   if (response.status >= 500) {
+    const problem = await response.json().catch(() => null);
+    if (problem?.error?.code === "account_unavailable")
+      throw new ApiError("Сервис аккаунтов временно недоступен. Попробуйте ещё раз.");
     throw new ApiError("Сервер входа временно недоступен. Попробуйте ещё раз.");
   }
   const result = response.ok ? await response.json().catch(() => null) : null;

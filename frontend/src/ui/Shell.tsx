@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { useAccount } from "../api/session";
 import { lastPath, remember } from "../navigation/history";
 import { type Mode, modes, pathFor, type Section, sections } from "../navigation/sections";
 import { ProfilePage } from "../profile/ProfilePage";
 import { useTelegramBack } from "../telegram/useTelegramBack";
 import { AboutDialog } from "./AboutDialog";
+import { AccountAvatar } from "./AccountAvatar";
 import { CatalogControls } from "./CatalogControls";
 import { EmptyState } from "./EmptyState";
 import { Fluid } from "./Fluid";
@@ -99,6 +101,7 @@ export function Shell({
   section: Section;
   personalProfile?: boolean;
 }) {
+  const account = useAccount();
   const title = personalProfile ? "Мой профиль" : section.title;
   const isProfile = personalProfile || (mode === "work" && section.slug === "profile");
   const [dialog, setDialog] = useState("");
@@ -151,7 +154,7 @@ export function Shell({
                 Как это работает <span aria-hidden="true">↗</span>
               </button>
               <Link className="account" aria-label="Открыть личный профиль" to={profilePath}>
-                <Icon name="user" />
+                <AccountAvatar url={account?.session.participant.photo_url} />
               </Link>
             </div>
           </div>

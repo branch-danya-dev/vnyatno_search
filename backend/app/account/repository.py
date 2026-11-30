@@ -7,8 +7,10 @@ from psycopg.rows import dict_row
 from app.account.models import Login, Participant, TelegramUser
 from app.profile.models import LIMITS, ProfileDraft
 
-ACCOUNT_FIELDS = "telegram_id, first_name, last_name, username, photo_url, language_code, " \
+ACCOUNT_FIELDS = (
+    "telegram_id, first_name, last_name, username, photo_url, language_code, "
     "created_at, updated_at, last_login_at"
+)
 
 
 def token_hash(token: str) -> bytes:
@@ -30,15 +32,22 @@ def start_session(user: TelegramUser, lifetime: int) -> Login:
                 username=EXCLUDED.username, photo_url=EXCLUDED.photo_url,
                 language_code=EXCLUDED.language_code,
                 updated_at=clock_timestamp(), last_login_at=clock_timestamp()
-            RETURNING id, """ + ACCOUNT_FIELDS,
-            (user.id, user.first_name, user.last_name, user.username, user.photo_url,
-             user.language_code),
+            RETURNING id, """
+            + ACCOUNT_FIELDS,
+            (
+                user.id,
+                user.first_name,
+                user.last_name,
+                user.username,
+                user.photo_url,
+                user.language_code,
+            ),
         ).fetchone()
         assert account is not None
         conn.execute(
             "INSERT INTO personal_profiles (telegram_id, name, headline) VALUES (%s, %s, '') "
             "ON CONFLICT (telegram_id) DO NOTHING",
-            (user.id, user.full_name[:LIMITS.name]),
+            (user.id, user.full_name[: LIMITS.name]),
         )
         profile = conn.execute(
             "SELECT name, headline, about, skills, city FROM personal_profiles "
@@ -51,9 +60,12 @@ def start_session(user: TelegramUser, lifetime: int) -> Login:
             "VALUES (%s, %s, clock_timestamp() + make_interval(secs => %s))",
             (token_hash(token), account["id"], lifetime),
         )
-        return Login(access_token=token, expires_in=lifetime,
-                     participant=Participant.model_validate(account),
-                     profile=ProfileDraft.model_validate(profile))
+        return Login(
+            access_token=token,
+            expires_in=lifetime,
+            participant=Participant.model_validate(account),
+            profile=ProfileDraft.model_validate(profile),
+        )
 
 
 def find_participant(token: str) -> Participant | None:

@@ -28,12 +28,16 @@ def health() -> Health:
 
 
 @router.post("/auth/telegram")
-def login(credentials: TelegramCredentials, settings: Annotated[Settings, Depends(get_settings)]) -> Login:
+def login(
+    credentials: TelegramCredentials, settings: Annotated[Settings, Depends(get_settings)]
+) -> Login:
     user = verified_user(credentials.init_data, settings)
     try:
         return start_session(user, settings.session_ttl_seconds)
     except OperationalError:
-        raise ApiError(503, "account_unavailable", "Сервис аккаунтов временно недоступен.") from None
+        raise ApiError(
+            503, "account_unavailable", "Сервис аккаунтов временно недоступен."
+        ) from None
 
 
 @router.get("/me")

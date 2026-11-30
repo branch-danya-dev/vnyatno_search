@@ -22,7 +22,9 @@ def verified_user(raw: str, settings: Settings) -> TelegramUser:
     if not token:
         raise ApiError(503, "auth_unavailable", "Проверка Telegram временно недоступна.")
     try:
-        fields = verify_init_data(raw, token, now=int(time.time()), ttl=settings.init_data_ttl_seconds)
+        fields = verify_init_data(
+            raw, token, now=int(time.time()), ttl=settings.init_data_ttl_seconds
+        )
         return TelegramUser.model_validate(json.loads(fields.get("user", "")))
     except (ValueError, RecursionError):
         raise unauthorized() from None

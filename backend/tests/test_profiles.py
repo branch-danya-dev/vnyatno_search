@@ -72,19 +72,35 @@ def bearer(session):
     return {"Authorization": "Bearer " + session["access_token"]}
 
 
-@pytest.mark.parametrize("user", [None, {}, {"id": True}, {"id": -1}, {"id": "123"},
-    {"id": 2**52}, {"id": 12}, {"id": 12, "first_name": " "}, {"id": 12, "first_name": "bad\x00"}])
+@pytest.mark.parametrize(
+    "user",
+    [
+        None,
+        {},
+        {"id": True},
+        {"id": -1},
+        {"id": "123"},
+        {"id": 2**52},
+        {"id": 12},
+        {"id": 12, "first_name": " "},
+        {"id": 12, "first_name": "bad\x00"},
+    ],
+)
 async def test_required_signed_user_fields(client, user):
     response = await client.post("/api/v1/auth/telegram", json={"init_data": signed(user)})
     assert response.status_code == 401
 
 
 async def test_unauthorized_read_and_write(client):
-    for auth in ({}, {"Authorization": "tma " + signed({"id": 12, "first_name": "Тест"})},
-                 {"Authorization": "Bearer invalid"}):
+    for auth in (
+        {},
+        {"Authorization": "tma " + signed({"id": 12, "first_name": "Тест"})},
+        {"Authorization": "Bearer invalid"},
+    ):
         for method in ("GET", "PUT"):
-            response = await client.request(method, URL, headers=auth,
-                                            json=VALUE if method == "PUT" else None)
+            response = await client.request(
+                method, URL, headers=auth, json=VALUE if method == "PUT" else None
+            )
             assert response.status_code == 401
             assert response.json()["error"]["code"] == "session_expired"
         assert (await client.get("/api/v1/me", headers=auth)).status_code == 401
@@ -114,13 +130,23 @@ async def test_profile_validation(client, owners, patch):
 
 
 async def test_accounts_profiles_and_session_lifecycle(client, owners):
-    user = {"id": owners[0], "first_name": "Анна", "last_name": "Иванова",
-            "username": "before", "language_code": "ru", "photo_url": "https://example.org/a.jpg"}
+    user = {
+        "id": owners[0],
+        "first_name": "Анна",
+        "last_name": "Иванова",
+        "username": "before",
+        "language_code": "ru",
+        "photo_url": "https://example.org/a.jpg",
+    }
     first = await login(client, user)
     auth = bearer(first)
     a = first["participant"]
     assert (a["telegram_id"], a["last_name"], a["language_code"], a["photo_url"]) == (
-        owners[0], "Иванова", "ru", "https://example.org/a.jpg")
+        owners[0],
+        "Иванова",
+        "ru",
+        "https://example.org/a.jpg",
+    )
     assert first["profile"]["name"] == "Анна Иванова"
     assert first["profile"]["headline"] == ""
     assert (await client.get("/api/v1/me", headers=auth)).json() == a
@@ -140,8 +166,10 @@ async def test_accounts_profiles_and_session_lifecycle(client, owners):
     assert (await client.get(URL, headers=bearer(other))).json()["profile"]["headline"] == ""
     assert first["access_token"] != second["access_token"]
     with psycopg.connect() as conn:
-        conn.execute("UPDATE participant_sessions SET expires_at=now() WHERE token_hash=%s",
-                     (token_hash(first["access_token"]),))
+        conn.execute(
+            "UPDATE participant_sessions SET expires_at=now() WHERE token_hash=%s",
+            (token_hash(first["access_token"]),),
+        )
     assert (await client.get("/api/v1/me", headers=auth)).status_code == 401
     assert (await client.put(URL, headers=auth, json=VALUE)).status_code == 401
     assert (await client.get(URL, headers=bearer(second))).status_code == 200
@@ -155,7 +183,9 @@ async def test_concurrent_first_login_and_repeat_migrations(client, owners):
     migrate()
     with psycopg.connect() as conn:
         for table in ("participant_accounts", "personal_profiles"):
-            assert conn.execute(f"SELECT count(*) FROM {table} WHERE telegram_id=%s",
-                                (owners[0],)).fetchone() == (1,)
-        assert conn.execute("SELECT count(*) FROM schema_migrations "
-                            "WHERE version='002_accounts_and_sessions'").fetchone() == (1,)
+            assert conn.execute(
+                f"SELECT count(*) FROM {table} WHERE telegram_id=%s", (owners[0],)
+            ).fetchone() == (1,)
+        assert conn.execute(
+            "SELECT count(*) FROM schema_migrations WHERE version='002_accounts_and_sessions'"
+        ).fetchone() == (1,)
