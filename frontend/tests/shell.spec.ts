@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { loginFixture } from "./loginFixture";
 
 import { returningVisitor } from "./returningVisitor";
 
@@ -92,7 +93,7 @@ test("Telegram SDK theme, safe area, stable viewport and authentication retry", 
   await page.route("**/api/v1/auth/telegram", async (route) => {
     expect(route.request().postDataJSON()).toEqual({ init_data: "signed-fixture" });
     requests++;
-    await route.fulfill(requests === 1 ? { status: 503 } : { json: { verified: true } });
+    await route.fulfill(requests === 1 ? { status: 503 } : { json: loginFixture });
   });
   await page.goto("/");
   await expect(page.locator("body")).toHaveAttribute("data-ready", "yes");

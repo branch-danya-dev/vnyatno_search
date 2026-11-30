@@ -1,17 +1,17 @@
 import psycopg
 from psycopg.rows import dict_row
 
-from app.profile.models import Profile
+from app.profile.models import Profile, ProfileDraft
 
 
-def fetch_profile(owner_id: int) -> Profile | None:
+def fetch_profile(owner_id: int) -> ProfileDraft | None:
     with psycopg.connect(connect_timeout=5, row_factory=dict_row) as conn:
         row = conn.execute(
             "SELECT name, headline, about, skills, city FROM personal_profiles "
             "WHERE telegram_id=%s",
             (owner_id,),
         ).fetchone()
-    return Profile.model_validate(row) if row else None
+    return ProfileDraft.model_validate(row) if row else None
 
 
 def save_profile(owner_id: int, profile: Profile) -> None:

@@ -1,6 +1,8 @@
+import type { Session } from "./session";
+
 export class ApiError extends Error {}
 
-export async function verifyTelegram(initData: string, signal: AbortSignal): Promise<void> {
+export async function verifyTelegram(initData: string, signal: AbortSignal): Promise<Session> {
   const response = await fetch("/api/v1/auth/telegram", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -16,7 +18,17 @@ export async function verifyTelegram(initData: string, signal: AbortSignal): Pro
     throw new ApiError("Сервер входа временно недоступен. Попробуйте ещё раз.");
   }
   const result = response.ok ? await response.json().catch(() => null) : null;
-  if (result?.verified !== true) {
+  if (
+    result?.verified !== true ||
+    typeof result.access_token !== "string" ||
+    !/^[A-Za-z0-9_-]{43}$/.test(result.access_token) ||
+    !Number.isSafeInteger(result.participant?.telegram_id) ||
+    typeof result.participant?.first_name !== "string" ||
+    !result.participant.first_name ||
+    !Number.isSafeInteger(result.expires_in) ||
+    result.expires_in <= 0
+  ) {
     throw new ApiError("Не удалось подтвердить вход через Telegram.");
   }
+  return result;
 }

@@ -11,6 +11,7 @@ import psycopg
 import pytest
 from httpx import ASGITransport, AsyncClient
 
+from app.account.repository import token_hash
 from app.core.config import get_settings
 from app.db.migrate import migrate
 from app.main import app
@@ -44,44 +45,49 @@ def owners():
     yield ids
     with psycopg.connect() as conn:
         conn.execute("DELETE FROM personal_profiles WHERE telegram_id = ANY(%s)", (ids,))
+        conn.execute("DELETE FROM participant_accounts WHERE telegram_id = ANY(%s)", (ids,))
 
 
-def headers(user=None, age=0):
+def signed(user=None, age=0):
     fields = {"auth_date": str(int(time()) - age)}
     if user is not None:
         fields["user"] = json.dumps(user, ensure_ascii=False)
     key = hmac.digest(b"WebAppData", b"profile-tests", "sha256")
     message = "\n".join(f"{k}={v}" for k, v in sorted(fields.items()))
     fields["hash"] = hmac.new(key, message.encode(), hashlib.sha256).hexdigest()
-    return {"Authorization": "tma " + urlencode(fields)}
+    return urlencode(fields)
 
 
 URL = "/api/v1/me/profile"
 VALUE = {"name": "Ирина", "headline": "Аналитик", "skills": ["SQL", " sql ", ""]}
 
 
-@pytest.mark.parametrize(
-    "credentials",
-    [
-        {},
-        {"Authorization": "tma invalid"},
-        headers({"id": 12}, age=600),
-        headers(),
-        headers({}),
-        headers({"id": True}),
-        headers({"id": -1}),
-        headers({"id": "123"}),
-        headers({"id": 2**52}),
-        {k: v.replace("%3A+15", "%3A+16") for k, v in headers({"id": 15}).items()},
-    ],
-)
-async def test_unauthorized_read_and_write(client, credentials):
-    for method in ("GET", "PUT"):
-        response = await client.request(
-            method, URL, headers=credentials, json=VALUE if method == "PUT" else None
-        )
-        assert response.status_code == 401
-        assert response.json()["error"]["code"] == "invalid_init_data"
+async def login(client, user):
+    response = await client.post("/api/v1/auth/telegram", json={"init_data": signed(user)})
+    assert response.status_code == 200
+    return response.json()
+
+
+def bearer(session):
+    return {"Authorization": "Bearer " + session["access_token"]}
+
+
+@pytest.mark.parametrize("user", [None, {}, {"id": True}, {"id": -1}, {"id": "123"},
+    {"id": 2**52}, {"id": 12}, {"id": 12, "first_name": " "}, {"id": 12, "first_name": "bad\x00"}])
+async def test_required_signed_user_fields(client, user):
+    response = await client.post("/api/v1/auth/telegram", json={"init_data": signed(user)})
+    assert response.status_code == 401
+
+
+async def test_unauthorized_read_and_write(client):
+    for auth in ({}, {"Authorization": "tma " + signed({"id": 12, "first_name": "Тест"})},
+                 {"Authorization": "Bearer invalid"}):
+        for method in ("GET", "PUT"):
+            response = await client.request(method, URL, headers=auth,
+                                            json=VALUE if method == "PUT" else None)
+            assert response.status_code == 401
+            assert response.json()["error"]["code"] == "session_expired"
+        assert (await client.get("/api/v1/me", headers=auth)).status_code == 401
 
 
 @pytest.mark.parametrize(
@@ -100,43 +106,56 @@ async def test_unauthorized_read_and_write(client, credentials):
         {"skills": [False]},
     ],
 )
-async def test_profile_validation(client, patch):
-    response = await client.put(URL, headers=headers({"id": 12}), json=VALUE | patch)
+async def test_profile_validation(client, owners, patch):
+    auth = bearer(await login(client, {"id": owners[0], "first_name": "Тест"}))
+    response = await client.put(URL, headers=auth, json=VALUE | patch)
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "invalid_request"
 
 
-async def test_private_draft_round_trip_and_two_owners(client, owners):
-    first = headers({"id": owners[0], "first_name": "Анна", "last_name": "Иванова"})
-    second = headers({"id": owners[1], "first_name": "Нина"})
-    initial = await client.get(URL, headers=first)
-    assert initial.status_code == 200
-    assert initial.headers["Cache-Control"] == "no-store"
-    assert initial.json()["profile"] is None
-    assert initial.json()["suggested_name"] == "Анна Иванова"
-    stored = await client.put(URL, headers=first, json=VALUE | {"city": "Москва"})
-    assert stored.status_code == 200
-    assert stored.json()["profile"]["skills"] == ["SQL"]
-    assert (await client.get(URL, headers=second)).json()["profile"] is None
-    await client.put(URL, headers=second, json={"name": "Нина", "headline": "Дизайнер"})
-    new_name = headers({"id": owners[0], "first_name": "Другое", "username": "changed"})
-    assert (await client.get(URL, headers=new_name)).json()["profile"]["name"] == "Ирина"
-    await client.put(URL, headers=new_name, json=VALUE | {"about": "Правка", "skills": []})
-    saved = (await client.get(URL, headers=first)).json()["profile"]
-    assert (saved["about"], saved["city"], saved["skills"]) == ("Правка", "", [])
-    assert (await client.get(URL, headers=second)).json()["profile"]["name"] == "Нина"
+async def test_accounts_profiles_and_session_lifecycle(client, owners):
+    user = {"id": owners[0], "first_name": "Анна", "last_name": "Иванова",
+            "username": "before", "language_code": "ru", "photo_url": "https://example.org/a.jpg"}
+    first = await login(client, user)
+    auth = bearer(first)
+    a = first["participant"]
+    assert (a["telegram_id"], a["last_name"], a["language_code"], a["photo_url"]) == (
+        owners[0], "Иванова", "ru", "https://example.org/a.jpg")
+    assert first["profile"]["name"] == "Анна Иванова"
+    assert first["profile"]["headline"] == ""
+    assert (await client.get("/api/v1/me", headers=auth)).json() == a
+    assert (await client.get(URL, headers=auth)).json()["profile"] == first["profile"]
+    assert (await client.get(URL, headers=auth)).headers["Cache-Control"] == "no-store"
+    result = await client.put(URL, headers=auth, json=VALUE | {"city": "Москва"})
+    assert result.json()["profile"]["skills"] == ["SQL"]
+    second = await login(client, {"id": owners[0], "first_name": "Другое", "username": "after"})
+    assert second["participant"]["username"] == "after"
+    assert second["participant"]["photo_url"] is None
+    assert second["participant"]["created_at"] == a["created_at"]
+    assert second["participant"]["last_login_at"] >= a["last_login_at"]
+    assert second["profile"] == result.json()["profile"]
+    other = await login(client, {"id": owners[1], "first_name": "Нина"})
+    assert other["participant"]["username"] is None
+    assert other["profile"]["name"] == "Нина"
+    assert (await client.get(URL, headers=bearer(other))).json()["profile"]["headline"] == ""
+    assert first["access_token"] != second["access_token"]
+    with psycopg.connect() as conn:
+        conn.execute("UPDATE participant_sessions SET expires_at=now() WHERE token_hash=%s",
+                     (token_hash(first["access_token"]),))
+    assert (await client.get("/api/v1/me", headers=auth)).status_code == 401
+    assert (await client.put(URL, headers=auth, json=VALUE)).status_code == 401
+    assert (await client.get(URL, headers=bearer(second))).status_code == 200
 
 
-async def test_concurrent_first_put_and_repeated_migration(client, owners):
-    auth = headers({"id": owners[0]})
-    responses = await asyncio.gather(*(client.put(URL, headers=auth, json=VALUE) for _ in range(5)))
-    assert all(response.status_code == 200 for response in responses)
+async def test_concurrent_first_login_and_repeat_migrations(client, owners):
+    user = {"id": owners[0], "first_name": "Тест"}
+    data = await asyncio.gather(*(login(client, user) for _ in range(6)))
+    assert len({item["access_token"] for item in data}) == 6
+    assert all(item["profile"] == data[0]["profile"] for item in data)
     migrate()
     with psycopg.connect() as conn:
-        assert conn.execute(
-            "SELECT count(*) FROM personal_profiles WHERE telegram_id=%s", (owners[0],)
-        ).fetchone() == (1,)
-        assert conn.execute(
-            "SELECT count(*) FROM schema_migrations WHERE version='001_personal_profiles'"
-        ).fetchone() == (1,)
-    assert (await client.get(URL, headers=auth)).json()["profile"]["name"] == "Ирина"
+        for table in ("participant_accounts", "personal_profiles"):
+            assert conn.execute(f"SELECT count(*) FROM {table} WHERE telegram_id=%s",
+                                (owners[0],)).fetchone() == (1,)
+        assert conn.execute("SELECT count(*) FROM schema_migrations "
+                            "WHERE version='002_accounts_and_sessions'").fetchone() == (1,)

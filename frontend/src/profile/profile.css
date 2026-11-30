@@ -124,3 +124,12 @@
   min-height: 32px;
   overflow-wrap: anywhere;
 }
+
+.telegram-identity {
+  margin-block: var(--s4);
+}
+.telegram-identity .initials {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+}

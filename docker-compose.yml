@@ -24,6 +24,7 @@ services:
       PGUSER: ${POSTGRES_USER:-vnyatno}
       PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       BOT_TOKEN: ${BOT_TOKEN:-}
+      SESSION_TTL_SECONDS: ${SESSION_TTL_SECONDS:-43200}
       INIT_DATA_TTL_SECONDS: ${INIT_DATA_TTL_SECONDS:-3600}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=2).close()"]
