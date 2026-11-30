@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import type { ResumeClient } from "./api";
 import { employment, formats, type Resume } from "./model";
 import { Photo } from "./Photo";
 
@@ -11,7 +10,7 @@ function Block({ title, children }: { title: string; children: ReactNode }) {
     </section>
   );
 }
-export function Preview({ row, api }: { row: Resume; api: ResumeClient }) {
+export function Preview({ row }: { row: Resume }) {
   const d = row.data;
   const conditions = [
     ...d.employment.map((x) => employment[x]),
@@ -21,7 +20,7 @@ export function Preview({ row, api }: { row: Resume; api: ResumeClient }) {
   const professional = [d.specialization, d.level].filter(Boolean).join(" · ");
   return (
     <article className="resume-preview">
-      <Photo api={api} row={row} />
+      <Photo row={row} />
       <h1>{d.position || "Резюме"}</h1>
       <p className="account-name">{[d.first_name, d.last_name].filter(Boolean).join(" ")}</p>
       {d.city && <p>{d.city}</p>}

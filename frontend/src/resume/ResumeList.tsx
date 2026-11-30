@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { problem, useResumeClient } from "./api";
 import { type Action, type Summary, statuses } from "./model";
-import "./resume.css";
+import "../ui/records.css";
 
 const actions: Record<Action, string> = {
   publish: "Опубликовать",

@@ -5,11 +5,10 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from starlette.concurrency import run_in_threadpool
 
 from app.account.models import Owner
-from app.api.errors import ApiError
 from app.api.identity import current_owner
+from app.api.images import image_response, uploaded_image
 from app.resume import repository as repo
 from app.resume.models import Action, Resume, ResumeData, ResumeSummary
-from app.resume.photos import FORMATS, MAX_BYTES, sanitize
 
 router = APIRouter(prefix="/api/v1/me/resumes", tags=["resumes"])
 Member = Annotated[Owner, Depends(current_owner)]
@@ -49,24 +48,12 @@ def delete(rid: UUID, version: Version, owner: Member, confirm: bool = False) ->
 
 @router.get("/{rid}/photo")
 def photo(rid: UUID, owner: Member) -> Response:
-    return Response(
-        repo.get_photo(owner.telegram_id, rid),
-        media_type="image/jpeg",
-        headers={"X-Content-Type-Options": "nosniff"},
-    )
+    return image_response(repo.get_photo(owner.telegram_id, rid))
 
 
 @router.put("/{rid}/photo")
 async def upload(rid: UUID, version: Version, request: Request, owner: Member) -> Resume:
-    mime = request.headers.get("content-type", "").split(";")[0].lower()
-    if mime not in FORMATS:
-        raise ApiError(415, "photo_format", "Поддерживаются JPEG и PNG.")
-    raw = bytearray()
-    async for chunk in request.stream():
-        if len(raw) + len(chunk) > MAX_BYTES:
-            raise ApiError(413, "photo_too_large", "Максимальный размер фотографии — 5 МБ.")
-        raw.extend(chunk)
-    image = await run_in_threadpool(sanitize, bytes(raw), mime)
+    image = await uploaded_image(request)
     return await run_in_threadpool(repo.set_photo, owner.telegram_id, rid, version, image)
 
 
