@@ -1,6 +1,17 @@
 // Image space runs from the nose (u=0) to the caudal fin (u=1).
 // Each transverse strip follows the tangent of the flexible spine. The two
 // outer bands fold towards/away from it near the pectoral and pelvic fins.
+const strips = Array.from({ length: 44 }, (_, index) => {
+  const u = (index + 0.5) / 44;
+  return {
+    u,
+    index,
+    envelope: 0.006 + 0.086 * u ** 2.8,
+    gradient: 0.2408 * u ** 1.8,
+    fin: Math.exp(-(((u - 0.33) / 0.12) ** 2)) + 0.45 * Math.exp(-(((u - 0.56) / 0.08) ** 2)),
+  };
+});
+
 export function drawKoi(
   ctx: CanvasRenderingContext2D,
   sprite: HTMLImageElement,
@@ -16,8 +27,7 @@ export function drawKoi(
   const length = Math.min(w * 0.87, h * 0.91) * (1 + 0.017 * Math.sin(phase));
   const scale = length / sprite.naturalWidth;
   const beat = time * 3.35 + 0.35 * Math.sin(time * 0.72);
-  const segments = 44;
-  const slice = sprite.naturalWidth / segments;
+  const slice = sprite.naturalWidth / strips.length;
   const mid = sprite.naturalHeight / 2;
   const core = Math.round(sprite.naturalHeight * 0.13);
   ctx.clearRect(0, 0, w, h);
@@ -25,16 +35,12 @@ export function drawKoi(
   ctx.translate(x, y);
   ctx.rotate(Math.atan2(-dy, -dx));
   ctx.scale(scale, scale);
-  for (let i = 0; i < segments; i++) {
-    const u = (i + 0.5) / segments;
+  for (const { u, index, envelope, gradient, fin } of strips) {
     const angle = beat - u * 5.2;
-    const envelope = 0.006 + 0.086 * u ** 2.8;
     const offset = sprite.naturalWidth * envelope * Math.sin(angle);
-    const slope = 0.2408 * u ** 1.8 * Math.sin(angle) - 5.2 * envelope * Math.cos(angle);
-    const fin =
-      Math.exp(-(((u - 0.33) / 0.12) ** 2)) + 0.45 * Math.exp(-(((u - 0.56) / 0.08) ** 2));
+    const slope = gradient * Math.sin(angle) - 5.2 * envelope * Math.cos(angle);
     const finBeat = 0.14 * Math.sin(beat * 0.62 - u * 3);
-    const sourceX = i * slice;
+    const sourceX = index * slice;
     const seam = Math.min(1 / scale, slice * 0.18);
     const width = slice + seam;
     ctx.save();
@@ -48,7 +54,9 @@ export function drawKoi(
       const targetY = side < 0 ? -core - reach : core;
       ctx.drawImage(sprite, sourceX, sourceY, slice, edge, -slice / 2, targetY, width, reach);
     }
-    ctx.drawImage(sprite, sourceX, mid - core, slice, core * 2, -slice / 2, -core, width, core * 2);
+    // Overdraw the opaque spine by a device pixel to avoid hairline seams after rotation.
+    const band = core + seam;
+    ctx.drawImage(sprite, sourceX, mid - band, slice, band * 2, -slice / 2, -band, width, band * 2);
     ctx.restore();
   }
   ctx.restore();

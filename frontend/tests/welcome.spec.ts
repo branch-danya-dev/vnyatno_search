@@ -142,6 +142,18 @@ test("animation pauses on Telegram inactivity, respects motion changes and relea
   expect(await frame()).toBe(paused);
   await page.evaluate(() => window.dispatchEvent(new Event("activated")));
   await expect.poll(async () => (await frame()) !== paused).toBe(true);
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  const hidden = await frame();
+  await page.evaluate(() => new Promise<void>((resolve) => setTimeout(resolve, 90)));
+  expect(await frame()).toBe(hidden);
+  await page.evaluate(() => {
+    Reflect.deleteProperty(document, "hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect.poll(async () => (await frame()) !== hidden).toBe(true);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(stage).not.toHaveAttribute("data-swimming", "");
   await expect(page.locator(".welcome-koi img")).toBeVisible();
@@ -176,4 +188,48 @@ test("capture the swimming koi on a phone", async ({ browser, browserName }, inf
   } finally {
     await context.close();
   }
+});
+
+test("static fallback and continue work when canvas and local storage are unavailable", async ({
+  page,
+}) => {
+  await page.route("https://telegram.org/js/**", (r) => r.fulfill({ body: "" }));
+  await page.addInitScript(() => {
+    Object.defineProperty(HTMLCanvasElement.prototype, "getContext", { value: () => null });
+    Object.defineProperty(window, "localStorage", {
+      get() {
+        throw new DOMException("Blocked", "SecurityError");
+      },
+    });
+  });
+  await page.goto("/work/my");
+  const image = page.locator(".welcome-koi img");
+  await image.evaluate((el) => (el as HTMLImageElement).decode());
+  await expect(image).toBeVisible();
+  await expect(page.locator(".welcome-koi")).not.toHaveAttribute("data-swimming", "");
+  await page.getByRole("button", { name: "Продолжить" }).click();
+  await expect(page.getByRole("navigation")).toBeVisible();
+});
+
+test("Telegram compact viewport keeps the error and retry action inside safe areas", async ({
+  page,
+}) => {
+  await sdk(page);
+  await page.addInitScript(() => {
+    const root = document.documentElement;
+    root.style.setProperty("--tg-viewport-stable-height", "440px");
+    root.style.setProperty("--tg-safe-area-inset-top", "22px");
+    root.style.setProperty("--tg-content-safe-area-inset-top", "12px");
+    root.style.setProperty("--tg-safe-area-inset-bottom", "24px");
+  });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.route("**/api/v1/auth/telegram", (r) => r.fulfill({ status: 503 }));
+  await page.goto("/");
+  const alert = page.getByRole("alert");
+  await expect(alert).toBeVisible();
+  const action = await page.getByRole("button", { name: "Повторить" }).boundingBox();
+  const brand = await page.getByText("внятно.", { exact: true }).boundingBox();
+  expect(brand?.y).toBeGreaterThanOrEqual(34);
+  expect((action?.y ?? Infinity) + (action?.height ?? Infinity)).toBeLessThanOrEqual(416);
+  await expect(page.locator(".welcome")).toHaveCSS("height", "440px");
 });

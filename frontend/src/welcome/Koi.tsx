@@ -11,7 +11,7 @@ export function Koi() {
     const stage = stageRef.current;
     const canvas = canvasRef.current;
     const sprite = imageRef.current;
-    if (!stage || !canvas || !sprite) return;
+    if (!stage || !canvas || !sprite || typeof ResizeObserver === "undefined") return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -22,25 +22,29 @@ export function Koi() {
     let elapsed = 0;
     let width = 0;
     let height = 0;
-    let budget = 0;
+    let budget = 1000 / 60;
+    let nextPaint = 0;
     function stop() {
       cancelAnimationFrame(frame);
       frame = 0;
       previous = 0;
+      nextPaint = 0;
     }
     function render(now: number) {
       if (!ctx || !sprite || !stage) return;
       const dt = previous ? now - previous : 0;
-      if (dt && dt < budget - 1) {
+      if (now < nextPaint - 0.75) {
         frame = requestAnimationFrame(render);
         return;
       }
       elapsed += Math.min(dt, 80) / 1000;
       previous = now;
+      if (!nextPaint) nextPaint = now;
+      nextPaint += (1 + Math.floor(Math.max(0, now - nextPaint) / budget)) * budget;
       const start = performance.now();
       drawKoi(ctx, sprite, width, height, elapsed);
       if (performance.now() - start > 14) budget = 1000 / 30;
-      stage.dataset.swimming = "";
+      if (!stage.hasAttribute("data-swimming")) stage.dataset.swimming = "";
       frame = requestAnimationFrame(render);
     }
     function sync() {
