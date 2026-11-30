@@ -25,4 +25,6 @@ def sanitize(raw: bytes, content_type: str) -> bytes:
             clean.save(out, format="JPEG", quality=85)
             return out.getvalue()
     except (OSError, SyntaxError, ValueError, Image.DecompressionBombError):
-        raise ApiError(422, "invalid_photo", "Выберите одиночное изображение JPEG или PNG до 16 Мп.") from None
+        raise ApiError(
+            422, "invalid_photo", "Выберите одиночное изображение JPEG или PNG до 16 Мп."
+        ) from None

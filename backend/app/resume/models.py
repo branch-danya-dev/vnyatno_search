@@ -3,7 +3,14 @@ from typing import Annotated, Literal
 from urllib.parse import urlsplit
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 from app.api.errors import ApiError
 
@@ -23,7 +30,9 @@ class Fields(BaseModel):
     @classmethod
     def postgres_text(cls, value):
         for item in value if isinstance(value, list) else (value,):
-            if isinstance(item, str) and ("\0" in item or any(0xD800 <= ord(c) <= 0xDFFF for c in item)):
+            if isinstance(item, str) and (
+                "\0" in item or any(0xD800 <= ord(c) <= 0xDFFF for c in item)
+            ):
                 raise ValueError("Invalid text")
         return value
 
@@ -77,7 +86,9 @@ class ResumeData(Fields):
     education: list[Education] = Field(default_factory=list, max_length=30)
     languages: list[Language] = Field(default_factory=list, max_length=30)
     certificates: list[Text] = Field(default_factory=list, max_length=50)
-    links: list[Annotated[str, StringConstraints(max_length=2000)]] = Field(default_factory=list, max_length=20)
+    links: list[Annotated[str, StringConstraints(max_length=2000)]] = Field(
+        default_factory=list, max_length=20
+    )
     extra: LongText = ""
 
     @field_validator("links")
@@ -85,7 +96,14 @@ class ResumeData(Fields):
     def web_links(cls, links):
         for link in links:
             url = urlsplit(link)
-            if url.scheme not in {"http", "https"} or not url.hostname or url.username or url.password or "\\" in link or any(ch.isspace() for ch in link):
+            if (
+                url.scheme not in {"http", "https"}
+                or not url.hostname
+                or url.username
+                or url.password
+                or "\\" in link
+                or any(ch.isspace() for ch in link)
+            ):
                 raise ValueError("Expected a web link")
         return links
 
@@ -97,12 +115,23 @@ class ResumeData(Fields):
 
 
 def ensure_publishable(data: ResumeData):
-    missing = [label for value, label in (
-        (data.first_name, "имя"), (data.last_name, "фамилию"), (data.position, "желаемую должность"),
-        (data.employment, "тип занятости"), (data.formats, "формат работы"),
-        (data.about or any(data.skills) or any(e.duties or e.results or (e.role and e.company) for e in data.experience),
-         "навыки, опыт или описание о себе"),
-    ) if not value]
+    missing = [
+        label
+        for value, label in (
+            (data.first_name, "имя"),
+            (data.last_name, "фамилию"),
+            (data.position, "желаемую должность"),
+            (data.employment, "тип занятости"),
+            (data.formats, "формат работы"),
+            (
+                data.about
+                or any(data.skills)
+                or any(e.duties or e.results or (e.role and e.company) for e in data.experience),
+                "навыки, опыт или описание о себе",
+            ),
+        )
+        if not value
+    ]
     if missing:
         raise ApiError(422, "incomplete_resume", "Укажите " + ", ".join(missing) + ".")
 
@@ -112,8 +141,11 @@ def experience_months(items: list[Experience], today: date) -> int:
         return int(value[:4]) * 12 + int(value[5:])
 
     now = today.year * 12 + today.month
-    periods = sorted((index(x.start), now if x.current else min(now, index(x.end)))
-                     for x in items if x.start and (x.current or x.end))
+    periods = sorted(
+        (index(x.start), now if x.current else min(now, index(x.end)))
+        for x in items
+        if x.start and (x.current or x.end)
+    )
     total = 0
     last = 0
     for start, end in periods:

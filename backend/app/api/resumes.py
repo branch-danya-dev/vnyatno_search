@@ -49,8 +49,11 @@ def delete(rid: UUID, version: Version, owner: Member, confirm: bool = False) ->
 
 @router.get("/{rid}/photo")
 def photo(rid: UUID, owner: Member) -> Response:
-    return Response(repo.get_photo(owner.telegram_id, rid), media_type="image/jpeg",
-                    headers={"X-Content-Type-Options": "nosniff"})
+    return Response(
+        repo.get_photo(owner.telegram_id, rid),
+        media_type="image/jpeg",
+        headers={"X-Content-Type-Options": "nosniff"},
+    )
 
 
 @router.put("/{rid}/photo")
