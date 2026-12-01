@@ -88,12 +88,12 @@ export function PublicResume() {
               <Preview row={row} published />
             )}
             {rid && mode === "hire" && <Bookmark mode={mode} kind="resume" id={rid} />}
-            {rid && <ReportMenu kind="resume" id={rid} />}
             {rid && <StartLink id={rid} apply={false} />}
           </>
         ) : (
           <p role="status">Загрузка резюме…</p>
         )}
+        {rid && <ReportMenu kind="resume" id={rid} available={!!row && !error && !!request} />}
       </main>
     </div>
   );

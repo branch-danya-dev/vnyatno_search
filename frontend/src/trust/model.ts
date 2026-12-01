@@ -33,7 +33,7 @@ export const labels: Record<string, string> = {
   cancelled: "Мера отменена",
   clarified: "Получено уточнение",
   inaccurate: "Недостоверная информация",
-  fake: "Фиктивная вакансия",
+  fake: "Фиктивное предложение",
   pay: "Расхождение в оплате",
   selection: "Изменились условия отбора",
   assignment: "Нарушение условий тестового задания",
@@ -73,6 +73,21 @@ export const labels: Record<string, string> = {
   tax: "Налоги",
   unit: "Период",
   amount: "Сумма",
+  bonus: "Бонусы и премии",
+  trial: "Оплата на испытательном сроке",
+  trial_min: "От на испытательном сроке",
+  trial_max: "До на испытательном сроке",
+  same: "Та же оплата",
+  cash: "Денежная оплата",
+  terms: "Условия",
+  no_guarantee: "Нет гарантированной оплаты",
+  fixed: "Фиксированная оплата",
+  hourly: "Почасовая оплата",
+  regular: "Регулярная оплата",
+  result: "За результат",
+  equity: "Доля в проекте",
+  revenue: "Доля будущей выручки",
+  unpaid: "Без оплаты",
   position: "Должность",
   skills: "Навыки",
   summary: "Описание",
@@ -94,6 +109,8 @@ export const labels: Record<string, string> = {
   false: "Нет",
 };
 export const title = (s: string) => labels[s] ?? s;
+export const categoryTitle = (kind: string, category: string) =>
+  kind === "team" && category === "fake" ? "Фиктивная команда" : title(category);
 export const date = (s: string) => new Date(s).toLocaleString("ru-RU");
 const common = ["inaccurate", "fraud", "spam", "abuse", "privacy", "other"];
 export const categories: Record<string, string[]> = {

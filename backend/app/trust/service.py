@@ -420,7 +420,7 @@ def decision(owner, rid, body):
         elif body.scope:
             raise bad("Объём подтверждения указывается при верификации.")
         if action == "overturned":
-            cancel_in(conn, owner, row["restriction_id"], body.reason)
+            cancel_in(conn, owner, row["restriction_id"], body.reason, allow_cancelled=True)
         row = update(conn, row, action)
         event(conn, owner, action, row, body.reason)
         return row
@@ -482,12 +482,16 @@ def measure(owner, rid, body):
         return result
 
 
-def cancel_in(conn, owner, lid, reason):
+def cancel_in(conn, owner, lid, reason, allow_cancelled=False):
     row = conn.execute("SELECT * FROM trust_limits WHERE id=%s FOR UPDATE", (lid,)).fetchone()
     if not row:
         raise missing()
     independent(conn, owner, row["request_id"])
     if row["cancelled_at"]:
+        # A separate staff action may already have granted the requested relief.
+        # Resolve the open appeal without duplicating or rewriting the cancellation.
+        if allow_cancelled:
+            return
         raise conflict()
     lock_owner(conn, row["owner_id"], exclusive=True)
     conn.execute("UPDATE trust_limits SET cancelled_at=clock_timestamp() WHERE id=%s", (lid,))

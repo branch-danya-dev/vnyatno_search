@@ -50,44 +50,47 @@ export function TeamRecord({ id, view }: { id: string; view: "edit" | "preview" 
   }, [api, id, published, retry]);
   const navigate = useNavigate();
   useTelegramBack(() => navigate("/hire/team"), 3, !published);
-  if (!api) return <p>Откройте страницу команды через Telegram.</p>;
-  if (error)
+  const content = () => {
+    if (!api) return <p>Откройте страницу команды через Telegram.</p>;
+    if (error)
+      return (
+        <p role="alert">
+          {error}{" "}
+          <button className="button quiet" type="button" onClick={() => setRetry((x) => x + 1)}>
+            Повторить
+          </button>
+        </p>
+      );
+    if (!row) return <p role="status">Загрузка команды…</p>;
+    if (view === "edit" && "status" in row && row.status !== "archived")
+      return <TeamEditor initial={row} />;
     return (
-      <p role="alert">
-        {error}{" "}
-        <button className="button quiet" type="button" onClick={() => setRetry((x) => x + 1)}>
-          Повторить
-        </button>
-      </p>
+      <div className="record-workspace">
+        {!published && (
+          <Link className="button quiet" to="/hire/team">
+            ← Команды
+          </Link>
+        )}
+        <TeamPage
+          row={row}
+          id={id}
+          published={published}
+          revision={"revision" in row ? row.revision : undefined}
+        />
+        {published && <TeamTrust id={id} />}
+        {!published && "status" in row && row.status !== "archived" && (
+          <Link className="button outline" to={`/hire/team/${id}/edit`}>
+            Редактировать
+          </Link>
+        )}
+      </div>
     );
-  if (!row) return <p role="status">Загрузка команды…</p>;
-  if (view === "edit" && "status" in row && row.status !== "archived")
-    return <TeamEditor initial={row} />;
+  };
   return (
-    <div className="record-workspace">
-      {!published && (
-        <Link className="button quiet" to="/hire/team">
-          ← Команды
-        </Link>
-      )}
-      <TeamPage
-        row={row}
-        id={id}
-        published={published}
-        revision={"revision" in row ? row.revision : undefined}
-      />
-      {published && (
-        <>
-          <TeamTrust id={id} />
-          <ReportMenu kind="team" id={id} />
-        </>
-      )}
-      {!published && "status" in row && row.status !== "archived" && (
-        <Link className="button outline" to={`/hire/team/${id}/edit`}>
-          Редактировать
-        </Link>
-      )}
-    </div>
+    <>
+      {content()}
+      {published && <ReportMenu kind="team" id={id} available={!!row && !error && !!api} />}
+    </>
   );
 }
 export function PublishedTeam() {

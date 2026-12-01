@@ -1,9 +1,19 @@
 import { type ReactNode, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { usePrivateRequest } from "../api/private";
+import { useAccount } from "../api/session";
 import { json, useRead, useSubmit } from "../interaction/model";
 import { useTelegramBack } from "../telegram/useTelegramBack";
-import { api, categories, date, type Limit, type RequestRow, type TeamInfo, title } from "./model";
+import {
+  api,
+  categories,
+  categoryTitle,
+  date,
+  type Limit,
+  type RequestRow,
+  type TeamInfo,
+  title,
+} from "./model";
 
 export function Frame({ heading, children }: { heading: string; children: ReactNode }) {
   const nav = useNavigate();
@@ -62,15 +72,22 @@ export function Write({
     </form>
   );
 }
-export function ReportMenu({ kind, id }: { kind: string; id: string }) {
+type ReportProps = { kind: string; id: string; available?: boolean };
+export function ReportMenu(props: ReportProps) {
+  const account = useAccount()?.session.account_id;
+  return <ReportForm key={account + ":" + props.kind + ":" + props.id} {...props} />;
+}
+function ReportForm({ kind, id, available = true }: ReportProps) {
   const request = usePrivateRequest(),
     [open, set] = useState(false),
+    [reporting, expand] = useState(false),
     [type, choose] = useState(kind),
     [category, reason] = useState(categories[kind][0]),
     [description, setDescription] = useState(""),
     [sent, done] = useState<RequestRow | null>(null);
+  if (!available) return null;
   return (
-    <details onToggle={(e) => set(e.currentTarget.open)}>
+    <details open={open} onToggle={(e) => set(e.currentTarget.open)}>
       <summary>Дополнительные действия</summary>
       {open &&
         (sent ? (
@@ -78,7 +95,7 @@ export function ReportMenu({ kind, id }: { kind: string; id: string }) {
             Жалоба отправлена. <Link to={"/trust/requests/" + sent.id}>Статус обращения</Link>
           </p>
         ) : (
-          <details>
+          <details open={reporting} onToggle={(e) => expand(e.currentTarget.open)}>
             <summary>Пожаловаться</summary>
             <Write
               label="Отправить жалобу"
@@ -117,7 +134,7 @@ export function ReportMenu({ kind, id }: { kind: string; id: string }) {
                 >
                   {categories[type].map((k) => (
                     <option key={k} value={k}>
-                      {title(k)}
+                      {categoryTitle(type, k)}
                     </option>
                   ))}
                 </select>
@@ -143,17 +160,15 @@ export function ReportMenu({ kind, id }: { kind: string; id: string }) {
     </details>
   );
 }
-export function TeamTrust({
-  id,
-  manage = false,
-  compact = false,
-}: {
-  id: string;
-  manage?: boolean;
-  compact?: boolean;
-}) {
+type TeamTrustProps = { id: string; manage?: boolean; compact?: boolean };
+export function TeamTrust(props: TeamTrustProps) {
+  const account = useAccount()?.session.account_id;
+  return <TeamTrustView key={account + ":" + props.id} {...props} />;
+}
+function TeamTrustView({ id, manage = false, compact = false }: TeamTrustProps) {
   const { data, error, refresh, request } = useRead<TeamInfo>(api + "/teams/" + id),
-    [evidence, set] = useState("");
+    [evidence, set] = useState(""),
+    [open, expand] = useState(false);
   if (!data)
     return compact ? null : error ? (
       <Feedback error={error} retry={refresh} />
@@ -194,7 +209,7 @@ export function TeamTrust({
           ))}
           {v.id && <Link to={"/trust/requests/" + v.id}>Заявка и решение</Link>}
           {["unverified", "rejected", "revoked"].includes(v.status) && (
-            <details>
+            <details open={open} onToggle={(e) => expand(e.currentTarget.open)}>
               <summary>Подтвердить сведения</summary>
               <Write
                 label="Отправить заявку"
@@ -205,6 +220,7 @@ export function TeamTrust({
                       json("POST", { evidence }),
                     );
                     set("");
+                    expand(false);
                     refresh();
                   }
                 }}
@@ -280,11 +296,9 @@ export function Summary({ row, staff = false }: { row: RequestRow; staff?: boole
     <article className="record-card">
       <Link to={(staff ? "/trust/staff/" : "/trust/requests/") + row.id}>
         {title(row.kind)} ·{" "}
-        {title(
-          row.category === "appeal" || row.category === "verification"
-            ? row.target_kind
-            : row.category,
-        )}
+        {row.category === "appeal" || row.category === "verification"
+          ? title(row.target_kind)
+          : categoryTitle(row.target_kind, row.category)}
       </Link>
       <p>
         {title(row.status)} · {date(row.updated_at)}

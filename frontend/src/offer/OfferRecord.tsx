@@ -93,7 +93,6 @@ export function OfferRecord({ view }: { view: "edit" | "preview" | "public" }) {
       {!privateView && oid && (
         <>
           <TeamTrust id={row.team_id} compact />
-          <ReportMenu kind="offer" id={oid} />
         </>
       )}
       {!privateView && oid && <StartLink id={oid} apply />}
@@ -113,6 +112,7 @@ export function OfferRecord({ view }: { view: "edit" | "preview" | "public" }) {
           ← Назад
         </button>
         {content}
+        {oid && <ReportMenu kind="offer" id={oid} available={!!row && !error && !!api} />}
       </main>
     </div>
   );

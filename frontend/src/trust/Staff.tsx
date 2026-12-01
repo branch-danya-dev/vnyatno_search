@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { useAccount } from "../api/session";
 import { json, useRead } from "../interaction/model";
 import { Feedback, Frame, LimitCard, Paging, Summary, Write } from "./Common";
 import {
   api,
+  categoryTitle,
   type Detail,
   date,
   type EventRow,
@@ -153,13 +155,14 @@ function Facts({ value }: { value: unknown }) {
     );
   return <>{title(String(value))}</>;
 }
-function Actions({ row, refresh }: { row: Detail; refresh: () => void }) {
+function Actions({ row, refresh }: { row?: Detail; refresh: () => void }) {
   const request = useRead<never>(null).request,
     [action, set] = useState(""),
     [reason, explain] = useState(""),
     [scope, confirm] = useState("representative"),
     [kind, measure] = useState("warning"),
     [end, until] = useState("");
+  if (!row) return null;
   const kindActions: Record<string, string[]> = {
     report: ["confirmed", "rejected"],
     verification: ["verified", "rejected"],
@@ -312,8 +315,12 @@ function Actions({ row, refresh }: { row: Detail; refresh: () => void }) {
   );
 }
 export function RequestDetail({ staff = false }: { staff?: boolean }) {
-  const { rid } = useParams(),
-    [text, set] = useState("");
+  const account = useAccount()?.session.account_id;
+  const { rid } = useParams();
+  return <RequestView key={account + ":" + rid} rid={rid ?? ""} staff={staff} />;
+}
+function RequestView({ rid, staff }: { rid: string; staff: boolean }) {
+  const [text, set] = useState("");
   const {
     data: r,
     error,
@@ -332,7 +339,7 @@ export function RequestDetail({ staff = false }: { staff?: boolean }) {
             {title(r.kind)} · {title(r.status)}
           </h2>
           <p>
-            {title(r.target_kind)} · {title(r.category)} · № {r.id}
+            {title(r.target_kind)} · {categoryTitle(r.target_kind, r.category)} · № {r.id}
           </p>
           {r.messages.map((v) => (
             <p key={v.created_at}>{v.body}</p>
@@ -382,36 +389,33 @@ export function RequestDetail({ staff = false }: { staff?: boolean }) {
               ))}
             </ol>
           </section>
-          {staff ? (
-            <Actions key={r.id} row={r} refresh={refresh} />
-          ) : (
-            r.status === "awaiting_information" && (
-              <Write
-                label="Отправить уточнение"
-                run={async () => {
-                  await request?.(api + "/requests/" + rid + "/reply", json("POST", { text }));
-                  set("");
-                  refresh();
-                }}
-              >
-                <label>
-                  Уточнение
-                  <textarea
-                    aria-label="Уточнение"
-                    minLength={3}
-                    maxLength={2000}
-                    required
-                    value={text}
-                    onChange={(e) => set(e.target.value)}
-                  />
-                </label>
-              </Write>
-            )
+          {!staff && r.status === "awaiting_information" && (
+            <Write
+              label="Отправить уточнение"
+              run={async () => {
+                await request?.(api + "/requests/" + rid + "/reply", json("POST", { text }));
+                set("");
+                refresh();
+              }}
+            >
+              <label>
+                Уточнение
+                <textarea
+                  aria-label="Уточнение"
+                  minLength={3}
+                  maxLength={2000}
+                  required
+                  value={text}
+                  onChange={(e) => set(e.target.value)}
+                />
+              </label>
+            </Write>
           )}
         </>
       ) : (
         !error && <p role="status">Загрузка обращения…</p>
       )}
+      {staff && <Actions row={r} refresh={refresh} />}
     </Frame>
   );
 }
