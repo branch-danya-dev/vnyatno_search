@@ -6,7 +6,16 @@ from fastapi import APIRouter, Depends, Query, Response
 from app.account.models import Owner
 from app.api.identity import current_owner
 from app.trust import service
-from app.trust.models import Decision, Kind, Measure, Message, Reason, Report, Verification
+from app.trust.models import (
+    Decision,
+    Kind,
+    Measure,
+    Message,
+    Reason,
+    Report,
+    RoleChange,
+    Verification,
+)
 
 
 def private(response: Response):
@@ -103,3 +112,8 @@ def limits(owner: Member, page: Page = 1):
 @router.get("/staff/audit")
 def audit(owner: Member, page: Page = 1):
     return service.ledger(owner.telegram_id, page, False)
+
+
+@router.put("/staff/roles/{account_id}")
+def assign(account_id: int, body: RoleChange, owner: Member):
+    return service.assign(owner.telegram_id, account_id, body.role)

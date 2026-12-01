@@ -358,6 +358,7 @@ def reply(owner, rid, text):
 
 def decision(owner, rid, body):
     with transaction() as conn:
+        admin_write(conn)
         row = getrow(conn, rid, owner, True, body.version)
         action = body.action
         allowed = {
@@ -394,6 +395,7 @@ def decision(owner, rid, body):
 
 def measure(owner, rid, body):
     with transaction() as conn:
+        admin_write(conn)
         row = getrow(conn, rid, owner, True, body.version)
         if row["kind"] != "report" or row["status"] != "confirmed":
             raise conflict()
@@ -462,8 +464,49 @@ def cancel_in(conn, owner, lid, reason):
 
 def cancel(owner, lid, reason):
     with transaction() as conn:
+        admin_write(conn)
         staff(conn, owner)
         cancel_in(conn, owner, lid, reason)
+
+
+def admin_write(conn):
+    # Low-volume human decisions and role changes share a fixed lock order.
+    conn.execute("SELECT pg_advisory_xact_lock(1010010)")
+
+
+def assign(owner, account_id, value):
+    with transaction() as conn:
+        admin_write(conn)
+        if role(conn, owner, True) != "admin":
+            raise ApiError(403, "admin_only", "Требуются полномочия администратора.")
+        row = conn.execute(
+            "SELECT telegram_id FROM participant_accounts WHERE id=%s", (account_id,)
+        ).fetchone()
+        if not row:
+            raise missing()
+        target = row["telegram_id"]
+        old = role(conn, target)
+        if old == value:
+            return {"role": value}
+        if (
+            old == "admin"
+            and value != "admin"
+            and conn.execute("SELECT count(*) AS n FROM trust_roles WHERE role='admin'").fetchone()[
+                "n"
+            ]
+            <= 1
+        ):
+            raise conflict()
+        if value == "member":
+            conn.execute("DELETE FROM trust_roles WHERE owner_id=%s", (target,))
+        else:
+            conn.execute(
+                "INSERT INTO trust_roles VALUES(%s,%s) ON CONFLICT(owner_id) "
+                "DO UPDATE SET role=excluded.role",
+                (target, value),
+            )
+        event(conn, owner, "role_" + value, role_subject=target)
+        return {"role": value}
 
 
 def ledger(owner, page, limits):
@@ -472,8 +515,10 @@ def ledger(owner, page, limits):
         query = (
             "SELECT " + LIMIT + ",request_id FROM trust_active_limits ORDER BY starts_at DESC,id"
             if limits
-            else "SELECT id,actor,action,status,request_id,limit_id,occurred_at FROM "
-            "trust_events WHERE action NOT IN ('submitted','clarified') ORDER BY id DESC"
+            else "SELECT e.id,a.id AS actor,e.action,e.status,e.request_id, "
+            "e.limit_id,e.occurred_at "
+            "FROM trust_events e JOIN participant_accounts a ON a.telegram_id=e.actor "
+            "WHERE e.action NOT IN ('submitted','clarified') ORDER BY e.id DESC"
         )
         rows = conn.execute(query + " LIMIT 26 OFFSET %s", ((page - 1) * 25,)).fetchall()
         return dict(items=rows[:25], more=len(rows) > 25, page=page)

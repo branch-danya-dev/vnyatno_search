@@ -65,3 +65,7 @@ class Measure(Fields):
 
 class Reason(Fields):
     reason: Short
+
+
+class RoleChange(Fields):
+    role: Literal["member", "moderator", "admin"]
