@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { TransitionNotice } from "../billing/Links";
 import { ResumeCard, type ResumeHit } from "../discovery/Discovery";
 import { FilterPanel } from "../discovery/FilterPanel";
 import type { Filters } from "../discovery/filters";
@@ -71,6 +72,7 @@ export function SearchList() {
   const r = useRead<Row[]>(base + "?page=" + page);
   return (
     <Frame heading="Мои поиски">
+      <TransitionNotice />
       <Feedback error={r.error} retry={r.refresh} />
       {r.data?.length === 0 && <p>Сохранённых поисков пока нет.</p>}
       {r.data?.map((s) => (

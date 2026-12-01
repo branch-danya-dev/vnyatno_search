@@ -4,6 +4,7 @@ from collections import defaultdict
 
 from psycopg.types.json import Jsonb
 
+from app.billing import policy as billing
 from app.recommendations.searches import eligible, valid_searches
 
 
@@ -36,6 +37,7 @@ def match_batch(conn, limit=500):
             return 0
         ids = [r["id"] for r in rows]
         searches = valid_searches(conn, ids)
+        rights = billing.access_map(conn, [s["owner_id"] for s in searches])
         groups = defaultdict(list)
         for s in searches:
             groups[
@@ -44,12 +46,13 @@ def match_batch(conn, limit=500):
                     json.dumps(s["filters"], sort_keys=True),
                     json.dumps(s["basis"], sort_keys=True),
                     s["cursor_id"],
+                    rights is None or billing.FEATURES[0] in rights.get(s["owner_id"], set()),
                 )
             ].append(s)
         new_count = 0
         backlog = []
         windows = {}
-        for (mode, encoded, basis, cursor), members in groups.items():
+        for (mode, encoded, basis, cursor, external_allowed), members in groups.items():
             if cursor not in windows:
                 windows[cursor] = conn.execute(
                     "SELECT serial,kind,target,occurred_at FROM discovery_changes "
@@ -62,7 +65,10 @@ def match_batch(conn, limit=500):
             if not events:
                 continue
             targets = {
-                e["target"]: e for e in events if (e["kind"] == "resume") == (mode == "hire")
+                e["target"]: e
+                for e in events
+                if (e["kind"] == "resume") == (mode == "hire")
+                and (e["kind"] != "external" or external_allowed)
             }
             hits = eligible(conn, mode, json.loads(encoded), json.loads(basis), list(targets))
             if hits:
@@ -138,9 +144,34 @@ def match_batch(conn, limit=500):
         return len(rows)
 
 
-def available_items(conn, items):
+def available_items(conn, items, *, check_billing=True):
     if not items:
         return []
+    if check_billing and any(i["kind"] == "external" for i in items):
+        owners = list({i["owner_id"] for i in items})
+        grants = billing.access_map(conn, owners)
+        if grants is not None:
+            prefs = {
+                r["owner_id"]: r["work"]
+                for r in conn.execute(
+                    "SELECT owner_id,work FROM notification_preferences WHERE owner_id=ANY(%s)",
+                    (owners,),
+                ).fetchall()
+            }
+
+            def allowed(item):
+                if item["kind"] != "external":
+                    return True
+                features = grants.get(item["owner_id"], set())
+                frequency = prefs.get(item["owner_id"], "daily")
+                return (
+                    frequency != "off"
+                    and billing.FEATURES[0] in features
+                    and (billing.FEATURES[2] if frequency == "immediate" else billing.FEATURES[1])
+                    in features
+                )
+
+            items = [i for i in items if allowed(i)]
     by_id = {i["id"]: i for i in items}
     links = conn.execute(
         "SELECT search_id,item_id FROM search_matches WHERE item_id=ANY(%s)", (list(by_id),)

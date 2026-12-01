@@ -123,6 +123,9 @@ export function ProfilePage({ title }: { title: string }) {
           </>
         )}
       </section>
+      <TrustLink className="button outline" to="/billing">
+        Подписка
+      </TrustLink>
       <TrustLink className="button outline" to="/notification-settings">
         Настройки уведомлений
       </TrustLink>

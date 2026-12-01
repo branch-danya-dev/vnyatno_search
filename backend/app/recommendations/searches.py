@@ -6,6 +6,7 @@ from psycopg.types.json import Jsonb
 from pydantic import Field, field_validator, model_validator
 
 from app.api.errors import ApiError
+from app.billing import policy as billing
 from app.core.fields import Fields
 from app.discovery.models import OfferQuery, ResumeQuery
 from app.discovery.search import catalog_scope, preferences
@@ -99,6 +100,12 @@ def valid_searches(conn, ids):
 
 def save(conn, owner, body, sid=None):
     old = owned(conn, owner, sid, True) if sid else None
+    if (
+        body.active
+        and body.mode == "work"
+        and body.filters.get("origin") not in (None, "", "internal")
+    ):
+        billing.require_monitoring(conn, owner)
     tid = None
     if body.mode == "hire":
         team = conn.execute(

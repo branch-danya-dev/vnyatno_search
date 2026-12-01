@@ -5,7 +5,10 @@ from urllib.parse import urlsplit
 
 
 def send(owner, nid, message):
-    token = os.getenv("BOT_TOKEN", "")
+    realm = os.getenv("BILLING_ENV", "production")
+    if realm == "emulator":
+        return "failed", "configuration", None
+    token = os.getenv("BILLING_TEST_BOT_TOKEN" if realm == "telegram_test" else "BOT_TOKEN", "")
     base = os.getenv("MINI_APP_URL", "").rstrip("/")
     if not token or urlsplit(base).scheme != "https":
         return "failed", "configuration", None
@@ -33,7 +36,7 @@ def send(owner, nid, message):
         }
         conn.request(
             "POST",
-            "/bot" + token + "/sendMessage",
+            "/bot" + token + ("/test/" if realm == "telegram_test" else "/") + "sendMessage",
             json.dumps(data).encode(),
             {"Content-Type": "application/json"},
         )

@@ -1,3 +1,13 @@
+x-billing: &billing
+  BILLING_ENV: ${BILLING_ENV:-production}
+  BILLING_TEST_DATABASE: ${BILLING_TEST_DATABASE:-}
+  BILLING_TEST_BOT_TOKEN: ${BILLING_TEST_BOT_TOKEN:-}
+  BILLING_BRIDGE_KEY: ${BILLING_BRIDGE_KEY:-}
+  BILLING_FINANCE_ADMINS: ${BILLING_FINANCE_ADMINS:-}
+  BILLING_FIX001_APPROVED: ${BILLING_FIX001_APPROVED:-0}
+  BILLING_RELEASE_APPROVED: ${BILLING_RELEASE_APPROVED:-0}
+  BILLING_SUPPORT_URL: ${BILLING_SUPPORT_URL:-}
+  BILLING_TERMS_URL: ${BILLING_TERMS_URL:-}
 services:
   db:
     image: postgres:18-alpine
@@ -19,6 +29,7 @@ services:
       db:
         condition: service_healthy
     environment:
+      <<: *billing
       PGHOST: db
       PGDATABASE: ${POSTGRES_DB:-vnyatno}
       PGUSER: ${POSTGRES_USER:-vnyatno}
@@ -32,6 +43,21 @@ services:
       timeout: 3s
       retries: 12
 
+  billing-worker:
+    build: ./backend
+    command: ["python", "-m", "app.billing.worker"]
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      <<: *billing
+      PGHOST: db
+      PGDATABASE: ${POSTGRES_DB:-vnyatno}
+      PGUSER: ${POSTGRES_USER:-vnyatno}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      BOT_TOKEN: ${BOT_TOKEN:-}
+
   vacancy-worker:
     build: ./backend
     command: ["python", "-m", "app.aggregation.worker"]
@@ -40,6 +66,7 @@ services:
       backend:
         condition: service_healthy
     environment:
+      <<: *billing
       PGHOST: db
       PGDATABASE: ${POSTGRES_DB:-vnyatno}
       PGUSER: ${POSTGRES_USER:-vnyatno}
@@ -53,6 +80,7 @@ services:
       backend:
         condition: service_healthy
     environment:
+      <<: *billing
       PGHOST: db
       PGDATABASE: ${POSTGRES_DB:-vnyatno}
       PGUSER: ${POSTGRES_USER:-vnyatno}
@@ -76,6 +104,7 @@ services:
       backend:
         condition: service_healthy
     environment:
+      <<: *billing
       BOT_TOKEN: ${BOT_TOKEN:-}
       MINI_APP_URL: ${MINI_APP_URL:-}
 

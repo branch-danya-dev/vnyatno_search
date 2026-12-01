@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { TransitionNotice } from "../billing/Links";
 import { date, json, useRead, useSubmit } from "../interaction/model";
 import { Feedback, Frame } from "../trust/Common";
 import { Pages } from "./Searches";
@@ -32,6 +33,7 @@ export function Notices() {
     op = useSubmit();
   return (
     <Frame heading="Уведомления">
+      <TransitionNotice />
       <Link to="/notification-settings">Настройки доставки</Link>
       <div className="record-actions">
         <select

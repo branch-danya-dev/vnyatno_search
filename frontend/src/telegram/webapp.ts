@@ -6,6 +6,7 @@ interface WebApp {
     hide(): void;
   };
   initData: string;
+  openInvoice?(url: string, callback: (status: string) => void): void;
   platform: string;
   isActive?: boolean;
   colorScheme: "light" | "dark";
