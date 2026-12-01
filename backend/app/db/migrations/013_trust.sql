@@ -104,3 +104,11 @@ CREATE VIEW trust_expired_private AS
 SELECT id FROM trust_requests
 WHERE status IN ('closed','rejected','revoked','upheld','overturned','confirmed')
   AND updated_at < statement_timestamp() - interval '180 days';
+
+-- Appeals inherit the original report's parties to keep their case material private.
+CREATE VIEW trust_request_parties AS
+ SELECT id AS request_id, applicant AS party FROM trust_requests
+ UNION ALL SELECT id, subject FROM trust_requests
+ UNION ALL SELECT a.id, r.applicant FROM trust_requests a
+ JOIN trust_limits l ON l.id=a.restriction_id
+ JOIN trust_requests r ON r.id=l.request_id;

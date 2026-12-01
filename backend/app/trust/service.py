@@ -1,3 +1,5 @@
+from psycopg.errors import ForeignKeyViolation
+
 from app.api.errors import ApiError
 from app.interaction.repository import authorized
 from app.team.repository import transaction
@@ -110,16 +112,19 @@ def throttle(conn, owner, kind):
 def new(conn, owner, subject, kind, target_kind, target, category, text, refs):
     throttle(conn, owner, kind)
     columns = list(refs)
-    row = conn.execute(
-        "INSERT INTO trust_requests(applicant,subject,kind,target_kind,target,category,"
-        + ",".join(columns)
-        + ") "
-        "VALUES("
-        + ",".join(["%s"] * (6 + len(columns)))
-        + ") ON CONFLICT DO NOTHING RETURNING "
-        + SUMMARY,
-        (owner, subject, kind, target_kind, target, category, *refs.values()),
-    ).fetchone()
+    try:
+        row = conn.execute(
+            "INSERT INTO trust_requests(applicant,subject,kind,target_kind,target,category,"
+            + ",".join(columns)
+            + ") "
+            "VALUES("
+            + ",".join(["%s"] * (6 + len(columns)))
+            + ") ON CONFLICT DO NOTHING RETURNING "
+            + SUMMARY,
+            (owner, subject, kind, target_kind, target, category, *refs.values()),
+        ).fetchone()
+    except ForeignKeyViolation:
+        raise missing() from None
     if not row:
         raise conflict()
     if text:
@@ -152,6 +157,15 @@ def report(owner, body):
             if interaction and (
                 subject not in (interaction["candidate_id"], interaction["employer_id"])
                 or (col in ("team_id", "resume_id", "offer_id") and interaction[col] != body.target)
+            ):
+                raise missing()
+            if (
+                interaction
+                and col == "case_id"
+                and not conn.execute(
+                    "SELECT 1 FROM resume_cases WHERE case_id=%s AND resume_id=%s",
+                    (body.target, interaction["resume_id"]),
+                ).fetchone()
             ):
                 raise missing()
             refs[col] = body.target
@@ -234,7 +248,14 @@ def listing(owner, admin, kind=None, status=None, q="", page=1):
     with transaction() as conn:
         if admin:
             staff(conn, owner)
-        where = ["applicant<>%(owner)s", "subject<>%(owner)s"] if admin else ["applicant=%(owner)s"]
+        where = (
+            [
+                "NOT EXISTS (SELECT 1 FROM trust_request_parties p WHERE "
+                "p.request_id=trust_requests.id AND p.party=%(owner)s)"
+            ]
+            if admin
+            else ["applicant=%(owner)s"]
+        )
         if kind:
             where.append("kind=%(kind)s")
         if status:
@@ -264,13 +285,20 @@ def getrow(conn, rid, owner, admin, version=None):
     ).fetchone()
     if not row:
         raise missing()
+    if admin:
+        independent(conn, owner, rid)
     if version is not None and row["revision"] != version:
         raise conflict()
-    if admin and (owner in (row["applicant"], row["subject"])):
-        raise ApiError(
-            403, "trust_conflict_interest", "Собственное обращение рассматривает другой модератор."
-        )
     return row
+
+
+def independent(conn, owner, rid):
+    if conn.execute(
+        "SELECT 1 FROM trust_request_parties WHERE party=%s AND request_id=%s", (owner, rid)
+    ).fetchone():
+        raise ApiError(
+            403, "trust_conflict_interest", "Это обращение должен рассмотреть другой модератор."
+        )
 
 
 def conditions(data):
@@ -458,8 +486,7 @@ def cancel_in(conn, owner, lid, reason):
     row = conn.execute("SELECT * FROM trust_limits WHERE id=%s FOR UPDATE", (lid,)).fetchone()
     if not row:
         raise missing()
-    if row["owner_id"] == owner:
-        raise ApiError(403, "trust_conflict_interest", "Требуется другой модератор.")
+    independent(conn, owner, row["request_id"])
     if row["cancelled_at"]:
         raise conflict()
     lock_owner(conn, row["owner_id"], exclusive=True)
@@ -518,14 +545,18 @@ def ledger(owner, page, limits):
     with transaction() as conn:
         staff(conn, owner)
         query = (
-            "SELECT " + LIMIT + ",request_id FROM trust_active_limits ORDER BY starts_at DESC,id"
+            "SELECT " + LIMIT + ",request_id FROM trust_active_limits l WHERE NOT EXISTS (SELECT "
+            "1 FROM trust_request_parties p WHERE p.request_id=l.request_id AND p.party=%s) "
+            "ORDER BY starts_at DESC,id"
             if limits
             else "SELECT e.id,a.id AS actor,e.action,e.status,e.request_id, "
             "e.limit_id,e.occurred_at "
             "FROM trust_events e JOIN participant_accounts a ON a.telegram_id=e.actor "
-            "WHERE e.action NOT IN ('submitted','clarified') ORDER BY e.id DESC"
+            "WHERE e.action NOT IN ('submitted','clarified') AND NOT EXISTS (SELECT 1 FROM "
+            "trust_request_parties p WHERE p.request_id=e.request_id AND p.party=%s) "
+            "ORDER BY e.id DESC"
         )
-        rows = conn.execute(query + " LIMIT 26 OFFSET %s", ((page - 1) * 25,)).fetchall()
+        rows = conn.execute(query + " LIMIT 26 OFFSET %s", (owner, (page - 1) * 25)).fetchall()
         return dict(items=rows[:25], more=len(rows) > 25, page=page)
 
 

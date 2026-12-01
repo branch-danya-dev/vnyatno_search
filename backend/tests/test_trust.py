@@ -208,6 +208,18 @@ async def test_reports_visibility_appeals_concurrency_expiration(actors, catalog
     appeal = await hit(
         "POST", "/limits/" + hidden["id"] + "/appeal", "source", {"text": "Сведения уточнены."}, 201
     )
+    reporter_account = run("SELECT id FROM participant_accounts WHERE telegram_id=102")[0][0]
+    await hit("PUT", f"/staff/roles/{reporter_account}", "admin", {"role": "moderator"})
+    await hit("GET", "/staff/requests/" + appeal["id"], "reporter", code=403)
+    await hit(
+        "POST",
+        "/staff/limits/" + hidden["id"] + "/cancel",
+        "reporter",
+        {"reason": "Собственное обращение."},
+        403,
+    )
+    assert (await hit("GET", "/staff/requests?kind=appeal", "reporter"))["items"] == []
+    assert (await hit("GET", "/staff/limits", "reporter"))["items"] == []
     await hit(
         "POST",
         "/staff/requests/" + appeal["id"] + "/decision",
@@ -328,6 +340,39 @@ async def test_hidden_resume_and_team_media(actors, catalog, client):
     for path in (resume + "/photo", logo):
         assert (await client.get(path, headers=auth["reporter"])).status_code == 200
     assert (await hit("GET", "/api/v1/me/favorites/hire"))["items"][0]["item"]["id"] == rid
+
+
+@pytest.mark.anyio
+async def test_case_report_evidence_requires_the_attached_resume(actors, catalog):
+    hit, _ = actors
+    tid = run("INSERT INTO teams(owner_id,kind) VALUES(102,'project') RETURNING id")[0][0]
+    oid = run("INSERT INTO offers(team_id,kind) VALUES(%s,'job') RETURNING id", tid)[0][0]
+    iid = run(
+        "INSERT INTO interactions(candidate_id,employer_id,resume_id,offer_id,team_id,direction,"
+        "offer_snapshot,resume_snapshot,resume_title) "
+        "VALUES(101,102,%s,%s,%s,'application','{}','{}','Тест') RETURNING id",
+        catalog["rid"],
+        oid,
+        tid,
+    )[0][0]
+    cid = run(
+        "INSERT INTO portfolio_cases(owner_id,status,published_at) "
+        "VALUES(101,'published',now()) RETURNING id"
+    )[0][0]
+    body = {
+        "kind": "portfolio_case",
+        "target": str(cid),
+        "category": "rights",
+        "interaction_id": str(iid),
+    }
+    await hit("POST", "/reports", "reporter", body, 404)
+    run(
+        "INSERT INTO resume_cases(owner_id,resume_id,case_id,position) VALUES(101,%s,%s,0)",
+        catalog["rid"],
+        cid,
+    )
+    await hit("POST", "/reports", "third", body, 404)
+    await hit("POST", "/reports", "reporter", body, 201)
 
 
 @pytest.mark.anyio
