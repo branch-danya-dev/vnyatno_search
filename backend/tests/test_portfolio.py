@@ -181,7 +181,7 @@ async def test_portfolio_lifecycle_access_search_links(client, people):
 
 
 @pytest.mark.anyio
-async def test_portfolio_media_sharing_and_cleanup(client, people, tmp_path):
+async def test_portfolio_media_sharing_and_cleanup(client, people, tmp_path, monkeypatch):
     a, b, _ = people
 
     async def new(who):
@@ -227,6 +227,10 @@ async def test_portfolio_media_sharing_and_cleanup(client, people, tmp_path):
     )
     clip = await upload(path.read_bytes(), "video/mp4")
     assert clip.status_code == 201, clip.text
+    assert (await upload(path.read_bytes()[:64], "video/mp4")).status_code == 422
+    with monkeypatch.context() as limits:
+        limits.setattr("app.portfolio.media.CASE_LIMIT", 32)
+        assert (await upload(png(), "image/png")).status_code == 413
     video = clip.json()["id"]
     media = PUBLIC + "/" + cid + "/media/"
     assert (await client.get(media + image, headers=b)).status_code == 404
@@ -281,3 +285,28 @@ async def test_portfolio_stable_pagination(client, people):
     ]
     assert [p["items"][0]["id"] for p in pages] == ids[::-1]
     assert all(p["total"] == 3 for p in pages)
+
+
+@pytest.mark.anyio
+async def test_public_cases_without_public_resume(client, people):
+    a, b, cvs = people
+    with psycopg.connect() as conn:
+        conn.execute("UPDATE resumes SET status='draft',published_at=NULL WHERE id=%s", (cvs[0],))
+    cid = (await client.post(OWN, headers=a)).json()["id"]
+    root = OWN + "/" + cid
+    entry = data(blocks=[{"kind": "metric", "title": "Медиана", "value": "релиз 4"}])
+    assert (await client.put(root + "?version=1", headers=a, json=entry)).status_code == 200
+    assert (
+        await client.post(root + "/actions/publish?version=2&confirm=true", headers=a)
+    ).status_code == 422
+    entry["blocks"][0]["value"] = "12,5"
+    assert (await client.put(root + "?version=2", headers=a, json=entry)).status_code == 200
+    assert (
+        await client.post(root + "/actions/publish?version=3&confirm=true", headers=a)
+    ).status_code == 200
+    info = (await client.get(PUBLIC + "/" + cid, headers=b)).json()
+    assert info["resumes"] == []
+    assert (await client.get(PUBLIC + "/" + cid + "/author", headers=b)).json()["total"] == 1
+    assert (
+        await client.get("/api/v1/interactions/options?resume_id=" + cvs[0], headers=b)
+    ).status_code == 404

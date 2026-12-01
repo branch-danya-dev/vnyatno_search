@@ -221,6 +221,7 @@ export function Card({ row, mine = false }: { row: Entry; mine?: boolean }) {
         </Link>
       </h2>
       {c.cover && <Photo cid={row.id} aid={c.cover} interactive={false} caption={c.title} />}
+      {!c.cover && c.visual && <small>Визуальные материалы внутри кейса</small>}
       <p>{c.summary}</p>
       {!c.cover && c.metric && <Metric b={c.metric} />}{" "}
       {!!c.skills.length && <p>{c.skills.slice(0, 6).join(" · ")}</p>}

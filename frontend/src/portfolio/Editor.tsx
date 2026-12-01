@@ -42,12 +42,19 @@ function Field({
       {long ? (
         <textarea
           id={id}
+          aria-label={label}
           value={value}
           maxLength={max}
           onChange={(e) => onChange(e.target.value)}
         />
       ) : (
-        <input id={id} value={value} maxLength={max} onChange={(e) => onChange(e.target.value)} />
+        <input
+          id={id}
+          aria-label={label}
+          value={value}
+          maxLength={max}
+          onChange={(e) => onChange(e.target.value)}
+        />
       )}
     </label>
   );
@@ -429,6 +436,9 @@ function CaseEditor({ cid }: { cid: string }) {
             ) : (
               <>
                 <h1>Редактор кейса</h1>
+                {row.status === "published" && (
+                  <p>Сохранённые изменения сразу появятся в опубликованном кейсе.</p>
+                )}
                 <fieldset disabled={busy || row.status === "archived"} className="record-editor">
                   <Field
                     label="Название кейса"

@@ -1,3 +1,4 @@
+import re
 from datetime import date
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
@@ -131,7 +132,9 @@ def meaningful(b):
     if isinstance(b, Text):
         return has_visible_text(b.text)
     if isinstance(b, Measure):
-        return has_visible_text(b.title) and any(ch.isdecimal() for ch in b.value)
+        return has_visible_text(b.title) and bool(
+            re.fullmatch(r"[+−-]?(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d+)(?:[.,]\d+)?", b.value)
+        )
     if isinstance(b, Website):
         return bool(b.url)
     if isinstance(b, Movie):
