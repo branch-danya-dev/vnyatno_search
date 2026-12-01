@@ -1,0 +1,64 @@
+name: UI-04 visual comparison
+on:
+  push:
+    branches: [review/ui04-screens]
+    paths: [.github/workflows/ui04-review.yml]
+permissions:
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        screen: [feed, portfolio, filters]
+    steps:
+      - name: Wait for the selected run to publish its gallery
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in {1..60}; do
+            if gh api repos/${{ github.repository }}/actions/runs/46665727731/artifacts --jq '.artifacts[].name' | grep -Fxq ui04-control-screens; then exit 0; fi
+            sleep 10
+          done
+          exit 1
+      - name: Download the tested catalog screens
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46665727731
+          name: ui04-control-screens
+          path: screens
+      - name: Prepare paired synthetic screenshots for visual review
+        shell: bash
+        run: |
+          python3 -c 'from PIL import Image' || python3 -m pip install Pillow
+          python3 - <<'PY'
+          from PIL import Image, ImageDraw, ImageFont
+          from pathlib import Path
+          import base64, hashlib, io, json
+          source = Path("screens")
+          font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 22)
+          labels = {"feed": "Лента", "portfolio": "Портфолио", "filters": "Фильтры"}
+          for key in ["${{ matrix.screen }}"]:
+              canvas = Image.new("RGB", (4*390+5*12, 844+62), "#ebeef0")
+              draw = ImageDraw.Draw(canvas)
+              for i, (revision, theme, label) in enumerate([
+                  ("before","light","До · светлая"), ("after","light","После · светлая"),
+                  ("before","dark","До · тёмная"), ("after","dark","После · тёмная")
+              ]):
+                  x = 12 + i * 402
+                  draw.text((x, 13), label, font=font, fill="#212426")
+                  with Image.open(source/f"{revision}-{theme}-{key}.png") as shot:
+                      assert shot.size == (390, 844)
+                      canvas.paste(shot.convert("RGB"), (x, 50))
+              fp = io.BytesIO()
+              canvas.save(fp, format="WEBP", lossless=True, method=5)
+              data = fp.getvalue()
+              print(f"UI04_SIZE {key} {len(data)} {hashlib.sha256(data).hexdigest()}")
+              encoded = base64.b64encode(data).decode()
+              for i in range(0,len(encoded),3072):
+                  print(f"UI04_PART {key} {i//3072} {encoded[i:i+3072]}")
+          rows=json.loads((source/"widths.json").read_text())
+          checks=[(r["screen"], r["theme"], r["width"], r["page"], r["panel"]) for r in rows if r["revision"]=="after"]
+          print("UI04_WIDTHS",len(rows),len(checks),max(r[3] for r in checks),max(r[4] for r in checks))
+          PY
