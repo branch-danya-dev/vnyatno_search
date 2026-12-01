@@ -3,6 +3,7 @@ from app.discovery.repository import snapshot
 from app.discovery.search import OFFER_FIELDS, RESUME_FIELDS
 from app.favorites.models import check_mode
 from app.team.repository import transaction
+from app.trust.metrics import offer_cards
 
 COLUMNS = {"offer": "offer_id", "resume": "resume_id", "portfolio_case": "case_id"}
 SCOPE = "owner_id=%s AND mode=%s AND entity_type=%s AND target_id=%s"
@@ -24,7 +25,7 @@ def visible_target(conn, kind, tid):
         locked = conn.execute(
             "SELECT id FROM portfolio_cases WHERE id=%s FOR SHARE", (tid,)
         ).fetchone()
-        public = "SELECT id FROM portfolio_cases WHERE id=%s AND status='published'"
+        public = "SELECT id FROM trust_public_cases WHERE id=%s"
     if not locked or not conn.execute(public, (tid,)).fetchone():
         raise ApiError(404, "favorite_unavailable", "Материал больше недоступен.")
 
@@ -81,11 +82,12 @@ def page_cards(conn, rows, owner):
     # Only hydrate the bounded page, always through the current public projection.
     cards = {}
     if ids["offer"]:
-        for r in conn.execute(
+        offers = conn.execute(
             "SELECT " + OFFER_FIELDS + ",expires_at,EXISTS(SELECT 1 FROM teams t WHERE "
             "t.id=a.team_id AND t.owner_id<>%s) AS can_apply FROM active_offers a WHERE id=ANY(%s)",
             (owner, ids["offer"]),
-        ):
+        ).fetchall()
+        for r in offer_cards(conn, offers):
             cards["offer", r["id"]] = r
     if ids["resume"]:
         for r in conn.execute(
@@ -95,7 +97,7 @@ def page_cards(conn, rows, owner):
     if ids["portfolio_case"]:
         for r in conn.execute(
             "SELECT id,status,revision,published_at,updated_at,card,owner_id=%s AS own "
-            "FROM portfolio_cases WHERE status='published' AND id=ANY(%s)",
+            "FROM trust_public_cases WHERE id=ANY(%s)",
             (owner, ids["portfolio_case"]),
         ):
             cards["portfolio_case", r["id"]] = r
@@ -133,7 +135,7 @@ def listing(owner, mode, q):
             [
                 "LEFT JOIN active_offers o ON o.id=f.offer_id",
                 "LEFT JOIN published_resumes r ON r.id=f.resume_id",
-                "LEFT JOIN portfolio_cases c ON c.id=f.case_id AND c.status='published'",
+                "LEFT JOIN trust_public_cases c ON c.id=f.case_id",
             ]
         )
         clauses.append("""((o.search_doc || o.team_doc) @@ discovery_query(%(q)s)

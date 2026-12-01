@@ -4,10 +4,10 @@ Telegram Mini App для поиска работы, специалистов и 
 
 ## Запуск через Docker Compose
 
-Требуются Git и Docker с Compose v2, поддерживающим `up --wait`. Избранное доступно в ветке `feature/m9-favorites`.
+Требуются Git и Docker с Compose v2, поддерживающим `up --wait`. Для проверки M10 используйте ветку `feature/m10-trust-safety`.
 
 ```sh
-git clone --branch feature/m9-favorites https://github.com/branch-danya-dev/vnyatno_search.git
+git clone --branch feature/m10-trust-safety https://github.com/branch-danya-dev/vnyatno_search.git
 cd vnyatno_search
 cp .env.example .env
 ```
@@ -18,6 +18,10 @@ cp .env.example .env
 docker compose --profile telegram config --quiet
 docker compose --profile telegram down
 ```
+
+## Правила и обращения
+
+В настройках профиля доступны правила, обращения и обжалование мер. Владелец команды может подтвердить конкретные сведения о проекте. Отклики и сроки ответа учитываются по истории M7. [Устройство M10, запуск модерации и приёмка](docs/M10_TRUST_SAFETY.md).
 
 ## Избранное
 

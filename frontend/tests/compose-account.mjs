@@ -10,6 +10,7 @@ import { exerciseOffers } from "./offer-flow.mjs";
 import { exercisePortfolio, verifyPortfolio } from "./portfolio-flow.mjs";
 import { exerciseResume } from "./resume-flow.mjs";
 import { exerciseTeams } from "./team-flow.mjs";
+import { exerciseTrust, verifyTrust } from "./trust-flow.mjs";
 
 assert.equal(process.env.CI, "true");
 const origin = "http://127.0.0.1:8080";
@@ -35,6 +36,7 @@ if (process.argv.includes("--verify-m7")) {
   await verifyHistory(origin, signed(30, 0, 8823), signed(31, 0));
   await verifyPortfolio(origin, signed(32, 0, 8823), signed(33, 0));
   await verifyFavorites(origin, signed(34, 0, 8823), signed(35, 0));
+  await verifyTrust(origin, signed(43, 0, 8823), signed(44, 0), signed(45, 0, 8824));
   process.exit(0);
 }
 const browser = await chromium.launch();
@@ -120,6 +122,16 @@ try {
   await exerciseInteractions(viewer, editor, origin, signed(15, 0, 8823));
   await exercisePortfolio(viewer, editor, origin, signed(16, 0, 8823), signed(17, 0));
   await exerciseFavorites(viewer, editor, origin, signed(18, 0, 8823), signed(19, 0));
+  await exerciseTrust(
+    browser,
+    viewer,
+    editor,
+    origin,
+    signed(39, 0, 8823),
+    signed(40, 0),
+    signed(41, 0, 8824),
+    signed(42, 0, 8825),
+  );
   await otherContext.close();
   await editor.close();
   console.log(

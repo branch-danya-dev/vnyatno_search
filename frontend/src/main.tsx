@@ -1,4 +1,6 @@
 import { FavoriteProvider } from "./favorites/store";
+import { TrustHome } from "./trust/Member";
+import { RequestDetail, Staff } from "./trust/Staff";
 import "./favorites/favorites.css";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, Navigate, Route, RouterProvider, Routes } from "react-router-dom";
@@ -38,6 +40,10 @@ const router = createBrowserRouter([
         <FavoriteProvider>
           <div className="app">
             <Routes>
+              <Route path="/trust" element={<TrustHome />} />
+              <Route path="/trust/requests/:rid" element={<RequestDetail />} />
+              <Route path="/trust/staff" element={<Staff />} />
+              <Route path="/trust/staff/:rid" element={<RequestDetail staff />} />
               {(["work", "hire"] as const).flatMap((mode) =>
                 sections[mode].map((section) => (
                   <Route

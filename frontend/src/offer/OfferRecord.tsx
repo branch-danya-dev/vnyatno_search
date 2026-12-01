@@ -5,6 +5,7 @@ import { Bookmark, useFavoriteMode } from "../favorites/store";
 import { StartLink } from "../interaction/Composer";
 import { lastPath } from "../navigation/history";
 import { useTelegramBack } from "../telegram/useTelegramBack";
+import { ReportMenu, TeamTrust } from "../trust/Common";
 import { useOffers } from "./api";
 import { type Offer, type Page, recordPath } from "./model";
 import { OfferEditor } from "./OfferEditor";
@@ -89,6 +90,12 @@ export function OfferRecord({ view }: { view: "edit" | "preview" | "public" }) {
       )}
       <OfferPage row={row} teamPublished={!privateView || owner?.team_status === "published"} />
       {!privateView && oid && mode === "work" && <Bookmark mode="work" kind="offer" id={oid} />}
+      {!privateView && oid && (
+        <>
+          <TeamTrust id={row.team_id} compact />
+          <ReportMenu kind="offer" id={oid} />
+        </>
+      )}
       {!privateView && oid && <StartLink id={oid} apply />}
       {owner && !["archived", "closed"].includes(owner.status) && (
         <Link className="button outline" to={recordPath(owner, "edit")}>

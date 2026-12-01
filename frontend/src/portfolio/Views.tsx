@@ -6,6 +6,7 @@ import { Bookmark, useFavoriteMode } from "../favorites/store";
 import { useRead } from "../interaction/model";
 import type { Mode } from "../navigation/sections";
 import { useTelegramBack } from "../telegram/useTelegramBack";
+import { ReportMenu } from "../trust/Common";
 import {
   type Block,
   type Case,
@@ -327,6 +328,7 @@ export function CasePage() {
         {data ? (
           <>
             <Body id={data.id} d={data.data} />
+            {!data.own && <ReportMenu kind="portfolio_case" id={data.id} />}
             {data.status === "published" && (
               <Bookmark mode={mode} kind="portfolio_case" id={data.id} />
             )}

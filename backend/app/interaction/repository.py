@@ -6,6 +6,7 @@ from app.api.errors import ApiError
 from app.interaction.models import ACTIVE, actions, deadline
 from app.resume.models import ResumeData, ensure_publishable, experience_months
 from app.team.repository import transaction
+from app.trust.guards import allow
 
 
 def missing():
@@ -42,7 +43,7 @@ def offer_version(row):
 
 OFFER = """SELECT o.*, t.data->>'name' AS team_name,t.owner_id
  FROM offers o JOIN teams t ON t.id=o.team_id
- WHERE t.status='published' AND o.status='published' AND o.expires_at>clock_timestamp()"""
+ WHERE o.id IN (SELECT id FROM active_offers) AND o.expires_at>clock_timestamp()"""
 
 
 def options(owner, oid=None, rid=None, availability_only=False):
@@ -82,7 +83,7 @@ def options(owner, oid=None, rid=None, availability_only=False):
             return {"own": False, "offer": offer_version(row), "resumes": choices}
         target = conn.execute(
             "SELECT id, telegram_id, revision FROM resumes WHERE id=%s AND listed "
-            "AND status='published'",
+            "AND id IN (SELECT id FROM published_resumes)",
             (rid,),
         ).fetchone()
         if not target:
@@ -132,6 +133,7 @@ def create(owner, body):
             if signature != receipt["signature"]:
                 raise changed()
             return {"id": receipt["interaction_id"], "existing": True}
+        allow(conn, owner, "applications" if candidate_sends else "invitations", body.team_id)
         team = conn.execute(
             "SELECT id,owner_id FROM teams WHERE id=%s AND status='published' FOR SHARE",
             (body.team_id,),
@@ -145,7 +147,8 @@ def create(owner, body):
             raise missing()
         resume = conn.execute(
             "SELECT id,telegram_id,status,revision,data FROM resumes WHERE id=%s AND listed "
-            "AND "
+            "AND NOT EXISTS(SELECT 1 FROM trust_hidden h WHERE h.target_kind='resume' AND "
+            "h.target=resumes.id) AND "
             + (
                 "telegram_id=%s AND status IN ('draft','published')"
                 if candidate_sends
@@ -240,6 +243,17 @@ def transition(owner, iid, body):
             "close": "closed",
             "complete": "discussion",
         }
+        if action in ("accept", "review", "complete"):
+            allow(conn, owner, "participation", row["team_id"])
+            if (
+                action == "accept"
+                and conn.execute(
+                    "SELECT 1 FROM trust_hidden WHERE (target_kind,target) IN "
+                    "(('offer',%s),('team',%s),('resume',%s))",
+                    (row["offer_id"], row["team_id"], row["resume_id"]),
+                ).fetchone()
+            ):
+                raise missing()
         status = targets[action]
         candidate_ok, employer_ok = row["candidate_confirmed"], row["employer_confirmed"]
         shared = None
@@ -289,6 +303,8 @@ def transition(owner, iid, body):
 
 def contact(owner, iid, body):
     with transaction() as conn:
+        if body.username:
+            allow(conn, owner, "participation")
         row = authorized(conn, owner, iid, True)
         if row["version"] != body.version:
             raise changed()

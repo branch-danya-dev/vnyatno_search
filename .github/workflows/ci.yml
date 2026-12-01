@@ -142,6 +142,12 @@ jobs:
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
+          name: m10-trust-screens
+          path: frontend/test-results/m10/*.png
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
           name: m9-favorites-screens
           path: frontend/test-results/m9/*.png
           if-no-files-found: warn

@@ -9,7 +9,7 @@ const jobTitle = "Координатор поддержки",
   projectTitle = "Проект сервисной аналитики",
   position = "Аналитик качества сервиса",
   teamCase = "Запуск линии поддержки";
-async function session(origin, launch) {
+export async function session(origin, launch) {
   const login = await fetch(origin + "/api/v1/auth/telegram", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -37,7 +37,7 @@ async function session(origin, launch) {
       : null;
   };
 }
-async function offer(api, root, orig, title) {
+export async function offer(api, root, orig, title) {
   const draft = await api(
     root + "/" + orig.id + "/actions/duplicate?version=" + orig.revision,
     "POST",

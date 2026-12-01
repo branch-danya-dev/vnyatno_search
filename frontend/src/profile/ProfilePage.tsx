@@ -1,4 +1,5 @@
 import { type FormEvent, useRef, useState } from "react";
+import { Link as TrustLink } from "react-router-dom";
 import { useAccount } from "../api/session";
 import { ResumeReturn } from "../interaction/Composer";
 import { ProfileInteractions } from "../interaction/Workspace";
@@ -122,6 +123,9 @@ export function ProfilePage({ title }: { title: string }) {
           </>
         )}
       </section>
+      <TrustLink className="button outline" to="/trust">
+        Правила и обращения
+      </TrustLink>
       <ResumeReturn />
       <ProfileInteractions />
       <ResumeList />

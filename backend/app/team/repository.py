@@ -6,6 +6,7 @@ from psycopg.types.json import Jsonb
 
 from app.api.errors import ApiError
 from app.team.models import Team, TeamData, TeamPage, Workspace, require_publication
+from app.trust.guards import allow
 
 DETAIL = (
     "id, status, revision, created_at, updated_at, published_at, logo IS NOT NULL AS has_logo, "
@@ -114,7 +115,7 @@ def public_page(tid):
     with transaction() as conn:
         row = conn.execute(
             "SELECT data || jsonb_build_object('kind', kind) AS data, "
-            "logo IS NOT NULL AS has_logo FROM teams WHERE id=%s AND status='published'",
+            "logo IS NOT NULL AS has_logo FROM trust_public_teams WHERE id=%s",
             (tid,),
         ).fetchone()
         if not row:
@@ -143,6 +144,7 @@ def transition(owner, tid, version, action):
         if not target:
             raise ApiError(409, "invalid_transition", "Действие недоступно в этом статусе.")
         if target == "published":
+            allow(conn, owner, "publication", tid)
             require_publication(team.data)
         return conn.execute(
             "UPDATE teams SET status=%s, published_at=CASE WHEN %s "
@@ -171,9 +173,7 @@ def delete(owner, tid, version, confirm):
 def logo(tid, owner=None):
     with transaction() as conn:
         if owner is None:
-            row = conn.execute(
-                "SELECT logo FROM teams WHERE id=%s AND status='published'", (tid,)
-            ).fetchone()
+            row = conn.execute("SELECT logo FROM trust_public_teams WHERE id=%s", (tid,)).fetchone()
         else:
             row = conn.execute(
                 "SELECT logo FROM teams WHERE id=%s AND owner_id=%s", (tid, owner)

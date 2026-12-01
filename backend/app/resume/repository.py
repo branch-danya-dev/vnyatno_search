@@ -8,6 +8,7 @@ from psycopg.types.json import Jsonb
 
 from app.api.errors import ApiError
 from app.resume.models import Action, Resume, ResumeData, ensure_publishable, experience_months
+from app.trust.guards import allow
 
 SUMMARY = (
     "id, status, revision, created_at, updated_at, published_at, "
@@ -117,6 +118,7 @@ def transition(owner, rid, revision, action: Action):
         if target is None:
             raise ApiError(409, "invalid_transition", "Действие недоступно в этом статусе.")
         if target == "published":
+            allow(conn, owner, "publication")
             ensure_publishable(ResumeData.model_validate(row["data"]))
         return full(
             conn.execute(

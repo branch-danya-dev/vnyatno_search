@@ -147,7 +147,8 @@ def read(owner, cid, aid, thumb):
         row = conn.execute(
             "SELECT a.mime," + ("a.thumbnail" if thumb else "a.payload") + " AS body "
             "FROM portfolio_assets a JOIN portfolio_cases c ON c.id=a.case_id WHERE c.id=%s "
-            "AND a.id=%s AND (c.owner_id=%s OR (c.status='published' AND a.in_use))",
+            "AND a.id=%s AND (c.owner_id=%s OR (c.id IN (SELECT id FROM trust_public_cases) AND "
+            "a.in_use))",
             (cid, aid, owner),
         ).fetchone()
         if not row or not row["body"]:

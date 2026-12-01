@@ -6,6 +6,7 @@ import { StartLink } from "../interaction/Composer";
 import { Collection } from "../portfolio/Views";
 import { Preview, type ResumePage } from "../resume/Preview";
 import { useTelegramBack } from "../telegram/useTelegramBack";
+import { ReportMenu } from "../trust/Common";
 export function PublicResume() {
   const mode = useFavoriteMode();
   const { rid } = useParams(),
@@ -87,6 +88,7 @@ export function PublicResume() {
               <Preview row={row} published />
             )}
             {rid && mode === "hire" && <Bookmark mode={mode} kind="resume" id={rid} />}
+            {rid && <ReportMenu kind="resume" id={rid} />}
             {rid && <StartLink id={rid} apply={false} />}
           </>
         ) : (

@@ -6,6 +6,7 @@ import { Collection } from "../portfolio/Views";
 import type { Resume } from "../resume/model";
 import { Preview } from "../resume/Preview";
 import { useTelegramBack } from "../telegram/useTelegramBack";
+import { ReportMenu } from "../trust/Common";
 import {
   type Action,
   actionNames,
@@ -336,6 +337,7 @@ function DetailBody({ r, refresh }: { r: Detail; refresh: () => void }) {
         {r.direction === "application" ? "Отклик" : "Приглашение"} · {date(r.created_at)}
       </p>
       <h1>{r.title}</h1>
+      <ReportMenu kind="interaction" id={r.id} />
       <p>{r.team_name}</p>
       <strong>{remuneration(r.original.data)}</strong>
       <Status r={r} />
