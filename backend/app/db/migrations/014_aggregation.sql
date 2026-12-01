@@ -31,6 +31,7 @@ CREATE INDEX vacancy_runs_history ON vacancy_runs(source,id DESC);
 CREATE TABLE external_vacancies (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), source text NOT NULL REFERENCES vacancy_sources,
  external_id text NOT NULL, employer text NOT NULL, fields jsonb NOT NULL, url text NOT NULL, apply_url text,
+ search_doc tsvector GENERATED ALWAYS AS (offer_document(fields) || discovery_vector(employer)) STORED,
  group_key text NOT NULL, has_peers boolean NOT NULL DEFAULT false, original boolean NOT NULL DEFAULT false, published_at timestamptz,
  first_seen timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
  checked_at timestamptz NOT NULL DEFAULT now(), valid_until timestamptz NOT NULL, deadline timestamptz,
@@ -42,7 +43,7 @@ CREATE INDEX external_group ON external_vacancies(group_key,original DESC,first_
 CREATE INDEX external_sync_run ON external_vacancies(seen_run);
 CREATE INDEX external_recent ON external_vacancies(coalesce(published_at,first_seen) DESC,id DESC) WHERE state='active';
 CREATE INDEX external_source_state ON external_vacancies(source,state,valid_until);
-CREATE INDEX external_document ON external_vacancies USING gin ((offer_document(fields) || discovery_vector(employer))) WHERE state='active';
+CREATE INDEX external_document ON external_vacancies USING gin (search_doc) WHERE state='active';
 CREATE TABLE vacancy_takedowns (
  source text REFERENCES vacancy_sources, external_key text NOT NULL, PRIMARY KEY(source,external_key)
 );
@@ -72,11 +73,15 @@ CREATE VIEW available_external AS SELECT v.* FROM external_vacancies v JOIN vaca
 CREATE VIEW external_catalog AS SELECT e.* FROM available_external e WHERE NOT e.has_peers OR NOT EXISTS(
  SELECT 1 FROM available_external d WHERE d.group_key=e.group_key AND d.id<>e.id
  AND ((NOT d.original),d.first_seen,d.id)<((NOT e.original),e.first_seen,e.id));
-CREATE VIEW catalog_offers AS
+CREATE VIEW catalog_internal AS
  SELECT a.id,a.team_id,a.team_name,a.kind,a.published_at,a.published_at AS sort_date,a.fields,a.search_doc,a.team_doc,
- NULL::text AS external_source,NULL::text AS source_name,NULL::text AS group_key FROM active_offers a
- UNION ALL SELECT e.id,NULL::uuid,e.employer,'job',e.published_at,coalesce(e.published_at,e.first_seen),e.fields,
- offer_document(e.fields),discovery_vector(e.employer),e.source,s.name,e.group_key FROM external_catalog e JOIN vacancy_sources s ON e.source=s.code;
+ NULL::text AS external_source,NULL::text AS source_name,NULL::text AS group_key FROM active_offers a;
+CREATE VIEW catalog_external AS SELECT e.id,NULL::uuid AS team_id,e.employer AS team_name,'job'::text AS kind,
+ e.published_at,coalesce(e.published_at,e.first_seen) AS sort_date,e.fields,e.search_doc,
+ discovery_vector(e.employer) AS team_doc,e.source AS external_source,s.name AS source_name,e.group_key
+ FROM external_catalog e JOIN vacancy_sources s ON e.source=s.code;
+CREATE VIEW catalog_offers AS SELECT * FROM catalog_internal UNION ALL SELECT * FROM catalog_external;
+CREATE INDEX external_format ON external_vacancies((fields->>'work_format')) WHERE state='active';
 ALTER TABLE favorites ADD COLUMN external_id uuid REFERENCES external_vacancies ON DELETE CASCADE,
  DROP CONSTRAINT favorites_check, DROP COLUMN entity_type, DROP COLUMN target_id;
 ALTER TABLE favorites ADD COLUMN entity_type text GENERATED ALWAYS AS

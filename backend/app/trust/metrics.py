@@ -59,7 +59,7 @@ def for_teams(conn, ids):
 
 
 def offer_cards(conn, rows):
-    stats = for_teams(conn, [r["team_id"] for r in rows])
+    stats = for_teams(conn, [r["team_id"] for r in rows if r["team_id"] is not None])
     for row in rows:
         row["response_pct"] = stats.get(row.pop("team_id"), EMPTY)["response_pct"]
     return rows

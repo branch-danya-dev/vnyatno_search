@@ -163,7 +163,7 @@ def listing(owner, mode, q):
             ]
         )
         clauses.append("""((o.search_doc || o.team_doc) @@ discovery_query(%(q)s)
-            OR (offer_document(e.fields) || discovery_vector(e.employer)) @@ discovery_query(%(q)s)
+            OR e.search_doc @@ discovery_query(%(q)s)
             OR (r.search_doc || discovery_vector(concat_ws(' ',r.data->>'first_name',
                 r.data->>'last_name'))) @@ discovery_query(%(q)s)
             OR CASE WHEN c.status='published' THEN discovery_vector(c.search_text)

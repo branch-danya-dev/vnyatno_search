@@ -7,6 +7,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 from app.aggregation.network import SourceError, fetch
+from app.aggregation.partner import load_partner
 
 
 @dataclass
@@ -136,4 +137,14 @@ def jobicy(source, cursor, mode, token):
         raise SourceError("vacancy_schema") from None
 
 
-ADAPTERS = {"trudvsem": trudvsem, "jobicy": jobicy, "fixture": fixture}
+def partner(source, cursor, mode, watermark):
+    return Page(*load_partner(source, cursor, mode, watermark))
+
+
+ADAPTERS = {
+    "partner": partner,
+    "partner_delta": partner,
+    "trudvsem": trudvsem,
+    "jobicy": jobicy,
+    "fixture": fixture,
+}

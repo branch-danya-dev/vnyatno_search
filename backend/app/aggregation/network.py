@@ -51,7 +51,7 @@ def retry_delay(value):
             return 60
 
 
-def fetch(url, hosts):
+def read_bytes(url, hosts):
     if not link(url, hosts):
         raise SourceError("address")
     p = urlsplit(url)
@@ -73,7 +73,10 @@ def fetch(url, hosts):
                 conn.request(
                     "GET",
                     p.path + ("?" + p.query if p.query else ""),
-                    headers={"Accept": "application/json", "User-Agent": "vnyatno-vacancies/1.0"},
+                    headers={
+                        "Accept": "application/json, application/xml, application/rss+xml",
+                        "User-Agent": "vnyatno-vacancies/1.0",
+                    },
                 )
                 response = conn.getresponse()
                 if response.status in (429, 503):
@@ -90,12 +93,19 @@ def fetch(url, hosts):
                 while len(chunks) <= 4_000_000 and monotonic() - start < 25:
                     chunk = response.read1(65536)
                     if not chunk:
-                        return json.loads(chunks)
+                        return bytes(chunks)
                     chunks.extend(chunk)
                 raise SourceError("response_limit")
         finally:
             conn.close()
     except (OSError, http.client.HTTPException):
         raise SourceError("connection") from None
+    except (ValueError, RecursionError):
+        raise SourceError("invalid_json") from None
+
+
+def fetch(url, hosts):
+    try:
+        return json.loads(read_bytes(url, hosts))
     except (ValueError, RecursionError):
         raise SourceError("invalid_json") from None

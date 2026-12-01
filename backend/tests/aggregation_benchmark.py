@@ -75,6 +75,7 @@ def main():
 
 
 def measure(conn):
+    conn.execute("SET jit=off")
     conn.execute(
         "INSERT INTO "
         "vacancy_sources(code,name,kind,official_url,adapter,domains,terms_url,"

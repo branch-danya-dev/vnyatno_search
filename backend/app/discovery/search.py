@@ -35,17 +35,6 @@ def offer_conditions(q: OfferQuery):
             "SELECT 1 FROM available_external alt WHERE alt.group_key=catalog_offers.group_key "
             "AND alt.source=%(origin)s)))"
         )
-    if q.q:
-        # Either all words occur in the offer, or the team contributes at least one.
-        clauses.append("""
-            ((external_source IS NOT NULL AND (search_doc || team_doc) @@ discovery_query(%(q)s)) OR
-            (external_source IS NULL AND id IN (SELECT id FROM offers WHERE status='published'
-            AND offer_document(data) @@ discovery_query(%(q)s)
-            UNION ALL SELECT o.id FROM offers o JOIN teams t ON o.team_id=t.id
-            WHERE o.status='published' AND t.status='published' AND
-                 discovery_vector(t.data->>'name') @@ discovery_query(%(q)s, ' | ')
-              AND (discovery_vector(t.data->>'name') || offer_document(o.data))
-                  @@ discovery_query(%(q)s))))""")
     for key in ("employment", "work_format"):
         if getattr(q, key):
             clauses.append(f"fields->>'{key}' = %({key})s")
@@ -204,6 +193,17 @@ def queries(q, source=None):
     if q.until:
         clauses.append("published_at < ((%(until)s::date+1)::timestamp AT TIME ZONE 'UTC')")
     table = "catalog_offers" if offers else "published_resumes"
+    if offers and q.q:
+        table = """(SELECT * FROM catalog_internal WHERE id IN (
+            SELECT id FROM offers WHERE status='published' AND offer_document(data) @@
+discovery_query(%(q)s)
+            UNION ALL SELECT o.id FROM offers o JOIN teams t ON o.team_id=t.id
+            WHERE o.status='published' AND t.status='published' AND
+                 discovery_vector(t.data->>'name') @@ discovery_query(%(q)s, ' | ')
+              AND (discovery_vector(t.data->>'name') || offer_document(o.data))
+                  @@ discovery_query(%(q)s))
+            UNION ALL SELECT * FROM catalog_external WHERE search_doc @@ discovery_query(%(q)s)
+        ) AS catalog_offers"""
     scope = " FROM " + table + (" WHERE " + " AND ".join(clauses) if clauses else "")
     args = q.model_dump() | {"offset": (q.page - 1) * q.size}
     order = []

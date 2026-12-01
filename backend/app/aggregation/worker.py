@@ -118,7 +118,9 @@ def sync(conn, code, mode):
             ):
                 return False
             mode = mode or (
-                "delta" if source["adapter"] == "fixture" and source["checkpoint"] else "full"
+                "delta"
+                if source["adapter"] in ("fixture", "partner_delta") and source["checkpoint"]
+                else "full"
             )
             run = conn.execute(
                 "INSERT INTO vacancy_runs(source,mode,watermark) VALUES(%s,%s,%s) RETURNING *",

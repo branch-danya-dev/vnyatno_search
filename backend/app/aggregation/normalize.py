@@ -32,10 +32,14 @@ class Plain(HTMLParser):
 def clean(value, size=240):
     if not isinstance(value, (str, int, float)):
         return ""
-    p = Plain()
-    p.feed(str(value)[:24000])
-    p.close()
-    text = " ".join(" ".join(p.parts).split())
+    text = str(value)[:24000]
+    if "<" in text or "&" in text:
+        p = Plain()
+        p.feed(text)
+        p.close()
+        text = " ".join(p.parts)
+    text = " ".join(text.replace("\x00", " ").split())
+    text = text.encode("utf-8", "replace").decode("utf-8")
     text = re.sub(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|(?<!\w)(?:\+7|8)[ ()\d-]{9,17}\d", "", text)
     return unicodedata.normalize("NFC", text).strip()[:size]
 
@@ -71,8 +75,9 @@ def digest(values):
 def normalize(row, source, hosts):
     if not isinstance(row, dict):
         raise SourceError("record")
-    key = clean(row.get("id"), 220)
-    if not key:
+    raw = row.get("id")
+    key = str(raw).strip() if type(raw) in (str, int) else ""
+    if not key or len(key) > 220 or any(unicodedata.category(c) in ("Cc", "Cs") for c in key):
         raise SourceError("external_id")
     if row.get("closed") is True:
         return {"key": key, "closed": True}

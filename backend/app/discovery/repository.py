@@ -14,6 +14,7 @@ def snapshot():
     try:
         with psycopg.connect(connect_timeout=5, row_factory=dict_row) as conn:
             conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+            conn.execute("SET LOCAL jit=off")
             yield conn
     except psycopg.OperationalError:
         raise ApiError(503, "discovery_unavailable", "Каталог временно недоступен.") from None
