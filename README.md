@@ -4,10 +4,10 @@ Telegram Mini App для поиска работы, специалистов и 
 
 ## Запуск через Docker Compose
 
-Требуются Git и Docker с Compose v2, поддерживающим `up --wait`. Для проверки портфолио используйте ветку `feature/m8-portfolio-management`.
+Требуются Git и Docker с Compose v2, поддерживающим `up --wait`. Избранное доступно в ветке `feature/m9-favorites`.
 
 ```sh
-git clone --branch feature/m8-portfolio-management https://github.com/branch-danya-dev/vnyatno_search.git
+git clone --branch feature/m9-favorites https://github.com/branch-danya-dev/vnyatno_search.git
 cd vnyatno_search
 cp .env.example .env
 ```
@@ -18,6 +18,10 @@ cp .env.example .env
 docker compose --profile telegram config --quiet
 docker compose --profile telegram down
 ```
+
+## Избранное
+
+Закладка на карточке или подробной странице сохраняет материал в «Моё». У соискателя здесь вакансии, проекты и кейсы, у работодателя — резюме и кейсы. Поиск, фильтры и сортировка работают внутри выбранного режима. Из сохранённой карточки можно открыть обычный отклик или приглашение. [API, тесты и ручная приёмка M9](docs/M9_FAVORITES.md).
 
 ## Поиск работы и специалистов
 

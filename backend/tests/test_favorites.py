@@ -152,6 +152,9 @@ async def test_favorite_live_visibility_media_and_cascade(saved_api):
     sql("UPDATE teams SET status='draft', published_at=NULL WHERE id=%s", (c["team"],))
     assert (await api("GET", ROOT + "work?category=job"))["items"][0]["item"] is None
     sql("UPDATE teams SET status='published', published_at=now() WHERE id=%s", (c["team"],))
+    # M5 leaves offers paused when the team returns. Resume the offer before testing its clock.
+    sql("UPDATE offers SET status='published' WHERE id=%s", (c["top"],))
+    assert (await api("GET", ROOT + "work?category=job"))["items"][0]["item"]["id"] == c["top"]
     sql("UPDATE offers SET expires_at=now()-interval '1 second' WHERE id=%s", (c["top"],))
     assert (await api("GET", ROOT + "work?category=job"))["items"][0]["item"] is None
     await api("PUT", ROOT + "work/offer/" + c["top"], code=404)
