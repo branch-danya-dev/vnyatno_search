@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { problem, RequestError, usePrivateRequest } from "../api/private";
 import { useAccount } from "../api/session";
+import { Bookmark } from "../favorites/store";
 import { day, type OfferHit } from "../offer/model";
 import { OfferCard } from "../offer/OfferPage";
 import { employment, formats, type ResumeData } from "../resume/model";
@@ -19,7 +20,7 @@ import {
 } from "./filters";
 import "./discovery.css";
 
-interface ResumeHit
+export interface ResumeHit
   extends Pick<
     ResumeData,
     | "position"
@@ -50,7 +51,7 @@ interface Choice {
   id: string;
   title: string;
 }
-function ResumeCard({ row }: { row: ResumeHit }) {
+export function ResumeCard({ row }: { row: ResumeHit }) {
   return (
     <article className="record-fields">
       <Photo row={row} published />
@@ -371,9 +372,20 @@ function CatalogPage({ catalog, storageKey }: { catalog: Catalog; storageKey: st
           {!waiting &&
             !loading &&
             result?.items.map((r) => (
-              <Link className="discovery-item record-card" key={r.id} to={`/${catalog}/${r.id}`}>
-                {"kind" in r ? <OfferCard row={r} /> : <ResumeCard row={r} />}
-              </Link>
+              <div className="record-card saved-card" key={r.id}>
+                <Link
+                  className="discovery-item"
+                  state={{ favoriteMode: work ? "work" : "hire" }}
+                  to={`/${catalog}/${r.id}`}
+                >
+                  {"kind" in r ? <OfferCard row={r} /> : <ResumeCard row={r} />}
+                </Link>
+                <Bookmark
+                  mode={work ? "work" : "hire"}
+                  kind={work ? "offer" : "resume"}
+                  id={r.id}
+                />
+              </div>
             ))}
           {!waiting && !loading && result && result.total > result.size && (
             <div className="record-actions">

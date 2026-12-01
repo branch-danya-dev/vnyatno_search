@@ -1,0 +1,29 @@
+.saved-card {
+  position: relative;
+}
+.saved-card .discovery-item {
+  display: block;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+.favorite-action {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.favorite-mark {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.6rem;
+}
+.favorite-mark[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+.favorite-action [role="alert"] {
+  font-size: 0.85rem;
+}
+.favorites .filter-tabs {
+  flex-wrap: wrap;
+}

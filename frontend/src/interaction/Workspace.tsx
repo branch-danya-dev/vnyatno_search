@@ -368,7 +368,9 @@ function DetailBody({ r, refresh }: { r: Detail; refresh: () => void }) {
           >
             Портфолио кандидата
           </button>
-          {showPortfolio && <Collection path={`/api/v1/interactions/${r.id}/portfolio`} />}
+          {showPortfolio && (
+            <Collection mode="hire" path={`/api/v1/interactions/${r.id}/portfolio`} />
+          )}
         </section>
       )}
       {inviteConsent && (
