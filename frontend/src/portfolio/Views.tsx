@@ -328,7 +328,6 @@ export function CasePage() {
         {data ? (
           <>
             <Body id={data.id} d={data.data} />
-            {!data.own && <ReportMenu kind="portfolio_case" id={data.id} />}
             {data.status === "published" && (
               <Bookmark mode={mode} kind="portfolio_case" id={data.id} />
             )}
@@ -366,6 +365,7 @@ export function CasePage() {
             {error || (request ? "Загрузка кейса…" : "Откройте кейс через Telegram.")}
           </p>
         )}
+        {cid && <ReportMenu kind="portfolio_case" id={cid} available={!!data && !data.own} />}
       </main>
     </div>
   );

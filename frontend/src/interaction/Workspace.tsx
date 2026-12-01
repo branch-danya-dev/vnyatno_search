@@ -309,6 +309,7 @@ export function Interaction() {
             {request ? "Загрузка взаимодействия…" : "Откройте приложение через Telegram."}
           </p>
         )}
+        {iid && <ReportMenu kind="interaction" id={iid} available={!!r} />}
       </main>
     </div>
   );
@@ -337,7 +338,6 @@ function DetailBody({ r, refresh }: { r: Detail; refresh: () => void }) {
         {r.direction === "application" ? "Отклик" : "Приглашение"} · {date(r.created_at)}
       </p>
       <h1>{r.title}</h1>
-      <ReportMenu kind="interaction" id={r.id} />
       <p>{r.team_name}</p>
       <strong>{remuneration(r.original.data)}</strong>
       <Status r={r} />

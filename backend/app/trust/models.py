@@ -2,14 +2,25 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import Field, StringConstraints
+from pydantic import AfterValidator, Field, StringConstraints
 
-from app.core.fields import Fields
+from app.core.fields import Fields, has_visible_text
+
+
+def required_text(value):
+    if not has_visible_text(value):
+        raise ValueError("Expected visible text")
+    return value
+
 
 Type = Literal["offer", "resume", "team", "portfolio_case", "interaction", "participant"]
 Kind = Literal["report", "verification", "appeal"]
-Short = Annotated[str, StringConstraints(min_length=3, max_length=600)]
-Explanation = Annotated[str, StringConstraints(min_length=3, max_length=2000)]
+Short = Annotated[
+    str, StringConstraints(min_length=3, max_length=600), AfterValidator(required_text)
+]
+Explanation = Annotated[
+    str, StringConstraints(min_length=3, max_length=2000), AfterValidator(required_text)
+]
 Common = {"inaccurate", "fraud", "spam", "abuse", "privacy", "other"}
 Categories = {
     "offer": Common | {"fake", "pay", "selection", "assignment", "rights"},

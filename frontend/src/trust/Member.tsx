@@ -1,9 +1,14 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { useAccount } from "../api/session";
 import { json, useRead } from "../interaction/model";
 import { Feedback, Frame, LimitCard, Paging, Summary, Write } from "./Common";
 import { api, type Limit, type Page, type RequestRow } from "./model";
 export function TrustHome() {
+  const account = useAccount()?.session.account_id;
+  return <TrustHomeView key={account} />;
+}
+function TrustHomeView() {
   const [page, set] = useState(1),
     [appeal, select] = useState(""),
     [text, write] = useState(""),
