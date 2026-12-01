@@ -55,7 +55,7 @@ test("deep links, independent mode history, reload, back and unknown route", asy
   await page.getByRole("button", { name: "Ищу работу" }).click();
   await expect(page).toHaveURL(/\/work\/portfolio$/);
   await page.reload();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("За словами — дело.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Портфолио");
   await page.getByRole("button", { name: "Ищу специалистов" }).click();
   await expect(page).toHaveURL(/\/hire\/team$/);
   await page.goBack();
@@ -140,7 +140,7 @@ test("ordinary browser follows system theme and keeps navigation available at 32
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/hire/my");
   await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Всё, что откликнулось.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Моё");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   await expect(page.getByRole("navigation")).toBeInViewport();
   await expect(page.locator(".app")).toHaveCSS("background-color", "rgb(17, 17, 17)");

@@ -57,6 +57,7 @@ export async function exerciseDiscovery(page, ownerPage, origin, signed, directo
   await search.fill("инцид");
   await button("Расширенные фильтры").click();
   const dialog = page.getByRole("dialog");
+  await dialog.getByText("Отбор и сроки", { exact: true }).click();
   await dialog.getByLabel("Тестовое задание", { exact: true }).selectOption("paid");
   await dialog.getByRole("button", { name: "Применить" }).click();
   await title("Сервис-менеджер").click();

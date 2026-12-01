@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { problem, usePrivateRequest } from "../api/private";
+import { useFavoriteMode } from "../favorites/store";
 import { json } from "../interaction/model";
 import { useTelegramBack } from "../telegram/useTelegramBack";
 import { useDraftGuard } from "../ui/useDraftGuard";
@@ -285,6 +286,8 @@ export function Editor() {
   return <CaseEditor key={cid} cid={cid || ""} />;
 }
 function CaseEditor({ cid }: { cid: string }) {
+  const casesPath =
+    useFavoriteMode() === "hire" ? "/hire/my/profile?cases=1" : "/work/profile?cases=1";
   const request = usePrivateRequest(),
     navigate = useNavigate(),
     url = ownPath + "/" + cid;
@@ -303,7 +306,7 @@ function CaseEditor({ cid }: { cid: string }) {
       show(false);
       return;
     }
-    navigate("/work/portfolio?tab=mine");
+    navigate(casesPath);
   };
   useTelegramBack(back, 3, true);
   // biome-ignore lint/correctness/useExhaustiveDependencies: The user explicitly requests a fresh copy.
@@ -365,7 +368,7 @@ function CaseEditor({ cid }: { cid: string }) {
       if (a === "delete") {
         await request(url + "?confirm=true&version=" + row.revision, { method: "DELETE" });
         allow.current = true;
-        navigate("/work/portfolio?tab=mine", { replace: true });
+        navigate(casesPath, { replace: true });
         return;
       }
       const updated = await request(

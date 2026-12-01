@@ -13,7 +13,6 @@ import { TeamRecord } from "../team/TeamRecord";
 import { NewTeam, TeamWorkspace } from "../team/TeamWorkspace";
 import { useTelegramBack } from "../telegram/useTelegramBack";
 import { AboutDialog } from "./AboutDialog";
-import { Fluid } from "./Fluid";
 import { Icon } from "./Icon";
 
 function ModeSwitch({ mode, choose }: { mode: Mode; choose: (mode: Mode) => void }) {
@@ -52,52 +51,6 @@ function SectionNav({ mode, layout }: { mode: Mode; layout: "side" | "bottom" })
         </NavLink>
       ))}
     </nav>
-  );
-}
-
-function EditorialRail({ open }: { open: (button: HTMLButtonElement) => void }) {
-  return (
-    <aside className="editorial-rail">
-      <div className="rail-inner">
-        <div className="editorial-card">
-          <Fluid />
-          <p className="editorial-title">
-            Притягивается
-            <br />
-            то, что твоё.
-          </p>
-          <p>
-            Не просто работа.
-            <br />
-            Люди, идеи и дело,
-            <br />
-            которое имеет смысл.
-          </p>
-          <button
-            className="button quiet"
-            type="button"
-            onClick={(event) => open(event.currentTarget)}
-          >
-            Найти своё <Icon name="arrow" />
-          </button>
-        </div>
-        <div className="principle">
-          <p className="eyebrow">НАШ ПРИНЦИП</p>
-          <p>
-            Зарплата — сразу.
-            <br />
-            Условия — открыто.
-            <br />
-            Общение — на равных.
-          </p>
-          <p className="rail-footer">
-            Меньше неопределённости.
-            <br />
-            Больше внятного.
-          </p>
-        </div>
-      </div>
-    </aside>
   );
 }
 
@@ -159,65 +112,48 @@ export function Shell({
       <div className="scroll-area" ref={scroller}>
         <header className="app-header">
           <div className="header-inner">
-            <Link className="brand" aria-label="внятно — главная" to={first}>
-              внятно
-              <span aria-hidden="true" />
-            </Link>
-            <span className="header-motto">Возможности притягиваются.</span>
+            <ModeSwitch mode={mode} choose={choose} />
             <div className="header-actions">
+              {mode === "hire" && (
+                <Link className="header-icon" aria-label="Открыть личный профиль" to={profilePath}>
+                  <Icon name="user" />
+                </Link>
+              )}
               <NoticeBell />
-              <button
-                type="button"
-                className="button quiet about-link"
-                onClick={(event) => openDialog("О приложении", event.currentTarget)}
-              >
-                Как это работает <span aria-hidden="true">↗</span>
-              </button>
-              <Link className="account" aria-label="Открыть личный профиль" to={profilePath}>
-                <Icon name="settings" />
-              </Link>
             </div>
           </div>
         </header>
         <div className="layout">
           <aside className="left-rail">
             <div className="rail-inner">
-              <p className="eyebrow">Твоё пространство</p>
               <SectionNav mode={mode} layout="side" />
-              <div className="side-note">
-                <strong>Без лишних условностей.</strong>
-                <p>
-                  Только люди, их дело
-                  <br />и понятные условия.
-                </p>
-                <button
-                  type="button"
-                  className="button quiet"
-                  onClick={(event) => openDialog("О приложении", event.currentTarget)}
-                >
-                  О проекте ↗
-                </button>
-              </div>
-              <p className="copyright">© внятно, 2026</p>
+              <button
+                type="button"
+                className="button quiet about-link"
+                onClick={(event) => openDialog("О приложении", event.currentTarget)}
+              >
+                Как это работает
+              </button>
             </div>
           </aside>
-          <main id="content">
-            <ModeSwitch mode={mode} choose={choose} />
+          <main
+            id="content"
+            className={
+              section.slug === "feed" ||
+              section.slug === "portfolio" ||
+              section.slug === "specialists"
+                ? "catalog-page"
+                : undefined
+            }
+          >
             <div className="section-content" key={pathname}>
               {personalProfile && !resumeView && (
                 <Link className="button quiet return-link" to="/hire/my">
                   ← Моё
                 </Link>
               )}
-              {!resumeView && !teamView && !offerView && (
-                <div className="page-heading">
-                  <p className="eyebrow">
-                    {section.slug === "feed"
-                      ? "Новая работа начинается с ясности"
-                      : "Профессиональное пространство"}
-                  </p>
-                  {!isProfile && <h1>{section.heading ?? title}</h1>}
-                </div>
+              {!resumeView && !teamView && !offerView && !isProfile && (
+                <h1 className="section-title">{title}</h1>
               )}
               {offerView ? (
                 <OfferRecord view={offerView} />
@@ -250,7 +186,6 @@ export function Shell({
               )}
             </div>
           </main>
-          <EditorialRail open={(button) => openDialog("внятно", button)} />
         </div>
       </div>
       <SectionNav mode={mode} layout="bottom" />

@@ -1,9 +1,10 @@
+import { BookmarkPlus, Folders } from "lucide-react";
 import { useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { TransitionNotice } from "../billing/Links";
 import { ResumeCard, type ResumeHit } from "../discovery/Discovery";
 import { FilterPanel } from "../discovery/FilterPanel";
-import type { Filters } from "../discovery/filters";
+import { type Context, type Filters, normalize } from "../discovery/filters";
 import { json, useRead, useSubmit } from "../interaction/model";
 import type { OfferHit } from "../offer/model";
 import { OfferCard } from "../offer/OfferPage";
@@ -27,42 +28,96 @@ const base = "/api/v1/me/searches";
 type Choice = { id: string; title: string };
 export function SavedControls({
   mode,
-  query,
-  personal,
+  q,
+  tab,
+  source,
+  personalKind,
+  filters,
+  restore,
+  validate,
 }: {
   mode: Mode;
-  query: string;
-  personal: boolean;
+  q: string;
+  tab: string;
+  source: string | null;
+  personalKind?: string;
+  filters: Filters;
+  restore: (context: Partial<Context>) => void;
+  validate: () => boolean;
 }) {
-  const rows = useRead<Row[]>(personal ? base + "?mode=" + mode : null);
+  const [list, show] = useState(false),
+    [page, setPage] = useState(1);
+  const rows = useRead<Row[]>(list ? base + "?mode=" + mode + "&page=" + page : null);
   const nav = useNavigate();
-  const params = new URLSearchParams(query);
-  const source = params.get("source");
-  for (const key of ["page", "size", "source"]) params.delete(key);
+  const kind = mode === "work" ? (tab === "personal" ? personalKind : tab) : undefined;
+  function select(row: Row) {
+    const { q = "", kind, ...rest } = row.filters;
+    const source = row.resume_id || row.offer_id || null;
+    const typedKind = kind === "job" || kind === "project" ? kind : undefined;
+    const tab = source ? "personal" : mode === "work" ? typedKind || "personal" : "all";
+    restore({
+      tab,
+      q: String(q),
+      source: source || "",
+      personalKind: source ? typedKind : undefined,
+      filters: normalize(
+        mode === "work" ? "offers" : "resumes",
+        typedKind || tab,
+        Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, String(v)])),
+      ),
+    });
+  }
   return (
-    <div className="record-actions">
-      <Link
-        className="button outline"
-        to="/searches/new"
-        state={{ mode, filters: Object.fromEntries(params), source }}
-      >
-        Сохранить поиск
-      </Link>
-      <Link className="button quiet" to="/searches">
-        Мои поиски
-      </Link>
-      {personal && !!rows.data?.length && (
-        <label>
-          Сохранённая подборка{" "}
-          <select value="" onChange={(e) => nav("/searches/" + e.target.value + "/results")}>
-            <option value="">Выбрать поиск</option>
-            {rows.data.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.name}
-              </option>
-            ))}
-          </select>
-        </label>
+    <div className="saved-filters">
+      <div className="saved-tools">
+        <button
+          className="button quiet"
+          type="button"
+          onClick={() => {
+            if (validate())
+              nav("/searches/new", {
+                state: {
+                  mode,
+                  source,
+                  filters: {
+                    ...filters,
+                    ...(q.trim() ? { q: q.trim() } : {}),
+                    ...(kind ? { kind } : {}),
+                  },
+                },
+              });
+          }}
+        >
+          <BookmarkPlus size={16} aria-hidden="true" />
+          Сохранить фильтры
+        </button>
+        <button
+          className="button quiet"
+          type="button"
+          aria-expanded={list}
+          onClick={() => show(!list)}
+        >
+          <Folders size={16} aria-hidden="true" />
+          Мои фильтры
+        </button>
+      </div>
+      {list && (
+        <div className="saved-options">
+          <Feedback error={rows.error} retry={rows.refresh} />
+          {rows.data?.map((row) => (
+            <button
+              type="button"
+              className="button outline"
+              key={row.id}
+              onClick={() => select(row)}
+            >
+              {row.name}
+            </button>
+          ))}
+          {rows.data?.length === 0 && <p>Сохранённых фильтров пока нет.</p>}
+          <Pages page={page} next={rows.data?.length === 30} set={setPage} />
+          <Link to="/searches">Управление фильтрами и мониторингом</Link>
+        </div>
       )}
     </div>
   );
@@ -71,10 +126,10 @@ export function SearchList() {
   const [page, setPage] = useState(1);
   const r = useRead<Row[]>(base + "?page=" + page);
   return (
-    <Frame heading="Мои поиски">
+    <Frame heading="Мои фильтры">
       <TransitionNotice />
       <Feedback error={r.error} retry={r.refresh} />
-      {r.data?.length === 0 && <p>Сохранённых поисков пока нет.</p>}
+      {r.data?.length === 0 && <p>Сохранённых фильтров пока нет.</p>}
       {r.data?.map((s) => (
         <article className="record-card" key={s.id}>
           <h2>{s.name}</h2>
@@ -152,7 +207,7 @@ function Editor({ first, sid }: { first: Draft; sid?: string }) {
   const catalog = draft.mode === "work" ? "offers" : "resumes";
   const { q = "", kind, ...rest } = draft.filters;
   return (
-    <Frame heading={sid ? "Настроить поиск" : "Сохранить поиск"}>
+    <Frame heading={sid ? "Настроить фильтр" : "Сохранить фильтры"}>
       <form
         className="record-fields"
         onSubmit={(e) => {
@@ -222,17 +277,21 @@ function Editor({ first, sid }: { first: Draft; sid?: string }) {
             checked={draft.active}
             onChange={(e) => patch({ active: e.target.checked })}
           />{" "}
-          Мониторинг новых результатов
+          {draft.mode === "work" ? "Следить за новыми вакансиями" : "Следить за новыми резюме"}
         </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={draft.notify}
-            onChange={(e) => patch({ notify: e.target.checked })}
-          />{" "}
-          Уведомлять о новых совпадениях
-        </label>
-        <Link to="/notification-settings">Частота и каналы доставки</Link>
+        {draft.active && (
+          <>
+            <label>
+              <input
+                type="checkbox"
+                checked={draft.notify}
+                onChange={(e) => patch({ notify: e.target.checked })}
+              />{" "}
+              Уведомлять о новых совпадениях
+            </label>
+            {draft.notify && <Link to="/notification-settings">Частота и каналы доставки</Link>}
+          </>
+        )}
         <Feedback error={op.error || r.error} />
         <button className="button" disabled={op.busy} type="submit">
           Сохранить
