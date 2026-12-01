@@ -23,7 +23,9 @@ def send(owner, nid, message):
                     [
                         {
                             "text": "Открыть внятно",
-                            "web_app": {"url": base + "/notifications/" + str(nid)},
+                            "web_app": {
+                                "url": base + "/notifications" + ("/" + str(nid) if nid else "")
+                            },
                         }
                     ]
                 ]

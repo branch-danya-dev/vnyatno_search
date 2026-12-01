@@ -78,9 +78,14 @@ def match_batch(conn, limit=500):
                 # Create one reference per account and canonical group, then attach every
                 # matching search.
                 common = (
-                    " WITH candidates AS ( SELECT s.owner_id,s.mode,s.id AS sid,s.notify,x.* "
+                    " WITH candidates AS ( SELECT s.owner_id,s.mode,s.id AS sid,s.notify,x.target,"
+                    "x.kind,coalesce(known.identity_key,x.key) AS key "
                     "FROM saved_searches s CROSS JOIN jsonb_to_recordset(%s) AS x(target "
-                    "uuid,kind text,key text,at timestamptz) WHERE s.id=ANY(%s) AND "
+                    "uuid,kind text,key text,at timestamptz) LEFT JOIN LATERAL (SELECT "
+                    "identity_key "
+                    "FROM recommendation_items WHERE owner_id=s.owner_id AND mode=s.mode "
+                    "AND kind=x.kind AND target=x.target ORDER BY id LIMIT 1) known ON true "
+                    "WHERE s.id=ANY(%s) AND "
                     "x.at>=s.since) "
                 )
                 member_ids = [s["id"] for s in members]
@@ -149,14 +154,17 @@ def available_items(conn, items):
             continue
         candidates = related[s["id"]]
         visible = {
-            x["id"]
+            x["id"]: x["title"]
             for x in eligible(
                 conn, s["mode"], s["filters"], s["basis"], [c["target"] for c in candidates]
             )
         }
         for c in candidates:
             if c["target"] in visible:
-                found[c["id"]] = c
+                item = found.setdefault(
+                    c["id"], c | {"title": visible[c["target"]], "searches": []}
+                )
+                item["searches"].append(s["name"])
     return list(found.values())
 
 

@@ -63,6 +63,7 @@ CREATE TABLE recommendation_items (
 );
 CREATE INDEX recommendation_due ON recommendation_items(due_at,owner_id) WHERE NOT announced AND due_at IS NOT NULL;
 CREATE INDEX recommendation_note ON recommendation_items(notification_id);
+CREATE INDEX recommendation_target ON recommendation_items(owner_id,mode,kind,target);
 CREATE TABLE search_matches (
  search_id uuid REFERENCES saved_searches ON DELETE CASCADE, item_id bigint REFERENCES recommendation_items ON DELETE CASCADE,
  detected_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(search_id,item_id)

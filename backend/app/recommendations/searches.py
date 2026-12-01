@@ -183,10 +183,11 @@ def eligible(conn, mode, filters, basis, targets):
         tests.append("(" + " OR ".join("(" + f + ")" for f in factors) + ")")
     columns = (
         (
-            "id,CASE WHEN external_source IS NULL THEN 'offer' ELSE 'external' END AS "
+            "id,fields->>'title' AS title,CASE WHEN external_source IS NULL THEN 'offer' "
+            "ELSE 'external' END AS "
             "kind,coalesce('external:'||group_key,'offer:'||id::text) AS identity_key"
         )
         if mode == "work"
-        else "id,'resume' AS kind,'resume:'||id::text AS identity_key"
+        else "id,data->>'position' AS title,'resume' AS kind,'resume:'||id::text AS identity_key"
     )
     return conn.execute("SELECT " + columns + catalog_scope(q, tests), args).fetchall()

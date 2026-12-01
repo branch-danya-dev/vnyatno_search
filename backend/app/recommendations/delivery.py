@@ -45,30 +45,14 @@ def detail(conn, note):
                 (note["id"],),
             ).fetchall(),
         )
-        result = []
-        for item in items:
-            table = "published_resumes" if item["kind"] == "resume" else "catalog_offers"
-            field = "data->>'position'" if item["kind"] == "resume" else "fields->>'title'"
-            row = conn.execute(
-                "SELECT " + field + " AS title FROM " + table + " WHERE id=%s", (item["target"],)
-            ).fetchone()
-            if row:
-                names = conn.execute(
-                    (
-                        "SELECT s.name FROM search_matches m JOIN saved_searches s ON "
-                        "s.id=m.search_id WHERE m.item_id=%s AND s.owner_id=%s AND s.active "
-                        "AND s.notify ORDER BY s.name"
-                    ),
-                    (item["id"], note["owner_id"]),
-                ).fetchall()
-                result.append(
-                    {
-                        "title": row["title"],
-                        "path": "/" + ROUTES[item["kind"]] + "/" + str(item["target"]),
-                        "searches": [r["name"] for r in names],
-                    }
-                )
-        return result
+        return [
+            {
+                "path": "/" + ROUTES[item["kind"]] + "/" + str(item["target"]),
+                "title": item["title"],
+                "searches": sorted(item["searches"]),
+            }
+            for item in items
+        ]
     if note["category"] == "moderation":
         # Existing M10 only opens private requests for applicants. Subjects see their
         # restrictions in TrustHome.
