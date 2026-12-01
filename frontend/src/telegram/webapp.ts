@@ -5,6 +5,9 @@ interface WebApp {
     show(): void;
     hide(): void;
   };
+  isVerticalSwipesEnabled?: boolean;
+  enableVerticalSwipes?(): void;
+  disableVerticalSwipes?(): void;
   initData: string;
   openInvoice?(url: string, callback: (status: string) => void): void;
   platform: string;

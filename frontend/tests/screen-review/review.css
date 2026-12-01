@@ -1,0 +1,100 @@
+.sc-app {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  max-width: 620px;
+  margin-inline: auto;
+  min-width: 0;
+  height: min(var(--height, 100dvh), var(--visible-height, 100dvh));
+  padding: var(--top) max(12px, var(--right)) var(--bottom) max(12px, var(--left));
+}
+.sc-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  padding-block: 4px;
+}
+.sc-tools {
+  display: flex;
+}
+.sc-tools svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 1.55;
+}
+.sc-controls {
+  min-width: 0;
+  padding-bottom: 5px;
+}
+.sc-controls .search-row {
+  margin: 0;
+}
+.sc-controls .filter-tabs {
+  display: flex;
+  margin: 0;
+}
+.sc-nav {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: var(--border);
+  padding-block: 3px;
+}
+.sc-nav button {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 3px;
+  min-height: 45px;
+  font-size: 11px;
+  color: var(--body-text);
+}
+.sc-nav button[aria-current="page"] {
+  color: var(--ink);
+  font-weight: 500;
+}
+.sc-nav button:disabled {
+  opacity: 0.52;
+}
+.sc-detail {
+  max-width: 620px;
+  margin: auto;
+  padding: 16px 20px max(32px, var(--bottom));
+  display: grid;
+  gap: 16px;
+  font-size: 15px;
+}
+.sc-detail > button,
+.sc-detail > a {
+  min-height: 44px;
+  justify-self: start;
+  text-decoration: underline;
+}
+.sc-detail .sc-media {
+  height: min(38vh, 300px);
+}
+.sc-panel {
+  display: grid;
+  gap: 18px;
+  padding: 18px;
+}
+.sc-panel label {
+  display: grid;
+  gap: 8px;
+}
+.sc-panel select {
+  min-height: 44px;
+}
+@media (max-height: 530px) {
+  .sc-head {
+    padding: 0;
+  }
+  .sc-controls {
+    padding: 0;
+  }
+  .sc-controls .filter-tab {
+    min-height: 38px;
+  }
+  .sc-nav button {
+    min-height: 40px;
+  }
+}

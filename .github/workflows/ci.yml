@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   frontend:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: frontend
@@ -25,6 +25,17 @@ jobs:
       - run: npm run build
       - run: npx --no-install playwright install --with-deps chromium webkit
       - run: npm test
+      - run: node tests/screen-review/verify.mjs
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ui04b-screen-cards
+          path: |
+            frontend/test-results/ui04b/*.png
+            frontend/test-results/ui04b/*.webm
+            frontend/test-results/ui04b/*.html
+            frontend/test-results/ui04b/*.zip
+            frontend/test-results/ui04b/measurements.json
+          if-no-files-found: error
       - run: node tests/card-review/verify.mjs
       - uses: actions/upload-artifact@v7.0.2
         with:
@@ -98,7 +109,7 @@ jobs:
       - run: uv run --locked pytest -q
 
   compose:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Set ephemeral database credentials
@@ -298,7 +309,7 @@ jobs:
           if-no-files-found: error
 
   billing-acceptance:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       COMPOSE_PROJECT_NAME: m13acceptance
       COMPOSE_FILE: docker-compose.yml:backend/tests/m13-compose.yml
