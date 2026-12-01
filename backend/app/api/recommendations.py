@@ -145,6 +145,25 @@ def settings_save(body: searches.Preferences, owner: Member):
                 ),
                 (body.work, body.hire, body.timezone, owner.telegram_id),
             )
+            conn.execute(
+                "WITH schedule AS (SELECT d.id,digest_due(CASE WHEN n.category='work' "
+                "THEN %s ELSE %s END,%s) AS due FROM notification_deliveries d "
+                "JOIN notifications n ON n.id=d.notification_id WHERE n.owner_id=%s "
+                "AND n.kind='digest' AND d.state='queued' AND "
+                "((n.category='work' AND %s) OR (n.category='hire' AND %s))) "
+                "UPDATE notification_deliveries d SET state=CASE WHEN s.due IS NULL "
+                "THEN 'cancelled' ELSE 'queued' END,next_due=CASE WHEN s.due IS NULL "
+                "THEN d.next_due WHEN d.error IN ('rate_limit','connection','upstream') "
+                "THEN greatest(d.next_due,s.due) ELSE s.due END FROM schedule s WHERE d.id=s.id",
+                (
+                    body.work,
+                    body.hire,
+                    body.timezone,
+                    owner.telegram_id,
+                    (body.work, body.timezone) != (prev["work"], prev["timezone"]),
+                    (body.hire, body.timezone) != (prev["hire"], prev["timezone"]),
+                ),
+            )
         if not body.telegram:
             conn.execute(
                 (

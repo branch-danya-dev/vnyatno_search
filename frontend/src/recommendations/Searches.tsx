@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { useAccount } from "../api/session";
 import { TransitionNotice } from "../billing/Links";
 import { ResumeCard, type ResumeHit } from "../discovery/Discovery";
 import { FilterPanel } from "../discovery/FilterPanel";
@@ -115,40 +116,58 @@ export function Pages({
 export function SearchEdit() {
   const { sid } = useParams(),
     loc = useLocation();
+  const account = useAccount()?.session.account_id;
   const r = useRead<Row>(sid ? base + "/" + sid : null);
   const initial = sid ? r.data : loc.state;
-  if (sid && !initial)
-    return (
-      <Frame heading="Сохранённый поиск">
-        <Feedback error={r.error} retry={r.refresh} />
-      </Frame>
-    );
   const raw = initial ?? {};
   return (
     <Editor
-      key={sid || "new"}
+      key={account + ":" + (sid || "new")}
       sid={sid}
-      first={{
-        name: raw.name ?? "",
-        mode: raw.mode === "hire" ? "hire" : "work",
-        filters: Object.fromEntries(
-          Object.entries(raw.filters ?? {}).map(([k, v]) => [k, String(v)]),
-        ),
-        source: raw.source ?? raw.resume_id ?? raw.offer_id ?? null,
-        active: raw.active ?? false,
-        notify: raw.notify ?? false,
-      }}
+      error={r.error}
+      retry={r.refresh}
+      first={
+        sid && !initial
+          ? undefined
+          : {
+              name: raw.name ?? "",
+              mode: raw.mode === "hire" ? "hire" : "work",
+              filters: Object.fromEntries(
+                Object.entries(raw.filters ?? {}).map(([k, v]) => [k, String(v)]),
+              ),
+              source: raw.source ?? raw.resume_id ?? raw.offer_id ?? null,
+              active: raw.active ?? false,
+              notify: raw.notify ?? false,
+            }
+      }
     />
   );
 }
-function Editor({ first, sid }: { first: Draft; sid?: string }) {
-  const [draft, set] = useState(first),
+function Editor({
+  first,
+  sid,
+  error,
+  retry,
+}: {
+  first?: Draft;
+  sid?: string;
+  error?: string;
+  retry: () => void;
+}) {
+  const [changes, set] = useState<Partial<Draft>>({}),
     [panel, show] = useState(false),
     [remove, confirm] = useState(false);
   const r = useRead<{ resumes: Choice[]; offers: Choice[] }>("/api/v1/discovery/sources"),
     nav = useNavigate(),
     op = useSubmit();
-  const patch = (p: Partial<Draft>) => set({ ...draft, ...p });
+  if (!first)
+    return (
+      <Frame heading="Сохранённый поиск">
+        <Feedback error={error} retry={retry} />
+      </Frame>
+    );
+  const draft = { ...first, ...changes };
+  const patch = (p: Partial<Draft>) => set((previous) => ({ ...previous, ...p }));
   const catalog = draft.mode === "work" ? "offers" : "resumes";
   const { q = "", kind, ...rest } = draft.filters;
   return (

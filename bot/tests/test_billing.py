@@ -84,3 +84,38 @@ def test_checkout_answers_no_when_bridge_unavailable(monkeypatch):
         pass
     assert bot.offsets == [None, 67]
     assert bot.answer_pre_checkout_query.await_args.kwargs["ok"] is False
+
+
+def test_paid_update_is_retried_before_advancing_the_telegram_offset(monkeypatch):
+    paid = fixture(True)
+
+    class Done(BaseException):
+        pass
+
+    class Bot:
+        def __init__(self):
+            self.offsets = []
+
+        async def get_updates(self, **params):
+            self.offsets.append(params["offset"])
+            if len(self.offsets) <= 2:
+                return [paid]
+            raise Done
+
+    attempts = []
+
+    def relay(body):
+        attempts.append(body)
+        if len(attempts) == 1:
+            raise OSError("temporary backend failure")
+        return {"ok": True, "status": "applied"}
+
+    monkeypatch.setattr(billing, "relay", relay)
+    monkeypatch.setattr(billing.asyncio, "sleep", AsyncMock())
+    bot = Bot()
+    try:
+        asyncio.run(billing.poll(bot, SimpleNamespace(), "https://mini.example"))
+    except Done:
+        pass
+    assert bot.offsets == [None, None, 42]
+    assert len(attempts) == 2 and attempts[0] == attempts[1]

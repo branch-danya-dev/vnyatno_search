@@ -13,6 +13,12 @@ interface Config {
   balance: number | null;
   last_reconciled: string | null;
 }
+interface ConfigDraft {
+  sales?: boolean;
+  enforce?: boolean;
+  available?: boolean;
+  when?: string;
+}
 interface Data {
   config: Config;
   version: Version | null;
@@ -42,7 +48,8 @@ export function Finance() {
   const [price, setPrice] = useState(""),
     [terms, setTerms] = useState(""),
     [description, setDescription] = useState(""),
-    [reasons, edit] = useState<Record<string, string>>({});
+    [reasons, edit] = useState<Record<string, string>>({}),
+    [controls, setControls] = useState<ConfigDraft>({});
   const d = r.data;
   const submit = (path: string, method: string, body?: unknown) =>
     op.run(async () => {
@@ -118,15 +125,18 @@ export function Finance() {
             </button>
           </form>
           <ConfigForm
-            key={JSON.stringify([
-              d.config.sales,
-              d.config.enforce,
-              d.config.transition_at,
-              d.version?.available,
-            ])}
             cfg={d.config}
             available={d.version?.available ?? false}
-            save={(b) => void submit("/config", "PUT", b)}
+            draft={controls}
+            change={(value) => setControls((previous) => ({ ...previous, ...value }))}
+            busy={op.busy}
+            save={(b) =>
+              void op.run(async () => {
+                await r.request?.(api + "/config", json("PUT", b));
+                setControls((previous) => (previous === controls ? {} : previous));
+                r.refresh();
+              })
+            }
           />
           <h2>Обращения</h2>
           {d.tickets.map((t) => (
@@ -224,16 +234,22 @@ export function Finance() {
 function ConfigForm({
   cfg,
   available,
+  draft,
+  change,
+  busy,
   save,
 }: {
   cfg: Config;
   available: boolean;
+  draft: ConfigDraft;
+  change: (v: ConfigDraft) => void;
+  busy: boolean;
   save: (v: unknown) => void;
 }) {
-  const [sales, offer] = useState(cfg.sales),
-    [enforce, limit] = useState(cfg.enforce),
-    [visible, show] = useState(available),
-    [when, schedule] = useState("");
+  const sales = draft.sales ?? cfg.sales,
+    enforce = draft.enforce ?? cfg.enforce,
+    visible = draft.available ?? available,
+    when = draft.when ?? (cfg.transition_at ? localDateTime(cfg.transition_at) : "");
   return (
     <form
       className="record-fields"
@@ -243,28 +259,50 @@ function ConfigForm({
           sales,
           enforce,
           available: visible,
-          transition_at: when ? new Date(when).toISOString() : cfg.transition_at,
+          transition_at: when ? new Date(when).toISOString() : null,
         });
       }}
     >
       <h2>Доступность</h2>
       <label>
-        <input type="checkbox" checked={visible} onChange={(e) => show(e.target.checked)} /> Тариф
-        доступен для покупки
+        <input
+          type="checkbox"
+          checked={visible}
+          onChange={(e) => change({ available: e.target.checked })}
+        />{" "}
+        Тариф доступен для покупки
       </label>
       <label>
-        <input type="checkbox" checked={sales} onChange={(e) => offer(e.target.checked)} /> Продажа
-        новых подписок
+        <input
+          type="checkbox"
+          checked={sales}
+          onChange={(e) => change({ sales: e.target.checked })}
+        />{" "}
+        Продажа новых подписок
       </label>
       <label>
-        <input type="checkbox" checked={enforce} onChange={(e) => limit(e.target.checked)} />{" "}
+        <input
+          type="checkbox"
+          checked={enforce}
+          onChange={(e) => change({ enforce: e.target.checked })}
+        />{" "}
         Применять платные права
       </label>
       <label>
         Начало ограничений
-        <input type="datetime-local" value={when} onChange={(e) => schedule(e.target.value)} />
+        <input
+          type="datetime-local"
+          value={when}
+          onChange={(e) => change({ when: e.target.value })}
+        />
       </label>
-      <button type="submit">Сохранить доступность</button>
+      <button type="submit" disabled={busy}>
+        Сохранить доступность
+      </button>
     </form>
   );
+}
+function localDateTime(value: string) {
+  const time = new Date(value);
+  return new Date(time.getTime() - time.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }

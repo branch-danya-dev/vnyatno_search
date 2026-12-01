@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { useAccount } from "../api/session";
 import { TransitionNotice } from "../billing/Links";
 import { date, json, useRead, useSubmit } from "../interaction/model";
 import { Feedback, Frame } from "../trust/Common";
@@ -124,13 +125,28 @@ interface Pref {
 const setting = "/api/v1/me/notification-preferences";
 export function NotificationSettings() {
   const r = useRead<Pref & { reachable: boolean }>(setting);
+  const account = useAccount()?.session.account_id;
   return (
     <Frame heading="Настройки уведомлений">
-      {r.data ? <SettingsForm initial={r.data} /> : <Feedback error={r.error} retry={r.refresh} />}
+      <Feedback error={r.error} retry={r.refresh} />
+      <SettingsForm key={account} initial={r.data} refresh={r.refresh} />
     </Frame>
   );
 }
-function SettingsForm({ initial }: { initial: Pref & { reachable: boolean } }) {
+function SettingsForm({
+  initial,
+  refresh,
+}: {
+  initial?: Pref & { reachable: boolean };
+  refresh: () => void;
+}) {
+  const [{ draft, saved }, set] = useState<{ draft: Partial<Pref>; saved: boolean }>({
+    draft: {},
+    saved: false,
+  });
+  const { request } = useRead(null),
+    op = useSubmit();
+  if (!initial) return null;
   const {
     reachable,
     work,
@@ -143,23 +159,20 @@ function SettingsForm({ initial }: { initial: Pref & { reachable: boolean } }) {
     quiet_from,
     quiet_to,
   } = initial;
-  const [p, set] = useState<Pref>({
-      work,
-      hire,
-      incoming,
-      changes,
-      moderation,
-      telegram,
-      timezone,
-      quiet_from,
-      quiet_to,
-    }),
-    [saved, done] = useState(false);
-  const { request } = useRead(null),
-    op = useSubmit();
+  const p: Pref = {
+    work,
+    hire,
+    incoming,
+    changes,
+    moderation,
+    telegram,
+    timezone,
+    quiet_from,
+    quiet_to,
+    ...draft,
+  };
   function change(x: Partial<Pref>) {
-    set({ ...p, ...x });
-    done(false);
+    set((previous) => ({ draft: { ...previous.draft, ...x }, saved: false }));
   }
   return (
     <form
@@ -168,7 +181,8 @@ function SettingsForm({ initial }: { initial: Pref & { reachable: boolean } }) {
         e.preventDefault();
         void op.run(async () => {
           await request?.(setting, json("PUT", p));
-          done(true);
+          set((previous) => (previous.draft === draft ? { draft: {}, saved: true } : previous));
+          refresh();
         });
       }}
     >

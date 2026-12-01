@@ -210,23 +210,26 @@ export function Billing({
                     ? "Ожидается сверка состояния продления"
                     : "Текущий статус автопродления не подтверждён"}
               </p>
-              {s.state === "active" && s.cancellation === "unknown" && (
-                <button
-                  type="button"
-                  className="button outline"
-                  disabled={op.busy}
-                  onClick={() =>
-                    void op.run(async () => {
-                      await r.request?.(api + "/subscriptions/" + s.id + "/cancel", {
-                        method: "POST",
-                      });
-                      r.refresh();
-                    })
-                  }
-                >
-                  Отключить автопродление
-                </button>
-              )}
+              {s.state === "active" &&
+                ["unknown", "uncertain", "requested"].includes(s.cancellation ?? "") && (
+                  <button
+                    type="button"
+                    className="button outline"
+                    disabled={op.busy}
+                    onClick={() =>
+                      void op.run(async () => {
+                        await r.request?.(api + "/subscriptions/" + s.id + "/cancel", {
+                          method: "POST",
+                        });
+                        r.refresh();
+                      })
+                    }
+                  >
+                    {s.cancellation === "unknown"
+                      ? "Отключить автопродление"
+                      : "Повторить отключение автопродления"}
+                  </button>
+                )}
             </article>
           )}
           {view === "subscription" && <Link to="/billing/terms">Условия подписки</Link>}
