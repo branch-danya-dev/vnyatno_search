@@ -25,6 +25,12 @@ jobs:
       - run: npm run build
       - run: npx --no-install playwright install --with-deps chromium webkit
       - run: npm test
+      - run: node tests/card-review/verify.mjs
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ui04a-vacancy-cards
+          path: frontend/test-results/ui04a/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: ui-01-previews

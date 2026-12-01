@@ -8,7 +8,7 @@ import { FilterPanel } from "../discovery/FilterPanel";
 import { type Context, type Filters, normalize } from "../discovery/filters";
 import { json, useRead, useSubmit } from "../interaction/model";
 import type { OfferHit } from "../offer/model";
-import { OfferCard } from "../offer/OfferPage";
+import { VacancyCard } from "../offer/VacancyCard";
 import { Feedback, Frame } from "../trust/Common";
 
 type Mode = "work" | "hire";
@@ -363,21 +363,18 @@ export function SearchResults() {
       <Link to={"/searches/" + sid + "/edit"}>Настроить условия</Link>
       <Feedback error={r.error} retry={r.refresh} />
       {r.data && <p>Найдено: {r.data.total}</p>}
-      {r.data?.items.map((i) => (
-        <article key={i.id} className="record-card">
-          <Link
-            to={
-              "/" +
-              ("kind" in i ? (i.external_source ? "external" : "offers") : "resumes") +
-              "/" +
-              i.id
-            }
-          >
-            {"kind" in i ? <OfferCard row={i} /> : <ResumeCard row={i} />}
-          </Link>
-          {!!i.reasons?.length && <p>{i.reasons.join(" · ")}</p>}
-        </article>
-      ))}
+      {r.data?.items.map((i) =>
+        "kind" in i ? (
+          <VacancyCard key={i.id} row={i} reasons={i.reasons} />
+        ) : (
+          <article key={i.id} className="record-card">
+            <Link to={"/resumes/" + i.id}>
+              <ResumeCard row={i} />
+            </Link>
+            {!!i.reasons?.length && <p>{i.reasons.join(" · ")}</p>}
+          </article>
+        ),
+      )}
       <Pages page={page} next={!!r.data && page * r.data.size < r.data.total} set={set} />
     </Frame>
   );

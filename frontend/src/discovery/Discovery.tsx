@@ -4,7 +4,7 @@ import { problem, RequestError, usePrivateRequest } from "../api/private";
 import { useAccount } from "../api/session";
 import { Bookmark } from "../favorites/store";
 import { day, type OfferHit } from "../offer/model";
-import { OfferCard } from "../offer/OfferPage";
+import { VacancyCard } from "../offer/VacancyCard";
 import { SavedControls } from "../recommendations/Searches";
 import { employment, formats, type ResumeData } from "../resume/model";
 import { Photo } from "../resume/Photo";
@@ -371,31 +371,29 @@ function CatalogPage({ catalog, storageKey }: { catalog: Catalog; storageKey: st
           )}
           {!waiting &&
             !loading &&
-            result?.items.map((r) => (
-              <div className="record-card saved-card" key={r.id}>
-                <Link
-                  className="discovery-item"
-                  state={{ favoriteMode: work ? "work" : "hire" }}
-                  to={`/${"external_source" in r && r.external_source ? "external" : catalog}/${r.id}`}
-                >
-                  {"kind" in r ? <OfferCard row={r} /> : <ResumeCard row={r} />}
-                  {ctx.tab === "personal" && !!r.reasons?.length && (
-                    <small>{r.reasons.join(" · ")}</small>
-                  )}
-                </Link>
-                <Bookmark
-                  mode={work ? "work" : "hire"}
-                  kind={
-                    "external_source" in r && r.external_source
-                      ? "external"
-                      : work
-                        ? "offer"
-                        : "resume"
-                  }
-                  id={r.id}
+            result?.items.map((r) =>
+              "kind" in r ? (
+                <VacancyCard
+                  key={r.id}
+                  row={r}
+                  reasons={ctx.tab === "personal" ? r.reasons : undefined}
                 />
-              </div>
-            ))}
+              ) : (
+                <div className="record-card saved-card" key={r.id}>
+                  <Link
+                    className="discovery-item"
+                    state={{ favoriteMode: "hire" }}
+                    to={`/resumes/${r.id}`}
+                  >
+                    <ResumeCard row={r} />
+                    {ctx.tab === "personal" && !!r.reasons?.length && (
+                      <small>{r.reasons.join(" · ")}</small>
+                    )}
+                  </Link>
+                  <Bookmark mode="hire" kind="resume" id={r.id} />
+                </div>
+              ),
+            )}
           {!waiting && !loading && result && result.total > result.size && (
             <div className="record-actions">
               <button

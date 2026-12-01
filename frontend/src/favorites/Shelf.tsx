@@ -5,7 +5,7 @@ import { ResumeCard, type ResumeHit } from "../discovery/Discovery";
 import { useRead, useSubmit } from "../interaction/model";
 import type { Mode } from "../navigation/sections";
 import type { OfferHit } from "../offer/model";
-import { OfferCard } from "../offer/OfferPage";
+import { VacancyCard } from "../offer/VacancyCard";
 import type { Entry } from "../portfolio/model";
 import { Card, Pages } from "../portfolio/Views";
 import { EmptyState } from "../ui/EmptyState";
@@ -73,20 +73,20 @@ function Row({ row, mode }: { row: Saved; mode: Mode }) {
       </article>
     );
   if (row.kind === "portfolio_case") return <Card row={row.item} mode={mode} control={remove} />;
-  const path =
-    (row.kind === "external" ? "/external/" : row.kind === "offer" ? "/offers/" : "/resumes/") +
-    row.item.id;
+  if (row.kind === "offer" || row.kind === "external") {
+    const path = (row.kind === "external" ? "/external/" : "/offers/") + row.item.id;
+    return <VacancyCard row={row.item} to={path} mode={mode} control={remove} />;
+  }
   return (
     <article className="record-card saved-card">
-      <Link className="discovery-item" state={{ favoriteMode: mode }} to={path}>
-        {row.kind !== "resume" ? <OfferCard row={row.item} /> : <ResumeCard row={row.item} />}
+      <Link
+        className="discovery-item"
+        state={{ favoriteMode: mode }}
+        to={"/resumes/" + row.item.id}
+      >
+        <ResumeCard row={row.item} />
       </Link>
       {remove}
-      {row.kind === "offer" && row.item.can_apply && (
-        <Link className="button outline" to={path + "/apply"}>
-          Откликнуться
-        </Link>
-      )}
     </article>
   );
 }
