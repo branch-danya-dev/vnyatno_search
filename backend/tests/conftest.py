@@ -34,6 +34,10 @@ def owners():
     ids = [first, first + 1]
     yield ids
     with psycopg.connect() as conn:
+        conn.execute(
+            "DELETE FROM offers USING teams WHERE team_id=teams.id AND teams.owner_id=ANY(%s)",
+            (ids,),
+        )
         conn.execute("DELETE FROM teams WHERE owner_id = ANY(%s)", (ids,))
         conn.execute("DELETE FROM resumes WHERE telegram_id = ANY(%s)", (ids,))
         conn.execute("DELETE FROM participant_accounts WHERE telegram_id = ANY(%s)", (ids,))
