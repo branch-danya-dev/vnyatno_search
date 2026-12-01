@@ -98,6 +98,8 @@ export async function exerciseTrust(browser, candidate, employer, origin, ca, em
     second = await offer(b, root, seed, "Аналитик смены");
   const iid = await application(candidate, origin, first, m8.cv);
   await a("/me/favorites/work/offer/" + first.id, "PUT");
+  const savedOffer = (await a("/me/favorites/work")).items.find((x) => x.item?.id === first.id);
+  assert.ok(savedOffer);
   const edited = await b(root + "/" + first.id + "?version=" + first.revision, "PUT", {
     ...first.data,
     brief: "После отклика добавлено обязательное дежурство.",
@@ -131,8 +133,9 @@ export async function exerciseTrust(browser, candidate, employer, origin, ca, em
   await field(staff, "Основание решения").fill("Вакансия скрыта до пересмотра условий дежурства.");
   const limit = await submitted(staff, "Применить меру", "/measures");
   assert.equal((await a("/discovery/offers?q=" + encodeURIComponent(first.data.title))).total, 0);
-  assert.ok(
-    (await a("/me/favorites/work")).items.some((x) => x.item === null && x.kind === "offer"),
+  assert.equal(
+    (await a("/me/favorites/work")).items.find((x) => x.id === savedOffer.id)?.item,
+    null,
   );
   await a("/offers/" + first.id, "GET", undefined, 404);
   await a("/interactions/options?offer_id=" + first.id, "GET", undefined, 404);
@@ -215,6 +218,8 @@ export async function exerciseTrust(browser, candidate, employer, origin, ca, em
   const media = "/portfolio/cases/" + m8.visual + "/media/" + m8.asset;
   await b(media);
   await b("/me/favorites/hire/portfolio_case/" + m8.visual, "PUT");
+  const savedCase = (await b("/me/favorites/hire")).items.find((x) => x.item?.id === m8.visual);
+  assert.ok(savedCase);
   const photoReport = await b(
     "/trust/reports",
     "POST",
@@ -242,6 +247,10 @@ export async function exerciseTrust(browser, candidate, employer, origin, ca, em
   await employer.goto(origin + "/portfolio/" + m8.visual);
   await employer.getByRole("alert").waitFor();
   assert.equal((await b("/discovery/cases?q=" + encodeURIComponent(visual.data.title))).total, 0);
+  assert.equal(
+    (await b("/me/favorites/hire")).items.find((x) => x.id === savedCase.id)?.item,
+    null,
+  );
   await b("/me/favorites/hire/portfolio_case/" + m8.visual, "DELETE");
   await a(casePath + "/actions/unpublish?version=" + published.revision, "POST");
   await staff.goto(origin + "/trust/staff");

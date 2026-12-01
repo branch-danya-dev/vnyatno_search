@@ -79,7 +79,7 @@ CREATE TRIGGER trust_events_immutable BEFORE UPDATE OR DELETE ON trust_events
 CREATE TRIGGER trust_rules_immutable BEFORE UPDATE OR DELETE ON trust_rules
  FOR EACH ROW EXECUTE FUNCTION trust_immutable();
 CREATE VIEW trust_active_limits AS SELECT * FROM trust_limits
- WHERE cancelled_at IS NULL AND starts_at<=now() AND (ends_at IS NULL OR ends_at>now());
+ WHERE cancelled_at IS NULL AND starts_at<=statement_timestamp() AND (ends_at IS NULL OR ends_at>statement_timestamp());
 CREATE VIEW trust_hidden AS SELECT target_kind,target FROM trust_active_limits WHERE kind IN ('hide','suspend_team');
 CREATE VIEW trust_public_teams AS SELECT t.* FROM teams t WHERE t.status='published'
  AND NOT EXISTS(SELECT 1 FROM trust_hidden h WHERE h.target_kind='team' AND h.target=t.id);
@@ -99,3 +99,8 @@ CREATE OR REPLACE VIEW published_resumes AS
 CREATE INDEX trust_team_period ON interactions(team_id,created_at);
 CREATE INDEX trust_first_decision ON interaction_events(interaction_id,created_at)
  WHERE actor='employer' AND kind IN ('accept','decline','close');
+
+CREATE VIEW trust_expired_private AS
+SELECT id FROM trust_requests
+WHERE status IN ('closed','rejected','revoked','upheld','overturned','confirmed')
+  AND updated_at < statement_timestamp() - interval '180 days';

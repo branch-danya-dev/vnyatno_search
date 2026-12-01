@@ -376,6 +376,7 @@ export function RequestDetail({ staff = false }: { staff?: boolean }) {
               {r.history.map((e) => (
                 <li key={e.occurred_at + e.action}>
                   {date(e.occurred_at)} · {title(e.action)}
+                  {staff && e.actor && <small> · Сотрудник №{e.actor}</small>}
                   {e.reason && <p>{e.reason}</p>}
                 </li>
               ))}

@@ -16,10 +16,8 @@ def main():
     with transaction() as conn:
         if args.command == "purge-private":
             count = conn.execute(
-                "DELETE FROM trust_messages m USING trust_requests r WHERE r.id=m.request_id "
-                "AND r.status IN "
-                "('closed','rejected','revoked','upheld','overturned','confirmed') AND "
-                "r.updated_at<now()-interval '180 days'"
+                "DELETE FROM trust_messages WHERE request_id IN "
+                "(SELECT id FROM trust_expired_private)"
             ).rowcount
             print(f"Removed {count} confidential messages")
             return

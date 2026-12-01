@@ -282,12 +282,16 @@ def detail(owner, rid, admin):
         row = getrow(conn, rid, owner, admin)
         result = {k: row[k] for k in SUMMARY.split(",")}
         result["messages"] = conn.execute(
-            "SELECT body,created_at FROM trust_messages WHERE request_id=%s ORDER BY id", (rid,)
+            "SELECT body,created_at FROM trust_messages WHERE request_id=%s AND request_id "
+            "NOT IN (SELECT id FROM trust_expired_private) ORDER BY id",
+            (rid,),
         ).fetchall()
         result["history"] = conn.execute(
-            "SELECT action,status,reason,occurred_at FROM trust_events WHERE request_id=%s "
-            "ORDER BY id",
-            (rid,),
+            "SELECT e.action,e.status,e.reason,e.occurred_at,CASE WHEN %s AND e.action NOT IN "
+            "('submitted','clarified') THEN a.id END AS actor FROM trust_events e "
+            "JOIN participant_accounts a ON a.telegram_id=e.actor WHERE e.request_id=%s "
+            "ORDER BY e.id",
+            (admin, rid),
         ).fetchall()
         if not admin:
             return result
@@ -440,7 +444,7 @@ def measure(owner, rid, body):
         result = conn.execute(
             "INSERT INTO trust_limits(request_id,owner_id,moderator,kind,target_kind,target,"
             "reason,ends_at) VALUES(%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING RETURNING "
-            "" + LIMIT,
+            + LIMIT,
             (rid, row["subject"], owner, kind, target_kind, target, body.reason, body.ends_at),
         ).fetchone()
         if not result:

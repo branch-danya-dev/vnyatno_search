@@ -128,6 +128,14 @@ async def test_rules_roles_verification_and_privacy(actors, catalog):
         "POST", "/requests/" + r["id"] + "/reply", "source", {"text": "Публичный сайт проекта."}
     )
     r = await decide(r["revision"], "rejected")
+    dossier = await hit("GET", "/staff/requests/" + r["id"], "moderator")
+    assert dossier["messages"] and dossier["history"][-1]["actor"]
+    assert dossier["history"][0]["actor"] is None
+    own_path = "/requests/" + r["id"]
+    assert all(not e["actor"] for e in (await hit("GET", own_path, "source"))["history"])
+    run("UPDATE trust_requests SET updated_at=now()-interval '181 days' WHERE id=%s", r["id"])
+    expired = await hit("GET", own_path, "source")
+    assert expired["messages"] == [] and expired["history"][-1]["status"] == "rejected"
     r = await hit(
         "POST", path + "/verification", "source", {"evidence": "Новый проверяемый факт."}, 201
     )
@@ -263,6 +271,66 @@ async def test_reports_visibility_appeals_concurrency_expiration(actors, catalog
 
 
 @pytest.mark.anyio
+async def test_hidden_resume_and_team_media(actors, catalog, client):
+    hit, auth = actors
+    rid, team = catalog["rid"], catalog["team"]
+    run("UPDATE teams SET logo=%s WHERE id=%s", b"test logo", team)
+    resume = "/api/v1/resumes/" + rid
+    logo = "/api/v1/teams/" + team + "/logo"
+    for path in (resume + "/photo", logo):
+        assert (await client.get(path, headers=auth["reporter"])).status_code == 200
+    await hit("PUT", "/api/v1/me/favorites/hire/resume/" + rid)
+    for kind, target, category in (
+        ("resume", rid, "privacy"),
+        ("team", team, "inaccurate"),
+        ("offer", catalog["project"], "pay"),
+    ):
+        row = await hit(
+            "POST",
+            "/reports",
+            body={"kind": kind, "target": target, "category": category},
+            code=201,
+        )
+        path = "/staff/requests/" + row["id"]
+        await hit(
+            "POST",
+            path + "/decision",
+            "moderator",
+            {"action": "confirmed", "version": 1, "reason": "Проверены материалы публикации."},
+        )
+        limit = await hit(
+            "POST",
+            path + "/measures",
+            "moderator",
+            {"kind": "hide", "version": 2, "reason": "Ограничен доступ к материалу."},
+            201,
+        )
+        if kind == "resume":
+            for endpoint in (resume, resume + "/photo", resume + "/portfolio"):
+                await hit("GET", endpoint, code=404)
+            rows = await hit("GET", "/api/v1/discovery/resumes")
+            assert all(item["id"] != rid for item in rows["items"])
+            assert (await hit("GET", "/api/v1/me/favorites/hire"))["items"][0]["item"] is None
+            assert (await client.get(logo, headers=auth["reporter"])).status_code == 200
+        elif kind == "team":
+            await hit("GET", logo, code=404)
+            await hit("GET", "/api/v1/offers/" + catalog["project"], code=404)
+            await hit("GET", resume)
+        else:
+            await hit("GET", "/api/v1/offers/" + target, code=404)
+            await hit("GET", "/api/v1/offers/" + catalog["top"])
+        await hit(
+            "POST",
+            "/staff/limits/" + limit["id"] + "/cancel",
+            "moderator",
+            {"reason": "Проверка завершена, доступ восстановлен."},
+        )
+    for path in (resume + "/photo", logo):
+        assert (await client.get(path, headers=auth["reporter"])).status_code == 200
+    assert (await hit("GET", "/api/v1/me/favorites/hire"))["items"][0]["item"]["id"] == rid
+
+
+@pytest.mark.anyio
 async def test_rate_limit_and_relevant_reputation(actors, catalog):
     hit, _ = actors
     tid = catalog["team"]
@@ -282,6 +350,8 @@ async def test_rate_limit_and_relevant_reputation(actors, catalog):
     await hit("GET", "/api/v1/resumes/" + catalog["rid"])
     assert (await hit("GET", "/me", "source"))["limits"] == []
 
+    candidate_resume = run("INSERT INTO resumes(telegram_id) VALUES(102) RETURNING id")[0][0]
+
     def interaction(index, status="pending", direction="application", age=15):
         oid = run("INSERT INTO offers(team_id,kind) VALUES(%s,'job') RETURNING id", tid)[0][0]
         created = datetime.now(UTC) - timedelta(days=age)
@@ -290,7 +360,7 @@ async def test_rate_limit_and_relevant_reputation(actors, catalog):
             "direction,status,offer_snapshot,resume_snapshot,resume_title,created_at,due_at,"
             "ended_at,candidate_confirmed,employer_confirmed) "
             "VALUES(102,101,%s,%s,%s,%s,%s,'{}','{}','Роль',%s,%s,%s,%s,%s) RETURNING id",
-            catalog["rid"],
+            candidate_resume,
             oid,
             tid,
             direction,
