@@ -86,6 +86,7 @@ export function TrustHome() {
                     <label>
                       Основание пересмотра
                       <textarea
+                        aria-label="Основание пересмотра"
                         required
                         minLength={3}
                         maxLength={2000}

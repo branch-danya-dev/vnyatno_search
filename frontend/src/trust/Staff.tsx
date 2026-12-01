@@ -82,6 +82,7 @@ export function Staff() {
           <label>
             Статус обращения
             <select
+              aria-label="Статус обращения"
               value={status}
               onChange={(e) => {
                 filter(e.target.value);
@@ -179,11 +180,13 @@ function Actions({ row, refresh }: { row: Detail; refresh: () => void }) {
     explain("");
     refresh();
   };
+  if (!chosen && row.status !== "confirmed" && !row.measures?.length) return null;
   return (
     <>
       <label>
         Основание решения
         <textarea
+          aria-label="Основание решения"
           required
           minLength={3}
           maxLength={600}
@@ -213,7 +216,7 @@ function Actions({ row, refresh }: { row: Detail; refresh: () => void }) {
         >
           <label>
             Решение
-            <select value={chosen} onChange={(e) => set(e.target.value)}>
+            <select aria-label="Решение" value={chosen} onChange={(e) => set(e.target.value)}>
               {available.map((k) => (
                 <option value={k} key={k}>
                   {title(k)}
@@ -224,7 +227,11 @@ function Actions({ row, refresh }: { row: Detail; refresh: () => void }) {
           {chosen === "verified" && (
             <label>
               Объём подтверждения
-              <select value={scope} onChange={(e) => confirm(e.target.value)}>
+              <select
+                aria-label="Объём подтверждения"
+                value={scope}
+                onChange={(e) => confirm(e.target.value)}
+              >
                 {[
                   "representative",
                   "project",
@@ -257,7 +264,7 @@ function Actions({ row, refresh }: { row: Detail; refresh: () => void }) {
         >
           <label>
             Мера
-            <select value={kind} onChange={(e) => measure(e.target.value)}>
+            <select aria-label="Мера" value={kind} onChange={(e) => measure(e.target.value)}>
               {[
                 "warning",
                 "hide",
@@ -276,6 +283,7 @@ function Actions({ row, refresh }: { row: Detail; refresh: () => void }) {
           <label>
             Действует до
             <input
+              aria-label="Действует до"
               type="datetime-local"
               value={end}
               required={["publication", "applications", "invitations", "account"].includes(kind)}
@@ -388,6 +396,7 @@ export function RequestDetail({ staff = false }: { staff?: boolean }) {
                 <label>
                   Уточнение
                   <textarea
+                    aria-label="Уточнение"
                     minLength={3}
                     maxLength={2000}
                     required

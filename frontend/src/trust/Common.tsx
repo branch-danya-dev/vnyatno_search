@@ -96,6 +96,7 @@ export function ReportMenu({ kind, id }: { kind: string; id: string }) {
                 <label>
                   Объект жалобы
                   <select
+                    aria-label="Объект жалобы"
                     value={type}
                     onChange={(e) => {
                       choose(e.target.value);
@@ -109,7 +110,11 @@ export function ReportMenu({ kind, id }: { kind: string; id: string }) {
               )}
               <label>
                 Причина жалобы
-                <select value={category} onChange={(e) => reason(e.target.value)}>
+                <select
+                  aria-label="Причина жалобы"
+                  value={category}
+                  onChange={(e) => reason(e.target.value)}
+                >
                   {categories[type].map((k) => (
                     <option key={k} value={k}>
                       {title(k)}
@@ -120,6 +125,7 @@ export function ReportMenu({ kind, id }: { kind: string; id: string }) {
               <label>
                 Описание (по желанию)
                 <textarea
+                  aria-label="Описание (по желанию)"
                   maxLength={2000}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
@@ -183,6 +189,9 @@ export function TeamTrust({
       )}
       {manage && data.own && (
         <>
+          {data.limits?.map((l) => (
+            <LimitCard row={l} key={l.id} />
+          ))}
           {v.id && <Link to={"/trust/requests/" + v.id}>Заявка и решение</Link>}
           {["unverified", "rejected", "revoked"].includes(v.status) && (
             <details>
@@ -203,6 +212,7 @@ export function TeamTrust({
                 <label>
                   Подтверждающие сведения
                   <textarea
+                    aria-label="Подтверждающие сведения"
                     minLength={3}
                     maxLength={2000}
                     required

@@ -547,7 +547,18 @@ def team_info(owner, tid):
         )
         if team["own"] and verify:
             public = {**verify, "status": "pending" if status in OPEN else status}
+        limits = []
+        if team["own"]:
+            limits = conn.execute(
+                "SELECT " + LIMIT + " FROM trust_active_limits WHERE owner_id=%s AND "
+                "((target_kind='team' AND target=%s) OR (target_kind='offer' AND target IN "
+                "(SELECT id FROM offers WHERE team_id=%s)) OR kind IN "
+                "('account','publication','invitations')) "
+                "ORDER BY starts_at DESC",
+                (owner, tid, tid),
+            ).fetchall()
         return {
+            "limits": limits,
             "verification": public,
             "own": team["own"],
             "metrics": for_teams(conn, [tid]).get(tid, EMPTY),

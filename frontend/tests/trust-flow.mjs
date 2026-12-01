@@ -86,7 +86,9 @@ export async function exerciseTrust(browser, candidate, employer, origin, ca, em
   const staff = await ctx.newPage();
   await staff.goto(origin + "/trust/staff");
   await btn(staff, "Продолжить").click();
+  await staff.getByRole("heading", { name: "Пространство модерации" }).waitFor();
   await field(staff, "Статус обращения").waitFor();
+  console.log("M10 moderator entered the protected queue.");
   const m9 = JSON.parse(await readFile("test-results/m9-records.json", "utf8")),
     m8 = JSON.parse(await readFile("test-results/m8-records.json", "utf8"));
   const team = (await b("/offers/" + m9.project)).team_id,

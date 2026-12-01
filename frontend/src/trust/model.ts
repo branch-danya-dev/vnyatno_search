@@ -152,6 +152,7 @@ export type Detail = RequestRow & {
   };
 };
 export type TeamInfo = {
+  limits: Limit[];
   verification: { id?: string; status: string; scope?: string };
   own: boolean;
   metrics: {
