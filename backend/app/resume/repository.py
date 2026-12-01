@@ -135,7 +135,12 @@ def remove(owner, rid, revision, confirm):
         find(conn, owner, rid, revision)
         if not confirm:
             raise ApiError(422, "confirm_delete", "Подтвердите удаление резюме.")
-        conn.execute("DELETE FROM resumes WHERE id=%s", (rid,))
+        try:
+            conn.execute("DELETE FROM resumes WHERE id=%s", (rid,))
+        except (psycopg.errors.ForeignKeyViolation, psycopg.errors.RestrictViolation):
+            raise ApiError(
+                409, "resume_in_use", "Резюме связано с откликом или приглашением. Его можно архивировать."
+            ) from None
 
 
 def get_photo(owner, rid):

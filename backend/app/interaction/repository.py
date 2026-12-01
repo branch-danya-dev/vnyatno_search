@@ -1,0 +1,243 @@
+from hashlib import sha256
+
+from psycopg.types.json import Jsonb
+
+from app.api.errors import ApiError
+from app.interaction.models import ACTIVE, actions, deadline
+from app.resume.models import ResumeData, ensure_publishable, experience_months
+from app.team.repository import transaction
+
+
+def missing():
+    return ApiError(404, "interaction_unavailable", "Запись недоступна.")
+
+
+def changed():
+    return ApiError(409, "interaction_changed", "Данные изменились. Обновите страницу.")
+
+
+def resume_version(row, today):
+    data = ResumeData.model_validate(row["data"])
+    ensure_publishable(data)
+    return {
+        "id": str(row["id"]), "revision": row["revision"], "data": data.model_dump(mode="json"),
+        "experience_months": experience_months(data.experience, today), "has_photo": False,
+    }
+
+
+def offer_version(row):
+    return {
+        "id": str(row["id"]), "team_id": str(row["team_id"]), "team_name": row["team_name"],
+        "revision": row["revision"], "published_at": row["published_at"].isoformat(),
+        "expires_at": row["expires_at"].isoformat(), "data": row["data"] | {"kind": row["kind"]},
+    }
+
+
+OFFER = """SELECT o.*, t.data->>'name' AS team_name,t.owner_id
+ FROM offers o JOIN teams t ON t.id=o.team_id
+ WHERE t.status='published' AND o.status='published' AND o.expires_at>clock_timestamp()"""
+
+
+def options(owner, oid=None, rid=None):
+    if (oid is None) == (rid is None):
+        raise ApiError(422, "choose_target", "Выберите предложение или резюме.")
+    with transaction() as conn:
+        if oid:
+            row = conn.execute(OFFER + " AND o.id=%s", (oid,)).fetchone()
+            if not row:
+                raise missing()
+            if row["owner_id"] == owner:
+                return {"own": True}
+            resumes = conn.execute(
+                "SELECT id, revision, status, data FROM resumes WHERE telegram_id=%s AND listed "
+                "AND status IN ('draft','published') ORDER BY updated_at DESC,id", (owner,),
+            ).fetchall()
+            choices = []
+            for item in resumes:
+                data = ResumeData.model_validate(item["data"])
+                try:
+                    ensure_publishable(data)
+                except ApiError:
+                    continue
+                choices.append({
+                    "id": item["id"], "revision": item["revision"], "status": item["status"],
+                    "position": data.position, "salary": data.salary, "currency": data.currency,
+                    "tax": data.tax, "salary_period": data.salary_period,
+                })
+            return {"own": False, "offer": offer_version(row), "resumes": choices}
+        target = conn.execute(
+            "SELECT id, telegram_id, revision FROM resumes WHERE id=%s AND listed "
+            "AND status='published'", (rid,),
+        ).fetchone()
+        if not target:
+            raise missing()
+        if target["telegram_id"] == owner:
+            return {"own": True}
+        rows = conn.execute(OFFER + " AND t.owner_id=%s ORDER BY team_name,o.published_at DESC,o.id",
+                            (owner,)).fetchall()
+        active = conn.execute(
+            "SELECT team_id FROM account_team_selection WHERE owner_id=%s", (owner,)
+        ).fetchone()
+        return {"own": False, "resume_revision": target["revision"],
+                "offers": [offer_version(r) for r in rows], "active_team": active and active["team_id"]}
+
+
+def event(conn, iid, actor, kind, status, note=""):
+    conn.execute(
+        "INSERT INTO interaction_events(interaction_id,actor,kind,status,note) VALUES (%s,%s,%s,%s,%s)",
+        (iid, actor, kind, status, note),
+    )
+
+
+def create(owner, body):
+    signature = sha256(body.model_dump_json(exclude={"request_id"}).encode()).hexdigest()
+    candidate_sends = body.direction == "application"
+    side = "candidate" if candidate_sends else "employer"
+    with transaction() as conn:
+        # One rate window per initiating account across every team and both directions.
+        conn.execute("SELECT pg_advisory_xact_lock(701,hashtext(%s))", (str(owner),))
+        receipt = conn.execute(
+            "SELECT interaction_id,signature FROM interaction_requests WHERE actor_id=%s AND request_id=%s",
+            (owner, body.request_id),
+        ).fetchone()
+        if receipt:
+            if signature != receipt["signature"]:
+                raise changed()
+            return {"id": receipt["interaction_id"], "existing": True}
+        team = conn.execute(
+            "SELECT id,owner_id FROM teams WHERE id=%s AND status='published' FOR SHARE",
+            (body.team_id,),
+        ).fetchone()
+        if not team or (not candidate_sends and team["owner_id"] != owner):
+            raise missing()
+        offer = conn.execute(OFFER + " AND o.team_id=%s AND o.id=%s FOR SHARE OF o",
+                             (body.team_id, body.offer_id)).fetchone()
+        if not offer:
+            raise missing()
+        resume = conn.execute(
+            "SELECT id,telegram_id,status,revision,data FROM resumes WHERE id=%s AND listed "
+            "AND " + ("telegram_id=%s AND status IN ('draft','published')" if candidate_sends
+                      else "status='published'") + " FOR SHARE",
+            (body.resume_id, owner) if candidate_sends else (body.resume_id,),
+        ).fetchone()
+        if not resume:
+            raise missing()
+        candidate = resume["telegram_id"]
+        if candidate == team["owner_id"]:
+            raise ApiError(409, "same_party", "Нельзя взаимодействовать со своим предложением.")
+        if offer["revision"] != body.offer_revision or resume["revision"] != body.resume_revision:
+            raise changed()
+        conn.execute("SELECT pg_advisory_xact_lock(702,hashtext(%s))", (f"{candidate}/{body.offer_id}",))
+        prior = conn.execute(
+            "SELECT id FROM interactions WHERE candidate_id=%s AND offer_id=%s AND status=ANY(%s)",
+            (candidate, body.offer_id, list(ACTIVE)),
+        ).fetchone()
+        counts = conn.execute(
+            "SELECT count(*) AS day, count(*) FILTER(WHERE created_at>now()-interval '10 minutes') "
+            "AS recent FROM interaction_requests WHERE actor_id=%s AND created_at>now()-interval '1 day'",
+            (owner,),
+        ).fetchone()
+        if counts["recent"] >= 12 or counts["day"] >= 60:
+            raise ApiError(429, "send_limit", "Достигнут лимит отправок. Попробуйте позже.")
+        if prior:
+            iid = prior["id"]
+        else:
+            now = conn.execute("SELECT clock_timestamp() AS ts").fetchone()["ts"]
+            if offer["expires_at"] <= now:
+                raise missing()
+            snapshot = resume_version(resume, now.date()) if candidate_sends else None
+            due = deadline(offer["data"].get("reply_time", ""), now) if candidate_sends else None
+            iid = conn.execute(
+                "INSERT INTO interactions(candidate_id,resume_id,offer_id,team_id,direction,"
+                "offer_snapshot,resume_snapshot,message,due_at,created_at) VALUES "
+                "(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id",
+                (candidate, body.resume_id, body.offer_id, body.team_id, body.direction,
+                 Jsonb(offer_version(offer)), Jsonb(snapshot) if snapshot else None,
+                 body.message, due, now),
+            ).fetchone()["id"]
+            event(conn, iid, side, "sent", "pending")
+        conn.execute(
+            "INSERT INTO interaction_requests(actor_id,request_id,signature,interaction_id) VALUES (%s,%s,%s,%s)",
+            (owner, body.request_id, signature, iid),
+        )
+        return {"id": iid, "existing": prior is not None}
+
+
+def authorized(conn, owner, iid, lock=False):
+    row = conn.execute(
+        "SELECT i.*,CASE WHEN i.candidate_id=%s THEN 'candidate' ELSE 'employer' END AS side "
+        "FROM interactions i JOIN teams t ON t.id=i.team_id WHERE i.id=%s "
+        "AND (i.candidate_id=%s OR t.owner_id=%s)" + (" FOR UPDATE OF i" if lock else ""),
+        (owner, iid, owner, owner),
+    ).fetchone()
+    if not row:
+        raise missing()
+    return row
+
+
+def transition(owner, iid, body):
+    with transaction() as conn:
+        row = authorized(conn, owner, iid, True)
+        side, action = row["side"], body.action
+        if row["version"] != body.version:
+            raise changed()
+        if action not in actions(row, side):
+            raise ApiError(409, "invalid_transition", "Действие недоступно в текущем статусе.")
+        targets = {"review":"reviewing","accept":"discussion","decline":"declined",
+                   "withdraw":"withdrawn","close":"closed","complete":"discussion"}
+        status = targets[action]
+        candidate_ok, employer_ok = row["candidate_confirmed"], row["employer_confirmed"]
+        shared = None
+        if action == "accept" and row["direction"] == "invitation":
+            resume = conn.execute(
+                "SELECT id,data,revision FROM resumes WHERE id=%s AND telegram_id=%s AND listed "
+                "AND status IN ('draft','published') FOR SHARE", (row["resume_id"], owner),
+            ).fetchone()
+            if not resume or body.share_resume_revision != resume["revision"]:
+                raise changed()
+            today = conn.execute("SELECT current_date AS d").fetchone()["d"]
+            shared = resume_version(resume, today)
+        if action == "complete":
+            candidate_ok |= side == "candidate"
+            employer_ok |= side == "employer"
+            if candidate_ok and employer_ok:
+                status = "completed"
+        terminal = status not in ACTIVE
+        conn.execute(
+            "UPDATE interactions SET status=%s,version=version+1,updated_at=clock_timestamp(),"
+            "first_response_at=CASE WHEN %s THEN coalesce(first_response_at,clock_timestamp()) "
+            "ELSE first_response_at END, ended_at=CASE WHEN %s THEN clock_timestamp() END,"
+            "candidate_confirmed=%s,employer_confirmed=%s,resume_snapshot=coalesce(%s,resume_snapshot) "
+            "WHERE id=%s",
+            (status, action in ("accept","decline","review"), terminal,candidate_ok,employer_ok,
+             Jsonb(shared) if shared else None,iid),
+        )
+        if terminal:
+            conn.execute("DELETE FROM interaction_contacts WHERE interaction_id=%s", (iid,))
+        event(conn, iid, side, action, status, body.note if action in ("decline","close") else "")
+        return {"id": iid, "status": status}
+
+
+def contact(owner, iid, body):
+    with transaction() as conn:
+        row = authorized(conn, owner, iid, True)
+        if row["version"] != body.version:
+            raise changed()
+        if row["status"] != "discussion":
+            raise ApiError(409, "contacts_closed", "Контакты доступны только в обсуждении.")
+        side = row["side"]
+        if body.username:
+            result = conn.execute(
+                "INSERT INTO interaction_contacts(interaction_id,side,username) VALUES (%s,%s,%s) "
+                "ON CONFLICT(interaction_id,side) DO UPDATE SET username=EXCLUDED.username,"
+                "shared_at=clock_timestamp() WHERE interaction_contacts.username<>EXCLUDED.username",
+                (iid, side, body.username),
+            )
+        else:
+            result = conn.execute(
+                "DELETE FROM interaction_contacts WHERE interaction_id=%s AND side=%s",(iid,side),
+            )
+        if result.rowcount:
+            conn.execute("UPDATE interactions SET version=version+1,updated_at=clock_timestamp() WHERE id=%s",(iid,))
+            event(conn,iid,side,"contact_shared" if body.username else "contact_revoked","discussion")
+        return {"id":iid}
