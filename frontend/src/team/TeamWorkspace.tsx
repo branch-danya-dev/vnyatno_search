@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { problem } from "../api/private";
 import { Hiring } from "../offer/Hiring";
+import { TeamTrust } from "../trust/Common";
 import { PrivateImage } from "../ui/PrivateImage";
 import { useDraftGuard } from "../ui/useDraftGuard";
 import { teamUrl, useTeams } from "./api";
@@ -129,6 +130,7 @@ export function TeamWorkspace({ hiring = false }: { hiring?: boolean }) {
               <Hiring team={current} key={current.id} />
             ) : (
               <>
+                <TeamTrust id={current.id} manage />
                 {current.brief && <p>{current.brief}</p>}
                 <div className="record-actions">
                   {current.status !== "archived" && (
