@@ -35,7 +35,7 @@ export async function exerciseInteractions(candidate, employer, origin, launch) 
   await heading(candidate, "Сервис-менеджер").click();
   await link(candidate, "Откликнуться").click();
   await link(candidate, "Создать или дополнить резюме").click();
-  await exerciseResume(candidate, "test-results/m7-setup");
+  await exerciseResume(candidate, "test-results/m7-setup", 8823);
   await link(candidate, "Вернуться к отклику").click();
   await candidate.getByLabel("Резюме для отправки").waitFor();
   await button(candidate, "Предпросмотр резюме").click();

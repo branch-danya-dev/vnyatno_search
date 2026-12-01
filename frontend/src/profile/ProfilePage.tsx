@@ -1,142 +1,274 @@
-import { type FormEvent, useRef, useState } from "react";
-import { Link as TrustLink } from "react-router-dom";
+import {
+  ArrowLeft,
+  ArrowRight,
+  GalleryHorizontalEnd,
+  Layers2,
+  List,
+  Settings2,
+} from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { problem, usePrivateRequest } from "../api/private";
 import { useAccount } from "../api/session";
 import { ResumeReturn } from "../interaction/Composer";
-import { ProfileInteractions } from "../interaction/Workspace";
-import { MyCases } from "../portfolio/MyCases";
-import { ResumeList } from "../resume/ResumeList";
+import { type Counts, useRead } from "../interaction/model";
 import { useTelegramBack } from "../telegram/useTelegramBack";
+import { BottomSheet } from "../ui/BottomSheet";
 import { EmptyState } from "../ui/EmptyState";
+import { AccountSettings } from "./AccountSettings";
+import { AddCase, CaseLibrary } from "./CaseLibrary";
+import { type Overview, ResumeCollection } from "./ResumeCollection";
 import "./profile.css";
+import "./cards.css";
 
+interface Position {
+  resume: string;
+  work: string;
+  resumeList: boolean;
+  caseList: boolean;
+}
+function load(key: string): Position {
+  const fallback = { resume: "", work: "", resumeList: false, caseList: false };
+  try {
+    return { ...fallback, ...JSON.parse(sessionStorage.getItem(key) || "{}") };
+  } catch {
+    return fallback;
+  }
+}
 export function ProfilePage({ title }: { title: string }) {
   const account = useAccount();
-  const [editing, setEditing] = useState(false);
-  const [name, setName] = useState("");
-  const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
-  const pending = useRef(false);
-  const editButton = useRef<HTMLButtonElement>(null);
-  function finish() {
-    setEditing(false);
-    requestAnimationFrame(() => editButton.current?.focus({ preventScroll: true }));
-  }
-  useTelegramBack(
-    () => {
-      if (!pending.current) finish();
-    },
-    2,
-    editing,
-  );
-  if (!account)
-    return (
-      <>
-        <h1>{title}</h1>
-        <EmptyState title="Откройте профиль в Telegram">
-          Отправьте боту /start и откройте приложение из личного чата.
-        </EmptyState>
-      </>
-    );
-  async function save(event: FormEvent) {
-    event.preventDefault();
-    if (!account || pending.current) return;
-    const value = name.trim();
-    if (!value || [...value].length > 80) {
-      setError("Введите имя длиной от 1 до 80 символов.");
-      return;
-    }
-    pending.current = true;
-    setSaving(true);
-    setError("");
-    try {
-      const response = await fetch("/api/v1/me", {
-        method: "PATCH",
-        headers: {
-          Authorization: `Bearer ${account.session.access_token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ display_name: value }),
-        cache: "no-store",
-      });
-      if (response.status === 401) {
-        account.expire();
-        return;
-      }
-      if (!response.ok) throw new Error();
-      const result = await response.json();
-      if (typeof result.display_name !== "string") throw new Error();
-      account.rename(result.display_name);
-      finish();
-    } catch {
-      setError("Не удалось сохранить имя. Попробуйте ещё раз.");
-    } finally {
-      pending.current = false;
-      setSaving(false);
-    }
-  }
-  return (
+  return account ? (
+    <Workspace
+      key={account.session.account_id}
+      owner={account.session.account_id}
+      name={account.session.participant.display_name}
+      title={title}
+    />
+  ) : (
     <>
       <h1>{title}</h1>
-      <section className="account-settings" aria-label="Настройки аккаунта">
-        {editing ? (
-          <form onSubmit={save}>
-            <label htmlFor="display-name">Отображаемое имя</label>
-            <input
-              id="display-name"
-              autoComplete="off"
-              value={name}
-              disabled={saving}
-              onChange={(e) => setName(e.target.value)}
-              aria-describedby={error ? "name-error" : undefined}
-            />
-            {error && (
-              <p id="name-error" role="alert">
-                {error}
-              </p>
-            )}
-            <div className="account-actions">
-              <button className="button primary" type="submit" disabled={saving}>
-                {saving ? "Сохранение…" : "Сохранить"}
-              </button>
-              <button className="button quiet" type="button" disabled={saving} onClick={finish}>
-                Отмена
-              </button>
-            </div>
-          </form>
-        ) : (
-          <>
-            <div>
-              <p className="account-label">Отображаемое имя</p>
-              <p className="account-name">{account.session.participant.display_name}</p>
-            </div>
-            <button
-              ref={editButton}
-              className="button outline"
-              type="button"
-              onClick={() => {
-                setName(account.session.participant.display_name);
-                setError("");
-                setEditing(true);
-              }}
-            >
-              Изменить имя
-            </button>
-          </>
-        )}
-      </section>
-      <TrustLink className="button outline" to="/billing">
-        Подписка
-      </TrustLink>
-      <TrustLink className="button outline" to="/notification-settings">
-        Настройки уведомлений
-      </TrustLink>
-      <TrustLink className="button outline" to="/trust">
-        Правила и обращения
-      </TrustLink>
-      <ResumeReturn />
-      <ProfileInteractions />
-      <ResumeList />
-      <MyCases />
+      <EmptyState title="Откройте профиль в Telegram">
+        Отправьте боту /start и откройте приложение из личного чата.
+      </EmptyState>
     </>
+  );
+}
+function Workspace({ owner, name, title }: { owner: string; name: string; title: string }) {
+  const [params, setParams] = useSearchParams(),
+    loc = useLocation(),
+    nav = useNavigate();
+  const cases = params.get("cases") === "1",
+    key = "vnyatno:profile-cards:" + owner + ":" + loc.pathname;
+  const [pos, setPos] = useState(() => load(key)),
+    [settings, setSettings] = useState(false);
+  const [data, setData] = useState<Overview | null>(null),
+    [error, setError] = useState(""),
+    [tick, setTick] = useState(0);
+  const request = usePrivateRequest(),
+    counts = useRead<Counts>("/api/v1/me/interactions/counts");
+  const frame = useRef<HTMLDivElement>(null),
+    casesTitle = useRef<HTMLHeadingElement>(null),
+    resumeTitle = useRef<HTMLHeadingElement>(null);
+  const previous = useRef(cases),
+    changing = useRef<boolean | null>(null);
+  function update(patch: Partial<Position>) {
+    setPos((last) => ({ ...last, ...patch }));
+  }
+  useLayoutEffect(() => {
+    try {
+      sessionStorage.setItem(key, JSON.stringify(pos));
+    } catch {}
+  }, [key, pos]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: A mutation or explicit retry revalidates the collection.
+  useEffect(() => {
+    if (!request) return;
+    const ctl = new AbortController();
+    setError("");
+    request("/api/v1/me/resumes/collection", { signal: ctl.signal })
+      .then((d) => {
+        if (!ctl.signal.aborted) setData(d);
+      })
+      .catch((e) => {
+        if (!ctl.signal.aborted) setError(problem(e));
+      });
+    return () => ctl.abort();
+  }, [request, tick]);
+  useEffect(() => {
+    const refresh = () => {
+      if (!document.hidden) setTick((t) => t + 1);
+    };
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("pageshow", refresh);
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("pageshow", refresh);
+    };
+  }, []);
+  function section(show: boolean) {
+    if (show === cases || changing.current === show) return;
+    changing.current = show;
+    if (!show && loc.state?.profileParent) {
+      nav(-1);
+      return;
+    }
+    const next = new URLSearchParams(params);
+    if (show) next.set("cases", "1");
+    else next.delete("cases");
+    setParams(next, { replace: !show, state: show ? { profileParent: true } : null });
+  }
+  useTelegramBack(() => section(false), 3, cases);
+  useLayoutEffect(() => {
+    changing.current = null;
+    if (previous.current === cases) return;
+    previous.current = cases;
+    const id = window.setTimeout(
+      () => (cases ? casesTitle : resumeTitle).current?.focus({ preventScroll: true }),
+      matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 245,
+    );
+    return () => clearTimeout(id);
+  }, [cases]);
+  useLayoutEffect(() => {
+    const el = frame.current,
+      scroller = el?.closest<HTMLElement>(".scroll-area"),
+      head = scroller?.querySelector("header");
+    if (!el || !scroller || !head) return;
+    const measure = () =>
+      el.style.setProperty(
+        "--pc-height",
+        Math.max(
+          180,
+          scroller.getBoundingClientRect().bottom -
+            el.getBoundingClientRect().top -
+            6 +
+            scroller.scrollTop,
+        ) + "px",
+      );
+    const observer = new ResizeObserver(measure);
+    observer.observe(scroller);
+    observer.observe(head);
+    measure();
+    window.visualViewport?.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.visualViewport?.removeEventListener("resize", measure);
+    };
+  }, []);
+  const ids = data?.case_ids || [];
+  return (
+    <div ref={frame} className="pc-workspace" data-library={cases}>
+      <div className="pc-pane pc-home" inert={cases} aria-hidden={cases}>
+        <header className="pc-bar">
+          <h1 tabIndex={-1} ref={resumeTitle}>
+            {title}
+          </h1>
+          <Link
+            to="/work/profile/interactions"
+            className="pc-text-btn"
+            aria-label="Отклики и приглашения"
+          >
+            Отклики{" "}
+            {!!counts.data?.unread && <span className="pc-count">{counts.data.unread}</span>}
+          </Link>
+          {data && data.resumes.length > 1 && (
+            <button
+              type="button"
+              className="pc-icon"
+              aria-label={pos.resumeList ? "Карточки резюме" : "Список резюме"}
+              onClick={() => update({ resumeList: !pos.resumeList })}
+            >
+              {pos.resumeList ? <GalleryHorizontalEnd /> : <List />}
+            </button>
+          )}
+          <button
+            type="button"
+            className="pc-icon"
+            aria-label="Настройки аккаунта"
+            onClick={() => setSettings(true)}
+          >
+            <Settings2 />
+          </button>
+        </header>
+        <ResumeReturn />
+        {error && (
+          <p role="alert">
+            {name} · {error}{" "}
+            <button type="button" onClick={() => setTick((n) => n + 1)}>
+              Повторить
+            </button>
+          </p>
+        )}
+        {data ? (
+          <ResumeCollection
+            data={data}
+            name={name}
+            selected={pos.resume}
+            select={(resume) => update({ resume })}
+            list={pos.resumeList}
+            setList={(resumeList) => update({ resumeList })}
+            refresh={() => setTick((n) => n + 1)}
+          />
+        ) : (
+          !error && <p role="status">{name} · Загрузка профиля…</p>
+        )}
+        <button type="button" className="pc-library-link" onClick={() => section(true)}>
+          <Layers2 />
+          <span>Кейсы</span>
+          <small>{data ? ids.length : ""}</small>
+          <span className="pc-icon">
+            <ArrowRight />
+          </span>
+        </button>
+      </div>
+      <div className="pc-pane pc-library" inert={!cases} aria-hidden={!cases}>
+        <header className="pc-bar">
+          <button
+            type="button"
+            className="pc-icon"
+            aria-label="Назад в профиль"
+            onClick={() => section(false)}
+          >
+            <ArrowLeft />
+          </button>
+          <h1 tabIndex={-1} ref={casesTitle}>
+            Кейсы {data && <small>{ids.length}</small>}
+          </h1>
+          {ids.length > 0 && (
+            <button
+              type="button"
+              className="pc-icon"
+              aria-label={pos.caseList ? "Карточки кейсов" : "Список кейсов"}
+              onClick={() => update({ caseList: !pos.caseList })}
+            >
+              {pos.caseList ? <GalleryHorizontalEnd /> : <List />}
+            </button>
+          )}
+          <AddCase select={(work) => update({ work })} />
+        </header>
+        {error && (
+          <p role="alert">
+            {error}{" "}
+            <button type="button" onClick={() => setTick((n) => n + 1)}>
+              Повторить
+            </button>
+          </p>
+        )}
+        <CaseLibrary
+          ids={ids}
+          selected={pos.work}
+          select={(work) => update({ work })}
+          list={pos.caseList}
+          setList={(caseList) => update({ caseList })}
+          active={cases}
+          ready={!!data}
+        />
+      </div>
+      {settings && (
+        <BottomSheet title="Настройки аккаунта" close={() => setSettings(false)}>
+          <div className="pc-menu">
+            <AccountSettings />
+          </div>
+        </BottomSheet>
+      )}
+    </div>
   );
 }

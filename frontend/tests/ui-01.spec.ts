@@ -99,6 +99,7 @@ test("Telegram BackButton cancels editing before leaving the nested profile", as
   );
   await page.route("**/api/v1/auth/telegram", (r) => r.fulfill({ json: loginFixture }));
   await page.goto("/hire/my/profile");
+  await page.getByRole("button", { name: "Настройки аккаунта" }).click();
   await page.getByRole("button", { name: "Изменить имя" }).click();
   const field = page.getByLabel("Отображаемое имя");
   await field.focus();
@@ -111,10 +112,14 @@ test("Telegram BackButton cancels editing before leaving the nested profile", as
   await expect(page.locator(".app")).toHaveCSS("height", "480px");
   await page.getByRole("button", { name: "Сохранить", exact: true }).scrollIntoViewIfNeeded();
   const bounds = await page.getByRole("button", { name: "Сохранить", exact: true }).boundingBox();
-  const nav = await page.getByRole("navigation").boundingBox();
-  expect((bounds?.y ?? 0) + (bounds?.height ?? 0)).toBeLessThanOrEqual((nav?.y ?? 0) + 1);
+  const dialog = await page.getByRole("dialog").boundingBox();
+  expect((bounds?.y ?? 0) + (bounds?.height ?? 0)).toBeLessThanOrEqual(
+    (dialog?.y ?? 0) + (dialog?.height ?? 0) + 1,
+  );
   await page.evaluate(() => window.dispatchEvent(new Event("test-telegram-back")));
   await expect(page.getByRole("button", { name: "Изменить имя" })).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event("test-telegram-back")));
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new Event("test-telegram-back")));
   await expect(page).toHaveURL(/\/hire\/my$/);
 });

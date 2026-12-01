@@ -277,3 +277,33 @@ def test_refund_before_charge_reconciliation_and_ambiguity(actors, monkeypatch):
     monkeypatch.setenv("BILLING_ENV", "production")
     with pytest.raises(RuntimeError, match="mismatch"):
         migrate()
+
+
+def test_profile_resume_slots_and_existing_portfolios(actors):
+    _, buyer, other, cmd = actors
+    url = "/api/v1/me/resumes"
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        replies = list(pool.map(lambda _: buyer.post(url), range(2)))
+    assert sorted(r.status_code for r in replies) == [201, 403]
+    original = next(r.json() for r in replies if r.status_code == 201)
+    duplicate = f"{url}/{original['id']}/actions/duplicate?version=1"
+    assert buyer.post(duplicate).status_code == 403
+    assert other.post(duplicate).status_code == 404
+    assert not buyer.get(url + "/collection").json()["additional"]
+    oid = buyer.post(B + "/orders", json=cmd).json()["id"]
+    assert emit(event(oid, "checkout"))["ok"]
+    assert emit(event(oid))["ok"]
+    assert buyer.get(url + "/collection").json()["additional"]
+    copy = buyer.post(duplicate).json()
+    assert copy["id"] != original["id"]
+    case = buyer.post("/api/v1/me/portfolio/cases").json()["id"]
+    selection = f"{url}/{copy['id']}/portfolio"
+    assert buyer.put(selection, json={"version": 1, "ids": [case]}).is_success
+    assert not buyer.get(f"{url}/{original['id']}/portfolio").json()["items"]
+    assert other.get(f"/api/v1/portfolio/cases/{case}").status_code == 404
+    assert emit(event(oid, "refund"))["ok"]
+    result = buyer.get(url + "/collection").json()
+    assert not result["additional"] and len(result["resumes"]) == 2
+    assert buyer.post(url).status_code == 403
+    assert buyer.post(duplicate).status_code == 403
+    assert buyer.get(selection).json()["items"][0]["id"] == case

@@ -25,6 +25,11 @@ def create(owner: Member) -> Resume:
     return repo.create(owner.telegram_id, owner.display_name)
 
 
+@router.get("/collection")
+def collection(owner: Member):
+    return repo.collection(owner.telegram_id)
+
+
 @router.get("/{rid}")
 def read(rid: UUID, owner: Member) -> Resume:
     return repo.read(owner.telegram_id, rid)

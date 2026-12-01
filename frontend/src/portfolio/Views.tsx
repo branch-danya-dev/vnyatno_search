@@ -19,7 +19,7 @@ import {
   statuses,
 } from "./model";
 
-function Binary({ url, alt, video = false }: { url: string; alt: string; video?: boolean }) {
+export function Binary({ url, alt, video = false }: { url: string; alt: string; video?: boolean }) {
   const request = usePrivateRequest(),
     [file, set] = useState<{ url: string; src: string } | null>(null),
     [error, fail] = useState("");

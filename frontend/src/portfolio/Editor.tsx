@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { problem, usePrivateRequest } from "../api/private";
 import { useFavoriteMode } from "../favorites/store";
 import { json } from "../interaction/model";
@@ -286,8 +286,16 @@ export function Editor() {
   return <CaseEditor key={cid} cid={cid || ""} />;
 }
 function CaseEditor({ cid }: { cid: string }) {
-  const casesPath =
-    useFavoriteMode() === "hire" ? "/hire/my/profile?cases=1" : "/work/profile?cases=1";
+  const location = useLocation();
+  const origin = location.state?.profileLibrary;
+  const mode = useFavoriteMode();
+  const fromLibrary = origin === "/hire/my/profile?cases=1" || origin === "/work/profile?cases=1";
+  const casesPath = fromLibrary
+    ? origin
+    : mode === "hire"
+      ? "/hire/my/profile?cases=1"
+      : "/work/profile?cases=1";
+  const initialPreview = new URLSearchParams(location.search).get("preview") === "1";
   const request = usePrivateRequest(),
     navigate = useNavigate(),
     url = ownPath + "/" + cid;
@@ -295,18 +303,19 @@ function CaseEditor({ cid }: { cid: string }) {
     [form, set] = useState<Data | null>(null),
     [error, fail] = useState(""),
     [notice, tell] = useState("");
-  const [preview, show] = useState(false),
+  const [preview, show] = useState(initialPreview),
     [busy, working] = useState(false),
     [reload, retry] = useState(0),
     lock = useRef(false);
   const dirty = !!row && JSON.stringify(row.data) !== JSON.stringify(form),
     allow = useDraftGuard(dirty, lock);
   const back = () => {
-    if (preview) {
+    if (preview && !initialPreview) {
       show(false);
       return;
     }
-    navigate(casesPath);
+    if (fromLibrary && (window.history.state?.idx ?? 0) > 0) navigate(-1);
+    else navigate(casesPath, { replace: true });
   };
   useTelegramBack(back, 3, true);
   // biome-ignore lint/correctness/useExhaustiveDependencies: The user explicitly requests a fresh copy.
@@ -410,7 +419,7 @@ function CaseEditor({ cid }: { cid: string }) {
     <div className="scroll-area">
       <main className="team-public record-workspace">
         <button type="button" className="button quiet" onClick={back}>
-          {preview ? "← К редактору" : "← Мои кейсы"}
+          {preview && !initialPreview ? "← К редактору" : "← Мои кейсы"}
         </button>
         {error && (
           <p role="alert">

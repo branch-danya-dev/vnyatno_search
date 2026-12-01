@@ -82,7 +82,7 @@ try {
     }),
   );
   await editor.goto(origin + "/work/profile");
-  await exerciseResume(editor, "test-results/m3");
+  await exerciseResume(editor, "test-results/m3", 8822);
   await editor.getByRole("link", { name: "Редактировать", exact: true }).click();
   const file = {
     name: "photo.png",
