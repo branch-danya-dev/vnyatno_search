@@ -4,10 +4,10 @@ Telegram Mini App для поиска работы, специалистов и 
 
 ## Запуск через Docker Compose
 
-Требуются Git и Docker с Compose v2, поддерживающим `up --wait`. Для приёмки M5 используйте ветку `feature/m5-offer-management`.
+Требуются Git и Docker с Compose v2, поддерживающим `up --wait`. Каталоги M6 находятся в ветке `feature/m6-discovery`.
 
 ```sh
-git clone --branch feature/m5-offer-management https://github.com/branch-danya-dev/vnyatno_search.git
+git clone --branch feature/m6-discovery https://github.com/branch-danya-dev/vnyatno_search.git
 cd vnyatno_search
 cp .env.example .env
 ```
@@ -18,6 +18,10 @@ cp .env.example .env
 docker compose --profile telegram config --quiet
 docker compose --profile telegram down
 ```
+
+## Поиск работы и специалистов
+
+Откройте «Ищу работу → Лента» для поиска вакансий и проектных ролей. В режиме «Ищу специалистов» доступны опубликованные резюме. Для просмотра достаточно войти через Telegram. Для персональной подборки можно выбрать собственное резюме или опубликованное предложение активной команды. [Фильтры, API, измерения и ручная приёмка M6](docs/M6_DISCOVERY.md).
 
 ## Переменные окружения
 
@@ -143,7 +147,7 @@ uv run --locked --env-file ../.env python -m vnyatno_bot
 | `frontend/` | React, TypeScript, Vite, React Router, Biome и Playwright. В `src/` разнесены API, Telegram, навигация и UI |
 | `backend/` | FastAPI, Pydantic Settings, Uvicorn. В `app/api/` находятся маршруты и ошибки, в `app/core/` — настройки и верификация |
 | `bot/` | Aiogram, настройки, обработчики и polling в `vnyatno_bot/` |
-| `docs/` | Архитектура, этапы M0–M5 и требования к M8, визуальная приёмка и журнал реализации |
+| `docs/` | Архитектура, этапы M0–M6 и требования к M8, визуальная приёмка и журнал реализации |
 | `.github/workflows/ci.yml` | Установка из lock-файлов, линтеры, типы, сборка, тесты и запуск контейнеров |
 | `docker-compose.yml`, `.env.example` | Локальная конфигурация |
 

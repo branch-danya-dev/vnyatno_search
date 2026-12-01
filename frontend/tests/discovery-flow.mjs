@@ -90,7 +90,7 @@ export async function exerciseDiscovery(page, ownerPage, origin, signed, directo
   await ownerPage.getByText("Найдено: 1", { exact: true }).waitFor();
   await ownerPage.reload();
   await offerSource.waitFor();
-  assert.equal(await offerSource.locator("option:checked").innerText(), "Сервис-менеджер");
+  assert.equal(await offerSource.locator("option:checked").textContent(), "Сервис-менеджер");
   await act("/me/resumes", "unpublish", live);
   await page.reload();
   await page.getByRole("alert").filter({ hasText: "Резюме недоступно" }).waitFor();
