@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { problem, usePrivateRequest } from "../api/private";
+import { Bookmark, useFavoriteMode } from "../favorites/store";
 import { StartLink } from "../interaction/Composer";
 import { Collection } from "../portfolio/Views";
 import { Preview, type ResumePage } from "../resume/Preview";
 import { useTelegramBack } from "../telegram/useTelegramBack";
 export function PublicResume() {
+  const mode = useFavoriteMode();
   const { rid } = useParams(),
     navigate = useNavigate(),
     request = usePrivateRequest();
@@ -80,10 +82,11 @@ export function PublicResume() {
               </button>
             </div>
             {portfolio ? (
-              <Collection key={rid} path={`/api/v1/resumes/${rid}/portfolio`} />
+              <Collection mode={mode} key={rid} path={`/api/v1/resumes/${rid}/portfolio`} />
             ) : (
               <Preview row={row} published />
             )}
+            {rid && mode === "hire" && <Bookmark mode={mode} kind="resume" id={rid} />}
             {rid && <StartLink id={rid} apply={false} />}
           </>
         ) : (

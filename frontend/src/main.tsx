@@ -1,3 +1,5 @@
+import { FavoriteProvider } from "./favorites/store";
+import "./favorites/favorites.css";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, Navigate, Route, RouterProvider, Routes } from "react-router-dom";
 import { PublicResume } from "./discovery/PublicResume";
@@ -33,70 +35,72 @@ const router = createBrowserRouter([
     path: "*",
     element: (
       <EntryGate>
-        <div className="app">
-          <Routes>
-            {(["work", "hire"] as const).flatMap((mode) =>
-              sections[mode].map((section) => (
-                <Route
-                  key={pathFor(mode, section)}
-                  path={pathFor(mode, section)}
-                  element={<Shell mode={mode} section={section} />}
-                />
-              )),
-            )}
-            <Route
-              path="/hire/my/profile"
-              element={<Shell mode="hire" section={hireMy} personalProfile />}
-            />
-            {(["work", "hire"] as const).flatMap((mode) =>
-              (["edit", "preview"] as const).map((view) => {
-                const path = mode === "work" ? "/work/profile" : "/hire/my/profile";
-                const section =
-                  mode === "work" ? sections.work.find((s) => s.slug === "profile")! : hireMy;
-                return (
+        <FavoriteProvider>
+          <div className="app">
+            <Routes>
+              {(["work", "hire"] as const).flatMap((mode) =>
+                sections[mode].map((section) => (
                   <Route
-                    key={path + view}
-                    path={path + "/resumes/:rid/" + view}
-                    element={
-                      <Shell
-                        mode={mode}
-                        section={section}
-                        personalProfile={mode === "hire"}
-                        resumeView={view}
-                      />
-                    }
+                    key={pathFor(mode, section)}
+                    path={pathFor(mode, section)}
+                    element={<Shell mode={mode} section={section} />}
                   />
-                );
-              }),
-            )}
-            <Route path="/resumes/:rid" element={<PublicResume />} />
-            <Route path="/portfolio/:cid" element={<CasePage />} />
-            <Route path="/portfolio/:cid/edit" element={<PortfolioEditor />} />
-            <Route path="/profile/resumes/:rid/portfolio" element={<ResumeLinks />} />
-            <Route path="/offers/:oid/apply" element={<Composer apply />} />
-            <Route path="/resumes/:rid/invite" element={<Composer apply={false} />} />
-            <Route path="/interactions/:iid" element={<Interaction />} />
-            <Route path="/work/profile/interactions" element={<Inbox />} />
-            <Route path="/hire/hiring/:tid/:oid/candidates" element={<Inbox team />} />
-            <Route path="/offers/:oid" element={<OfferRecord view="public" />} />
-            {(["edit", "preview"] as const).map((view) => (
+                )),
+              )}
               <Route
-                key={view}
-                path={`/hire/hiring/:tid/:oid/${view}`}
-                element={<Shell mode="hire" section={hireOffers} offerView={view} />}
+                path="/hire/my/profile"
+                element={<Shell mode="hire" section={hireMy} personalProfile />}
               />
-            ))}
-            <Route path="/teams/:tid" element={<PublishedTeam />} />
-            {(["new", "edit", "preview"] as const).map((view) => (
-              <Route
-                key={view}
-                path={view === "new" ? "/hire/team/new" : `/hire/team/:tid/${view}`}
-                element={<Shell mode="hire" section={hireTeam} teamView={view} />}
-              />
-            ))}
-            <Route path="*" element={<Resume />} />
-          </Routes>
-        </div>
+              {(["work", "hire"] as const).flatMap((mode) =>
+                (["edit", "preview"] as const).map((view) => {
+                  const path = mode === "work" ? "/work/profile" : "/hire/my/profile";
+                  const section =
+                    mode === "work" ? sections.work.find((s) => s.slug === "profile")! : hireMy;
+                  return (
+                    <Route
+                      key={path + view}
+                      path={path + "/resumes/:rid/" + view}
+                      element={
+                        <Shell
+                          mode={mode}
+                          section={section}
+                          personalProfile={mode === "hire"}
+                          resumeView={view}
+                        />
+                      }
+                    />
+                  );
+                }),
+              )}
+              <Route path="/resumes/:rid" element={<PublicResume />} />
+              <Route path="/portfolio/:cid" element={<CasePage />} />
+              <Route path="/portfolio/:cid/edit" element={<PortfolioEditor />} />
+              <Route path="/profile/resumes/:rid/portfolio" element={<ResumeLinks />} />
+              <Route path="/offers/:oid/apply" element={<Composer apply />} />
+              <Route path="/resumes/:rid/invite" element={<Composer apply={false} />} />
+              <Route path="/interactions/:iid" element={<Interaction />} />
+              <Route path="/work/profile/interactions" element={<Inbox />} />
+              <Route path="/hire/hiring/:tid/:oid/candidates" element={<Inbox team />} />
+              <Route path="/offers/:oid" element={<OfferRecord view="public" />} />
+              {(["edit", "preview"] as const).map((view) => (
+                <Route
+                  key={view}
+                  path={`/hire/hiring/:tid/:oid/${view}`}
+                  element={<Shell mode="hire" section={hireOffers} offerView={view} />}
+                />
+              ))}
+              <Route path="/teams/:tid" element={<PublishedTeam />} />
+              {(["new", "edit", "preview"] as const).map((view) => (
+                <Route
+                  key={view}
+                  path={view === "new" ? "/hire/team/new" : `/hire/team/:tid/${view}`}
+                  element={<Shell mode="hire" section={hireTeam} teamView={view} />}
+                />
+              ))}
+              <Route path="*" element={<Resume />} />
+            </Routes>
+          </div>
+        </FavoriteProvider>
       </EntryGate>
     ),
   },

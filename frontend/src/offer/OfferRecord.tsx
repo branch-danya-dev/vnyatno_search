@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { problem } from "../api/private";
+import { Bookmark, useFavoriteMode } from "../favorites/store";
 import { StartLink } from "../interaction/Composer";
 import { lastPath } from "../navigation/history";
 import { useTelegramBack } from "../telegram/useTelegramBack";
@@ -17,6 +18,7 @@ export function OfferRecord({ view }: { view: "edit" | "preview" | "public" }) {
   const [row, setRow] = useState<Offer | Page | null>(null),
     [error, fail] = useState(""),
     [attempt, retry] = useState(0);
+  const mode = useFavoriteMode();
   const privateView = view !== "public";
   // biome-ignore lint/correctness/useExhaustiveDependencies: Explicit retry reloads the record.
   useEffect(() => {
@@ -86,6 +88,7 @@ export function OfferRecord({ view }: { view: "edit" | "preview" | "public" }) {
         </Link>
       )}
       <OfferPage row={row} teamPublished={!privateView || owner?.team_status === "published"} />
+      {!privateView && oid && mode === "work" && <Bookmark mode="work" kind="offer" id={oid} />}
       {!privateView && oid && <StartLink id={oid} apply />}
       {owner && !["archived", "closed"].includes(owner.status) && (
         <Link className="button outline" to={recordPath(owner, "edit")}>

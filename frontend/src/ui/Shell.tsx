@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Discovery } from "../discovery/Discovery";
+import { FavoritesList } from "../favorites/Shelf";
 import { lastPath, remember } from "../navigation/history";
 import { type Mode, modes, pathFor, type Section, sections } from "../navigation/sections";
 import { OfferRecord } from "../offer/OfferRecord";
@@ -11,8 +12,6 @@ import { TeamRecord } from "../team/TeamRecord";
 import { NewTeam, TeamWorkspace } from "../team/TeamWorkspace";
 import { useTelegramBack } from "../telegram/useTelegramBack";
 import { AboutDialog } from "./AboutDialog";
-import { CatalogControls } from "./CatalogControls";
-import { EmptyState } from "./EmptyState";
 import { Fluid } from "./Fluid";
 import { Icon } from "./Icon";
 
@@ -239,25 +238,12 @@ export function Shell({
                 <Discovery catalog={mode === "work" ? "offers" : "resumes"} />
               ) : (
                 <>
-                  <CatalogControls slug={section.slug} hiring={mode === "hire"} />
+                  <FavoritesList mode={mode} />
                   {isSaved && mode === "hire" && (
                     <Link className="button outline profile-link" to={profilePath}>
                       Мой профиль <Icon name="arrow" />
                     </Link>
                   )}
-                  <EmptyState
-                    title={isSaved ? "Сохраните то, к чему хочется вернуться" : section.empty}
-                    action={
-                      isSaved && (
-                        <Link className="button outline" to={first}>
-                          {mode === "work" ? "К предложениям" : "К специалистам"}{" "}
-                          <Icon name="arrow" />
-                        </Link>
-                      )
-                    }
-                  >
-                    {isSaved ? "Возможности ещё притянутся." : section.description}
-                  </EmptyState>
                 </>
               )}
             </div>

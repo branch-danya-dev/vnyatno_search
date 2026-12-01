@@ -250,7 +250,7 @@ export function Feed({ hire = false }: { hire?: boolean }) {
             </p>
           )}
           {data.items.map((r) => (
-            <Card row={r} mine={tab === "mine"} key={r.id} />
+            <Card row={r} mode={hire ? "hire" : "work"} mine={tab === "mine"} key={r.id} />
           ))}
           <Pages {...data} change={(n) => change("page", String(n))} />
         </>

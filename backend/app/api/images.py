@@ -9,7 +9,7 @@ def image_response(image: bytes) -> Response:
     return Response(
         image,
         media_type="image/jpeg",
-        headers={"X-Content-Type-Options": "nosniff"},
+        headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"},
     )
 
 

@@ -1,7 +1,10 @@
+import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { problem, usePrivateRequest } from "../api/private";
+import { Bookmark, useFavoriteMode } from "../favorites/store";
 import { useRead } from "../interaction/model";
+import type { Mode } from "../navigation/sections";
 import { useTelegramBack } from "../telegram/useTelegramBack";
 import {
   type Block,
@@ -211,13 +214,28 @@ export function Body({ id, d }: { id: string; d: Data }) {
     </article>
   );
 }
-export function Card({ row, mine = false }: { row: Entry; mine?: boolean }) {
+export function Card({
+  row,
+  mine = false,
+  mode,
+  control,
+}: {
+  row: Entry;
+  mine?: boolean;
+  mode?: Mode;
+  control?: ReactNode;
+}) {
+  const fallback = useFavoriteMode();
+  const context = mode ?? fallback;
   const c = row.card;
   return (
     <article className="record-card portfolio-card">
       <p>{[c.author, c.direction].filter(Boolean).join(" · ")}</p>
       <h2>
-        <Link to={mine ? "/portfolio/" + row.id + "/edit" : "/portfolio/" + row.id}>
+        <Link
+          state={{ favoriteMode: context }}
+          to={mine ? "/portfolio/" + row.id + "/edit" : "/portfolio/" + row.id}
+        >
           {c.title || "Без названия"}
         </Link>
       </h2>
@@ -236,6 +254,8 @@ export function Card({ row, mine = false }: { row: Entry; mine?: boolean }) {
           .filter(Boolean)
           .join(" · ")}
       </small>
+      {row.status === "published" &&
+        (control ?? <Bookmark mode={context} kind="portfolio_case" id={row.id} />)}
     </article>
   );
 }
@@ -265,7 +285,7 @@ export function Pages({
     </div>
   );
 }
-export function Collection({ path }: { path: string }) {
+export function Collection({ path, mode }: { path: string; mode?: Mode }) {
   const [page, set] = useState(1);
   const { data, error, request } = useRead<Page>(path + "?page=" + page);
   if (!request) return null;
@@ -277,7 +297,7 @@ export function Collection({ path }: { path: string }) {
         <>
           {data.items.length === 0 && <p>Опубликованных работ пока нет.</p>}
           {data.items.map((r) => (
-            <Card row={r} key={r.id} />
+            <Card row={r} mode={mode} key={r.id} />
           ))}
           <Pages {...data} change={set} />
         </>
@@ -288,6 +308,7 @@ export function Collection({ path }: { path: string }) {
   );
 }
 export function CasePage() {
+  const mode = useFavoriteMode();
   const [works, showWorks] = useState(false);
   const { cid } = useParams(),
     navigate = useNavigate();
@@ -306,6 +327,9 @@ export function CasePage() {
         {data ? (
           <>
             <Body id={data.id} d={data.data} />
+            {data.status === "published" && (
+              <Bookmark mode={mode} kind="portfolio_case" id={data.id} />
+            )}
             <button
               type="button"
               className="button outline"
@@ -314,7 +338,9 @@ export function CasePage() {
             >
               Все работы автора
             </button>
-            {works && <Collection key={data.id} path={publicPath + "/" + data.id + "/author"} />}
+            {works && (
+              <Collection mode={mode} key={data.id} path={publicPath + "/" + data.id + "/author"} />
+            )}
             {data.own && (
               <Link className="button outline" to={"/portfolio/" + cid + "/edit"}>
                 Управление кейсом
@@ -325,7 +351,9 @@ export function CasePage() {
                 <h2>Опубликованные резюме автора</h2>
                 {data.resumes.map((r) => (
                   <p key={r.id}>
-                    <Link to={"/resumes/" + r.id}>{r.title}</Link>
+                    <Link state={{ favoriteMode: mode }} to={"/resumes/" + r.id}>
+                      {r.title}
+                    </Link>
                   </p>
                 ))}
               </section>

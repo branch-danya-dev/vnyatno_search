@@ -4,6 +4,7 @@ import { createHmac } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright";
 import { exerciseDiscovery } from "./discovery-flow.mjs";
+import { exerciseFavorites, verifyFavorites } from "./favorites-flow.mjs";
 import { exerciseInteractions, verifyHistory } from "./interaction-flow.mjs";
 import { exerciseOffers } from "./offer-flow.mjs";
 import { exercisePortfolio, verifyPortfolio } from "./portfolio-flow.mjs";
@@ -33,6 +34,7 @@ assert.equal((await fetch(`${origin}/api/v1/me`)).status, 401);
 if (process.argv.includes("--verify-m7")) {
   await verifyHistory(origin, signed(30, 0, 8823), signed(31, 0));
   await verifyPortfolio(origin, signed(32, 0, 8823), signed(33, 0));
+  await verifyFavorites(origin, signed(34, 0, 8823), signed(35, 0));
   process.exit(0);
 }
 const browser = await chromium.launch();
@@ -117,6 +119,7 @@ try {
   await exerciseDiscovery(viewer, editor, origin, signed(14, 0), "test-results/m6");
   await exerciseInteractions(viewer, editor, origin, signed(15, 0, 8823));
   await exercisePortfolio(viewer, editor, origin, signed(16, 0, 8823), signed(17, 0));
+  await exerciseFavorites(viewer, editor, origin, signed(18, 0, 8823), signed(19, 0));
   await otherContext.close();
   await editor.close();
   console.log(
