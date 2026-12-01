@@ -1,5 +1,7 @@
 import { type FormEvent, useRef, useState } from "react";
 import { useAccount } from "../api/session";
+import { ResumeReturn } from "../interaction/Composer";
+import { ProfileInteractions } from "../interaction/Workspace";
 import { ResumeList } from "../resume/ResumeList";
 import { useTelegramBack } from "../telegram/useTelegramBack";
 import { EmptyState } from "../ui/EmptyState";
@@ -120,6 +122,8 @@ export function ProfilePage({ title }: { title: string }) {
           </>
         )}
       </section>
+      <ResumeReturn />
+      <ProfileInteractions />
       <ResumeList />
     </>
   );

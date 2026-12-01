@@ -35,6 +35,11 @@ def owners():
     yield ids
     with psycopg.connect() as conn:
         conn.execute(
+            "DELETE FROM interactions WHERE candidate_id=ANY(%s) OR team_id IN "
+            "(SELECT id FROM teams WHERE owner_id=ANY(%s))",
+            (ids, ids),
+        )
+        conn.execute(
             "DELETE FROM offers USING teams WHERE team_id=teams.id AND teams.owner_id=ANY(%s)",
             (ids,),
         )
