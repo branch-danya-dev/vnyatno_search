@@ -6,8 +6,8 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function swipe(page, cdp, up = true) {
   const box = await page.locator(".sc-viewport").boundingBox();
   const x = box.x + box.width * 0.52,
-    first = box.y + box.height * (up ? 0.77 : 0.26),
-    last = box.y + box.height * (up ? 0.26 : 0.77);
+    first = box.y + box.height * (up ? 0.83 : 0.38),
+    last = box.y + box.height * (up ? 0.18 : 0.7);
   await cdp.send("Input.dispatchTouchEvent", {
     type: "touchStart",
     touchPoints: [{ x, y: first }],
@@ -80,6 +80,7 @@ export async function movie(page, ctx, dir, actions) {
     rec.start();
   });
   await page.bringToFront();
+  await page.locator('.sc-slide[data-current="true"] .sc-card').waitFor();
   let active = true;
   const capture = (async () => {
     while (active) {

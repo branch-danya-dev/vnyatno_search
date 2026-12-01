@@ -41,6 +41,7 @@ export function ScreenDeck({
     [flow, setFlow] = useState(false);
   const jump = useRef<number | null>(0),
     gesture = useRef({ x: 0, y: 0, top: 0, drag: false });
+  const touch = useRef<{ x: number; y: number; index: number; id: number } | null>(null);
   const get = (i: number) => pages.get(Math.floor(i / size) * size)?.[i % size];
   const current = get(index);
   const reset = useCallback(() => {
@@ -259,6 +260,38 @@ export function ScreenDeck({
           const el = view.current;
           if (!el || flow || !height || !total || jump.current !== null) return;
           setIndex(Math.max(0, Math.min(total - 1, Math.round(el.scrollTop / height))));
+        }}
+        onTouchStartCapture={(e) => {
+          const t = e.touches[0];
+          touch.current =
+            !flow && e.touches.length === 1 && height
+              ? {
+                  x: t.clientX,
+                  y: t.clientY,
+                  id: t.identifier,
+                  index: Math.round(e.currentTarget.scrollTop / height),
+                }
+              : null;
+        }}
+        onTouchCancelCapture={() => {
+          touch.current = null;
+        }}
+        onTouchEndCapture={(e) => {
+          const start = touch.current;
+          touch.current = null;
+          const t = e.changedTouches[0];
+          if (!start || !t || t.identifier !== start.id || e.touches.length || flow || !total)
+            return;
+          const dy = start.y - t.clientY;
+          if (
+            Math.abs(dy) < Math.max(48, Math.min(96, height * 0.16)) ||
+            Math.abs(dy) < Math.abs(t.clientX - start.x) * 1.3
+          )
+            return;
+          gesture.current.drag = true;
+          if (e.cancelable) e.preventDefault();
+          // Let native scrolling follow the finger, then complete one intentional swipe.
+          requestAnimationFrame(() => go(start.index + Math.sign(dy)));
         }}
         onPointerDownCapture={(e) => {
           gesture.current = {

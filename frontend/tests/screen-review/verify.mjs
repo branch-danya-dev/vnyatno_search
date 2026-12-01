@@ -67,7 +67,26 @@ const settled = () =>
     );
   });
 async function current(type) {
-  await expect(active).toHaveAttribute("data-variant", type);
+  try {
+    await expect(active).toHaveAttribute("data-variant", type);
+  } catch (error) {
+    console.error(
+      "Card transition",
+      await page
+        .locator(".sc-viewport")
+        .evaluateAll((els) =>
+          els.map((el) => ({
+            flow: el.dataset.flow,
+            height: el.clientHeight,
+            top: el.scrollTop,
+            current: el.querySelector('[data-current="true"]')?.textContent?.slice(0, 140),
+            visible: document.visibilityState,
+            hash: location.hash,
+          })),
+        ),
+    );
+    throw error;
+  }
   await settled();
 }
 const summary = [];
