@@ -16,7 +16,10 @@ async def main() -> None:
     async with Bot(settings.bot_token.get_secret_value()) as bot:
         logger.info("Starting Telegram polling")
         await dispatcher.start_polling(
-            bot, mini_app_url=str(settings.mini_app_url), close_bot_session=False
+            bot,
+            mini_app_url=str(settings.mini_app_url),
+            close_bot_session=False,
+            register_chat=True,
         )
 
 

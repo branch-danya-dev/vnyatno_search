@@ -42,6 +42,7 @@ class Query(Fields):
 
 
 class OfferQuery(Query):
+    skills: Text = ""
     origin: str = Field(default="", pattern=r"^[a-z0-9-]{0,60}$")
     include_unknown_pay: bool = False
     kind: Literal["job", "project"] | None = None
@@ -75,6 +76,7 @@ class OfferQuery(Query):
 
 
 class ResumeQuery(Query):
+    case_terms: Text = ""
     employment: Literal["full", "part", "project", "internship", "temporary"] | None = None
     work_format: Literal["office", "hybrid", "remote", "field"] | None = None
     skills: Text = ""
@@ -125,6 +127,7 @@ class CardSalary(Cash):
 
 
 class OfferCard(Fields):
+    reasons: list[str] = Field(default_factory=list)
     external_source: str | None = None
     source_name: str | None = None
     location: str | None = None
@@ -144,6 +147,7 @@ class OfferCard(Fields):
 
 
 class ResumeCard(Fields):
+    reasons: list[str] = Field(default_factory=list)
     id: UUID
     first_name: str
     last_name: str

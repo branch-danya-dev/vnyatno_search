@@ -48,6 +48,7 @@ export function fields(catalog: Catalog, tab: string, filters: Filters): Field[]
     );
   if (jobs)
     list.push(
+      { key: "skills", label: "Необходимые компетенции" },
       { key: "experience", label: "Требуемый опыт" },
       { key: "reply_time", label: "Срок первого ответа" },
       { key: "min_steps", label: "Этапов отбора от", type: "number" },
@@ -61,6 +62,7 @@ export function fields(catalog: Catalog, tab: string, filters: Filters): Field[]
   else
     list.push(
       { key: "skills", label: "Компетенции" },
+      { key: "case_terms", label: "Ключевые слова в кейсах" },
       { key: "level", label: "Уровень квалификации" },
       { key: "min_months", label: "Стаж от, месяцев", type: "number" },
       { key: "max_months", label: "Стаж до, месяцев", type: "number" },

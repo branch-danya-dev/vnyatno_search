@@ -7,6 +7,7 @@ import { type Mode, modes, pathFor, type Section, sections } from "../navigation
 import { OfferRecord } from "../offer/OfferRecord";
 import { Feed } from "../portfolio/Feed";
 import { ProfilePage } from "../profile/ProfilePage";
+import { NoticeBell } from "../recommendations/Notifications";
 import { ResumeScreen } from "../resume/ResumeScreen";
 import { TeamRecord } from "../team/TeamRecord";
 import { NewTeam, TeamWorkspace } from "../team/TeamWorkspace";
@@ -164,6 +165,7 @@ export function Shell({
             </Link>
             <span className="header-motto">Возможности притягиваются.</span>
             <div className="header-actions">
+              <NoticeBell />
               <button
                 type="button"
                 className="button quiet about-link"

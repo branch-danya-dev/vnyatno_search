@@ -45,6 +45,22 @@ services:
       PGUSER: ${POSTGRES_USER:-vnyatno}
       PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
 
+  recommendation-worker:
+    build: ./backend
+    command: ["python", "-m", "app.aggregation.worker", "--recommendations"]
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGDATABASE: ${POSTGRES_DB:-vnyatno}
+      PGUSER: ${POSTGRES_USER:-vnyatno}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      BOT_TOKEN: ${BOT_TOKEN:-}
+      MINI_APP_URL: ${MINI_APP_URL:-}
+      RECOMMENDATION_INTERVAL_SECONDS: ${RECOMMENDATION_INTERVAL_SECONDS:-300}
+
   frontend:
     build: ./frontend
     ports:
@@ -56,6 +72,9 @@ services:
   bot:
     profiles: ["telegram"]
     build: ./bot
+    depends_on:
+      backend:
+        condition: service_healthy
     environment:
       BOT_TOKEN: ${BOT_TOKEN:-}
       MINI_APP_URL: ${MINI_APP_URL:-}

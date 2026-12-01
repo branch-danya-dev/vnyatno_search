@@ -13,6 +13,7 @@ from app.api.interactions import router as interaction_router
 from app.api.offers import router as offer_router
 from app.api.portfolio import router as portfolio_router
 from app.api.profile import router as profile_router
+from app.api.recommendations import router as recommendations_router
 from app.api.resumes import router as resume_router
 from app.api.routes import router
 from app.api.teams import router as team_router
@@ -48,3 +49,4 @@ app.include_router(favorites_router)
 app.include_router(trust_router)
 
 app.include_router(aggregation_router)
+app.include_router(recommendations_router)

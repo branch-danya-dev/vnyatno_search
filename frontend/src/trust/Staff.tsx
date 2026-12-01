@@ -49,6 +49,7 @@ export function Staff() {
   const read = tab === "limits" ? limits : tab === "audit" ? audit : queue;
   return (
     <Frame heading="Пространство модерации">
+      {read.data && <Link to="/trust/staff/notifications">Мониторинг уведомлений</Link>}
       {read.data && <Link to="/trust/staff/sources">Источники вакансий</Link>}
       <fieldset className="filter-tabs" aria-label="Раздел модерации">
         {(Object.keys(tabs) as (keyof typeof tabs)[]).map((k) => (
