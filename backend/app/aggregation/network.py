@@ -51,6 +51,23 @@ def retry_delay(value):
             return 60
 
 
+def connect_public(addresses):
+    deadline = monotonic() + 12
+    for family, kind, protocol, _, address in addresses[:8]:
+        remaining = deadline - monotonic()
+        if remaining <= 0:
+            break
+        sock = socket.socket(family, kind, protocol)
+        try:
+            sock.settimeout(min(remaining, 5))
+            sock.connect(address)
+            sock.settimeout(12)
+            return sock
+        except OSError:
+            sock.close()
+    raise SourceError("connection")
+
+
 def read_bytes(url, hosts):
     if not link(url, hosts):
         raise SourceError("address")
@@ -66,7 +83,7 @@ def read_bytes(url, hosts):
         # Connect to the checked numeric address. SNI and certificate verification use the hostname.
         conn = http.client.HTTPSConnection(p.hostname, timeout=12)
         try:
-            with socket.create_connection((addresses[0][4][0], 443), timeout=12) as raw:
+            with connect_public(addresses) as raw:
                 conn.sock = ssl.create_default_context().wrap_socket(
                     raw, server_hostname=p.hostname
                 )

@@ -28,9 +28,11 @@ CREATE TABLE vacancy_runs (
 );
 CREATE UNIQUE INDEX vacancy_run_inflight ON vacancy_runs(source) WHERE state IN ('queued','running');
 CREATE INDEX vacancy_runs_history ON vacancy_runs(source,id DESC);
+CREATE FUNCTION vacancy_key(text) RETURNS text LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+ RETURN encode(sha256(convert_to($1,'UTF8')),'hex');
 CREATE TABLE external_vacancies (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), source text NOT NULL REFERENCES vacancy_sources,
- external_id text NOT NULL, employer text NOT NULL, fields jsonb NOT NULL, url text NOT NULL, apply_url text,
+ external_id text NOT NULL, external_key text GENERATED ALWAYS AS (vacancy_key(external_id)) STORED, employer text NOT NULL, fields jsonb NOT NULL, url text NOT NULL, apply_url text,
  search_doc tsvector GENERATED ALWAYS AS (offer_document(fields) || discovery_vector(employer)) STORED,
  group_key text NOT NULL, has_peers boolean NOT NULL DEFAULT false, original boolean NOT NULL DEFAULT false, published_at timestamptz,
  first_seen timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
@@ -62,14 +64,13 @@ CREATE TABLE external_limit_listings (
  limit_id uuid REFERENCES trust_limits,source text REFERENCES vacancy_sources,external_key text NOT NULL,
  PRIMARY KEY(source,external_key,limit_id)
 );
-CREATE VIEW available_external AS SELECT v.* FROM external_vacancies v JOIN vacancy_sources s ON s.code=v.source
- WHERE s.permission='confirmed' AND s.status IN ('active','error') AND v.state='active'
- AND v.valid_until>statement_timestamp() AND (v.deadline IS NULL OR v.deadline>statement_timestamp())
- AND NOT EXISTS(SELECT 1 FROM trust_hidden h WHERE h.target_kind='external' AND h.target=v.id)
- AND NOT EXISTS(SELECT 1 FROM external_limit_listings b JOIN trust_active_limits l ON l.id=b.limit_id
-                WHERE b.source=v.source AND b.external_key=encode(sha256(convert_to(v.external_id,'UTF8')),'hex'))
- AND NOT EXISTS(SELECT 1 FROM external_limit_groups g JOIN trust_active_limits l ON l.id=g.limit_id
-                WHERE g.group_key=v.group_key);
+CREATE VIEW available_external AS SELECT v.* FROM external_vacancies v
+ WHERE v.source=ANY(ARRAY(SELECT s.code FROM vacancy_sources s WHERE s.permission='confirmed' AND s.status IN ('active','error')))
+ AND v.state='active' AND v.valid_until>statement_timestamp() AND (v.deadline IS NULL OR v.deadline>statement_timestamp())
+ AND v.id NOT IN (SELECT h.target FROM trust_hidden h WHERE h.target_kind='external' AND h.target IS NOT NULL)
+ AND (v.source,v.external_key) NOT IN (SELECT b.source,b.external_key FROM external_limit_listings b
+                                      JOIN trust_active_limits l ON l.id=b.limit_id)
+ AND v.group_key NOT IN (SELECT g.group_key FROM external_limit_groups g JOIN trust_active_limits l ON l.id=g.limit_id);
 CREATE VIEW external_catalog AS SELECT e.* FROM available_external e WHERE NOT e.has_peers OR NOT EXISTS(
  SELECT 1 FROM available_external d WHERE d.group_key=e.group_key AND d.id<>e.id
  AND ((NOT d.original),d.first_seen,d.id)<((NOT e.original),e.first_seen,e.id));
@@ -78,8 +79,8 @@ CREATE VIEW catalog_internal AS
  NULL::text AS external_source,NULL::text AS source_name,NULL::text AS group_key FROM active_offers a;
 CREATE VIEW catalog_external AS SELECT e.id,NULL::uuid AS team_id,e.employer AS team_name,'job'::text AS kind,
  e.published_at,coalesce(e.published_at,e.first_seen) AS sort_date,e.fields,e.search_doc,
- discovery_vector(e.employer) AS team_doc,e.source AS external_source,s.name AS source_name,e.group_key
- FROM external_catalog e JOIN vacancy_sources s ON e.source=s.code;
+ discovery_vector(e.employer) AS team_doc,e.source AS external_source,(SELECT s.name FROM vacancy_sources s WHERE s.code=e.source) AS source_name,e.group_key
+ FROM external_catalog e;
 CREATE VIEW catalog_offers AS SELECT * FROM catalog_internal UNION ALL SELECT * FROM catalog_external;
 CREATE INDEX external_format ON external_vacancies((fields->>'work_format')) WHERE state='active';
 ALTER TABLE favorites ADD COLUMN external_id uuid REFERENCES external_vacancies ON DELETE CASCADE,
