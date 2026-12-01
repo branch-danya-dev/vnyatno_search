@@ -4,14 +4,15 @@ def employer(conn, team):
     WITH settings AS (SELECT review_period_days AS days,report_threshold AS threshold FROM
     communication_policy),
     cohort AS (
-      SELECT w.id,i.created_at AS started,w.m7_due AS due,w.m7_decision AS decision,
-        least(w.m7_decision,CASE WHEN c.recipient_team=%(team)s THEN c.first_answer END,
+      SELECT w.id,least(i.created_at,c.opened) AS started,w.m7_due AS due,
+        w.m7_decision AS decision,
+        least(w.m7_decision,c.first_answer,
           (SELECT min(m.created) FROM communication_messages m
           WHERE m.room=c.id AND m.author=i.employer_id AND m.kind='message')) AS reaction,
         i.ended_at AS processed,
         (w.m7_missed IS NOT NULL OR (w.m7_due<coalesce(w.m7_decision,now()))) AS missed
         FROM professional_work w JOIN interactions i ON i.id=w.m7_id LEFT JOIN conversations
-        c ON c.id=w.id
+        c ON c.id=w.id AND c.recipient_team=%(team)s
         WHERE i.team_id=%(team)s AND i.direction='application' AND (i.status<>'withdrawn' OR
         w.m7_decision IS NOT NULL)
       UNION ALL SELECT c.id,c.opened,c.due,c.first_answer,c.first_answer,c.ended,

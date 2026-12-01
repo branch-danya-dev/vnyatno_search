@@ -321,3 +321,18 @@ def test_migration_preserves_over_capacity_legacy_work(schema):
                 "UPDATE interactions SET status='declined',ended_at=now() WHERE id=%s", (row[0],)
             )
             assert conn.execute(hidden, (key,)).fetchone()[0] == int(index == 0)
+
+
+def test_chat_reply_before_formal_application_has_nonnegative_latency(people):
+    (worker, team, _third), d = people
+    rid = post(worker, "/rooms", start(d), 201)["id"]
+    path = "/rooms/" + rid
+    post(team, path + "/actions", {"action": "accept"})
+    post(team, path + "/messages", {"text": "Расскажу об условиях.", "key": str(uuid4())}, 201)
+    result = worker.post(M7, json=creation(d))
+    assert result.is_success, result.text
+    with psycopg.connect(row_factory=dict_row) as conn:
+        conn.execute("UPDATE communication_policy SET report_threshold=1")
+        stats = employer(conn, d["team_id"])
+        assert stats["total"] == 1 and stats["decision_pct"] == 0
+        assert stats["median_hours"] >= 0
