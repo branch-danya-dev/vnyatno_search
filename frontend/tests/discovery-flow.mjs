@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 
-export async function exerciseDiscovery(page, origin, signed, directory) {
+export async function exerciseDiscovery(page, ownerPage, origin, signed, directory) {
   // Republish the real records created through the M3–M5 editors in this disposable stack.
   const login = await fetch(origin + "/api/v1/auth/telegram", {
     method: "POST",
@@ -80,6 +80,17 @@ export async function exerciseDiscovery(page, origin, signed, directory) {
   await title("Образование").waitFor();
   assert.equal(await page.getByRole("link", { name: "Редактировать" }).count(), 0);
   await shot("05-resume");
+  await ownerPage.goto(origin + "/work/feed");
+  const resumeSource = ownerPage.getByRole("combobox", { name: "Подборка по резюме" });
+  await resumeSource.selectOption(live.id);
+  await ownerPage.getByText("Найдено: 2", { exact: true }).waitFor();
+  await ownerPage.goto(origin + "/hire/specialists");
+  const offerSource = ownerPage.getByRole("combobox", { name: "Подборка по предложению" });
+  await offerSource.selectOption({ label: "Сервис-менеджер" });
+  await ownerPage.getByText("Найдено: 1", { exact: true }).waitFor();
+  await ownerPage.reload();
+  await offerSource.waitFor();
+  assert.equal(await offerSource.locator("option:checked").innerText(), "Сервис-менеджер");
   await act("/me/resumes", "unpublish", live);
   await page.reload();
   await page.getByRole("alert").filter({ hasText: "Резюме недоступно" }).waitFor();

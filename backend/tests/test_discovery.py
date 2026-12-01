@@ -240,6 +240,10 @@ async def test_resumes_sources_and_revocation(client, catalog):
         args = {"source": source}
         preferred = await get(root + path, args, owner=True)
         assert preferred["total"] == (7 if path == "offers" else 3)
+        if path == "offers":
+            assert preferred["items"][0]["id"] in (c["top"], c["mid"])
+        else:
+            assert preferred["items"][0]["id"] == c["rid"]
         assert (await client.get(root + path, params=args, headers=c["other"])).status_code == 404
     assert (await client.get(url)).status_code == 401
     assert (await client.get(url + "/photo")).status_code == 401

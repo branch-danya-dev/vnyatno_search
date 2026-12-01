@@ -107,7 +107,7 @@ try {
     } else await viewer.getByRole("alert").filter({ hasText: "Команда недоступна" }).waitFor();
   });
   await exerciseOffers(editor, viewer, "test-results/m5");
-  await exerciseDiscovery(viewer, origin, signed(14, 0), "test-results/m6");
+  await exerciseDiscovery(viewer, editor, origin, signed(14, 0), "test-results/m6");
   await otherContext.close();
   await editor.close();
   console.log(
