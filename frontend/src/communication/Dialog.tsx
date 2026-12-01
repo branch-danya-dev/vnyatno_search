@@ -90,7 +90,7 @@ export function Dialog() {
 }
 function Thread({ id }: { id: string }) {
   const url = root + "/rooms/" + id,
-    r = useRead<Room>(url),
+    r = useRead<Room>(url, true),
     events = useMessages(id),
     op = useSubmit(),
     nav = useNavigate(),
@@ -151,7 +151,7 @@ function Thread({ id }: { id: string }) {
             : { title, description: text, responsible: who, due: time },
         ),
       );
-      sheet("");
+      if (action === "propose" || action === "reschedule") sheet("");
       sync();
     });
   const incoming = d?.incoming,

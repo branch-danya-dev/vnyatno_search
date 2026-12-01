@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAccount } from "../api/session";
 import { ResumeCard, type ResumeHit } from "../discovery/Discovery";
@@ -191,6 +191,16 @@ function Shelf({ mode, storageKey }: { mode: Mode; storageKey: string }) {
   useEffect(() => {
     if (pos === "@last" && data?.items.length) select(data.items[data.items.length - 1].id);
   }, [pos, data]);
+  const screen = useRef<HTMLDivElement>(null);
+  const restore = useRef(true);
+  useLayoutEffect(() => {
+    if (!data || !restore.current) return;
+    restore.current = false;
+    const scroller = screen.current?.closest(".scroll-area");
+    if (scroller && !deck)
+      scroller.scrollTop = Number(sessionStorage.getItem(storageKey + ":scroll")) || 0;
+  }, [data, deck, storageKey]);
+  const full = deck && Boolean(data?.total);
   const constrained = Boolean(filters.q.trim() || filters.category !== "all");
   const empty = (
     <EmptyState
@@ -205,7 +215,18 @@ function Shelf({ mode, storageKey }: { mode: Mode; storageKey: string }) {
     </EmptyState>
   );
   return (
-    <div className="discovery favorites">
+    <div
+      ref={screen}
+      className={"discovery favorites" + (full ? " saved-reading" : "")}
+      onClickCapture={(e) => {
+        if (e.target instanceof Element && e.target.closest("a")) {
+          sessionStorage.setItem(
+            storageKey + ":scroll",
+            String(screen.current?.closest(".scroll-area")?.scrollTop || 0),
+          );
+        }
+      }}
+    >
       {removed && (
         <div role="status">
           Убрано из сохранённого{" "}
@@ -215,6 +236,7 @@ function Shelf({ mode, storageKey }: { mode: Mode; storageKey: string }) {
             onClick={() =>
               void undo.run(async () => {
                 await store?.undo(mode, removed);
+                if (deck) select(removed);
                 rememberRemoved("");
               })
             }

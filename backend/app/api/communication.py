@@ -1,7 +1,7 @@
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from pydantic import AwareDatetime, Field, model_validator
 
 from app.account.models import Owner
@@ -11,7 +11,14 @@ from app.communication.capacity import missing
 from app.core.fields import Fields, has_visible_text
 from app.team.repository import transaction
 
-router = APIRouter(prefix="/api/v1/communication", tags=["communication"])
+
+def private_response(response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+
+
+router = APIRouter(
+    prefix="/api/v1/communication", tags=["communication"], dependencies=[Depends(private_response)]
+)
 Member = Annotated[Owner, Depends(current_owner)]
 Mode = Literal["work", "hire"]
 Kind = Literal["offer", "resume", "team", "case"]

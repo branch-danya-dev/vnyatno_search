@@ -230,3 +230,17 @@ def test_late_formal_consent_and_outgoing_limits(people):
         conn.execute("UPDATE communication_policy SET outbound_hourly=1")
     post(worker, "/rooms", start(d, kind="team", target=d["team_id"]), 429)
     assert not third.get(API + path).is_success
+
+
+def test_saved_undo_preserves_identity_ownership_and_order(people):
+    (worker, _team, stranger), d = people
+    root = "/api/v1/me/favorites/work"
+    assert worker.put(root + "/offer/" + d["offer_id"]).is_success
+    saved = worker.get(root).json()["items"][0]
+    entry = root + "/entries/" + saved["id"]
+    assert worker.delete(entry).status_code == 204
+    assert stranger.post(entry + "/undo").status_code == 409
+    assert worker.post(entry.replace("/work/", "/hire/") + "/undo").status_code == 409
+    assert worker.post(entry + "/undo").status_code == 204
+    assert worker.get(root).json()["items"][0] == saved
+    assert worker.post(entry + "/undo").status_code == 409

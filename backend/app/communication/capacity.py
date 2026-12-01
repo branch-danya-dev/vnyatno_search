@@ -101,6 +101,14 @@ def m7_reserve(conn, candidate, employer, team, offer, resume, candidate_sends):
     guard_pair(conn, candidate, employer)
     if blocked(conn, candidate, employer):
         raise conflict("Сейчас новые обращения недоступны")
+    sender, recipient = (candidate, employer) if candidate_sends else (employer, candidate)
+    if conn.execute(
+        "SELECT 1 FROM conversations WHERE sender=%s AND recipient=%s "
+        "AND state IN ('declined','reported') AND ended>now()-make_interval("
+        "days=>(SELECT repeat_days FROM communication_policy)) LIMIT 1",
+        (sender, recipient),
+    ).fetchone():
+        raise conflict("Повторное обращение сейчас недоступно.")
     key = scope(employer, team) if candidate_sends else scope(candidate)
     # A formal action on the same origin joins an already occupied slot.
     previous = conn.execute(

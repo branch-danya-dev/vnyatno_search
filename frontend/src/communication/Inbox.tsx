@@ -205,6 +205,7 @@ export function Inbox({ mode }: { mode: Mode }) {
     page = Number(p.get("page") || 1);
   const r = useRead<Index>(
     root + "/rooms?" + new URLSearchParams({ mode, bucket, direction, q, page: String(page) }),
+    true,
   );
   usePolling(r.refresh);
   function change(k: string, v: string) {

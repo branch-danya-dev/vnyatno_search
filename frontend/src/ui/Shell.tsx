@@ -111,8 +111,8 @@ export function Shell({
   const hasHistory = (window.history.state?.idx ?? 0) > 0;
   useTelegramBack(
     () => {
-      if (personalProfile) navigate("/hire/team", { replace: true });
-      else if (hasHistory) navigate(-1);
+      if (hasHistory) navigate(-1);
+      else if (personalProfile) navigate("/hire/saved", { replace: true });
       else navigate(first, { replace: true });
     },
     1,
@@ -170,8 +170,8 @@ export function Shell({
           >
             <div className="section-content" key={pathname}>
               {personalProfile && !resumeView && (
-                <Link className="button quiet return-link" to="/hire/team">
-                  ← Команда
+                <Link className="button quiet return-link" to="/hire/saved">
+                  ← Сохранённое
                 </Link>
               )}
               {!resumeView && !teamView && !offerView && !isProfile && (

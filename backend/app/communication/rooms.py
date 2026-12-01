@@ -175,7 +175,8 @@ def start(owner, b):
             )
         conn.execute(
             "INSERT INTO communication_starts(sender,request_key,room,signature) "
-            "VALUES(%s,%s,%s,%s)", (owner, b.key, rid, signature),
+            "VALUES(%s,%s,%s,%s)",
+            (owner, b.key, rid, signature),
         )
         append(conn, rid, "message", owner, b.text, b.key)
         notice(conn, peer, rid, "request")

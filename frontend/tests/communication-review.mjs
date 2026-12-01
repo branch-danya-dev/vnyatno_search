@@ -45,7 +45,7 @@ async function user(uid, name) {
 }
 const worker = await user(base, "Мария"),
   team = await user(base + 1, "Илья");
-const offer = compose(
+const offerIds = compose(
   "exec",
   "-T",
   "backend",
@@ -61,10 +61,19 @@ with psycopg.connect() as c:
     t=c.execute("INSERT INTO teams(owner_id,kind,status,data,published_at) VALUES(%s,'organization','published',%s,now()) RETURNING id",(owner,Jsonb({"name":"Контур сервиса","direction":"ИТ-сервисы"}))).fetchone()[0]
     c.execute("INSERT INTO account_team_selection(owner_id,team_id) VALUES(%s,%s)",(owner,t))
     data=Job(kind="job",title="Аналитик сервисных процессов",direction="Поддержка",brief="Развитие процессов поддержки",description="Исследование обращений и улучшение сервиса.",work_format="remote",salary={"minimum":"150000","maximum":"180000","currency":"RUB","unit":"месяц","tax":"net"}).model_dump(mode="json",exclude={"kind"})
-    print(c.execute("INSERT INTO offers(team_id,kind,status,data,published_at,expires_at) VALUES(%s,'job','published',%s,now(),now()+interval '30 days') RETURNING id",(t,Jsonb(data))).fetchone()[0])
+    add = lambda fields: c.execute("INSERT INTO offers(team_id,kind,status,data,published_at,expires_at) VALUES(%s,'job','published',%s,now(),now()+interval '30 days') RETURNING id",(t,Jsonb(fields))).fetchone()[0]
+    print(add(data), add(data | {"title":"Специалист поддержки внутренних сервисов"}))
 `,
   String(base + 1),
 );
+const [offer, secondOffer] = offerIds.split(/\s+/);
+for (const id of [offer, secondOffer]) {
+  const saved = await fetch(origin + "/api/v1/me/favorites/work/offer/" + id, {
+    method: "PUT",
+    headers: { Authorization: "Bearer " + worker.token },
+  });
+  assert.equal(saved.status, 200);
+}
 const browser = await chromium.launch({ headless: !headed }),
   errors = [];
 async function open(person, theme) {
@@ -156,6 +165,7 @@ try {
     }
     await w.p.setViewportSize({ width: 390, height: 844 });
     await btn(t.p, "Выполнено").click();
+    await expect(t.p.getByText("Договорённость · Выполнена")).toBeVisible();
     await btn(t.p, "Меню чата").click();
     await btn(t.p, "Завершить общение").click();
     await expect(w.p.getByLabel("Сообщение", { exact: true })).toHaveCount(0, { timeout: 15000 });
@@ -167,6 +177,19 @@ try {
     await expect(t.p.locator(".comm-row").first()).toBeVisible();
     await shot(w.p, "light-list");
     await shot(t.p, "dark-list");
+    await w.p.getByRole("link", { name: "Сохранённое", exact: true }).click();
+    await expect(w.p.locator(".favorites .vacancy-card")).toHaveCount(2);
+    await btn(w.p, "Полноэкранные карточки").click();
+    await btn(w.p, "Следующая карточка").click();
+    const deck = w.p.getByRole("region", { name: "Сохранённые карточки" });
+    await expect(deck.getByText("Аналитик сервисных процессов", { exact: true })).toBeVisible();
+    await deck.getByRole("link").first().click();
+    await w.p.goBack();
+    await expect(deck.getByText("Аналитик сервисных процессов", { exact: true })).toBeVisible();
+    await deck.getByRole("button", { name: "Убрать из избранного" }).click();
+    await btn(w.p, "Отменить").click();
+    await expect(deck.getByText("Аналитик сервисных процессов", { exact: true })).toBeVisible();
+    await shot(w.p, "light-saved");
     const vids = [w.p.video(), t.p.video()];
     await Promise.all([w.ctx.close(), t.ctx.close()]);
     for (const [i, name] of ["candidate", "employer"].entries())
@@ -212,6 +235,8 @@ try {
         {
           twoIndependentSessions: true,
           historyRestored: true,
+          savedViewRestored: true,
+          savedUndo: true,
           roomRoute: room.startsWith("/chats/"),
           measurements,
         },

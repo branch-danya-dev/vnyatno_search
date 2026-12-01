@@ -3,7 +3,7 @@ CREATE TABLE communication_policy (
  min_slots integer NOT NULL DEFAULT 1, max_slots integer NOT NULL DEFAULT 50,
  default_slots integer NOT NULL DEFAULT 10, review_days integer NOT NULL DEFAULT 3,
  timezone text NOT NULL DEFAULT 'Europe/Moscow', max_extension_days integer NOT NULL DEFAULT 14,
- outbound_pending integer NOT NULL DEFAULT 10, outbound_hourly integer NOT NULL DEFAULT 8,
+ outbound_pending integer NOT NULL DEFAULT 10, outbound_hourly integer NOT NULL DEFAULT 12,
  reminder_hours integer NOT NULL DEFAULT 12, review_period_days integer NOT NULL DEFAULT 30,
  history_days integer NOT NULL DEFAULT 180 CHECK(history_days>0),
  report_threshold integer NOT NULL DEFAULT 10, repeat_days integer NOT NULL DEFAULT 30,

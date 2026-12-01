@@ -29,7 +29,7 @@
 }
 
 .saved-deck .pc-swipe {
-  min-height: min(65dvh, 640px);
+  min-height: min-content;
   display: grid;
   align-items: stretch;
   touch-action: pan-y;
@@ -37,6 +37,40 @@
 .saved-deck .pc-swipe > article {
   height: 100%;
   margin: 0;
+}
+.scroll-area:has(.saved-reading) {
+  display: flex;
+  flex-direction: column;
+}
+.scroll-area:has(.saved-reading) .layout {
+  flex: 1;
+  width: 100%;
+  align-items: stretch;
+}
+.section-content:has(.saved-reading),
+.saved-reading,
+.saved-reading .saved-deck {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.section-content:has(.saved-reading) {
+  min-height: 100%;
+}
+.saved-reading,
+.saved-reading .saved-deck,
+.saved-reading .pc-swipe {
+  flex: 1;
+}
+.saved-reading > .catalog-controls,
+.saved-reading > .record-field,
+.saved-reading > p[role="status"],
+.section-content:has(.saved-reading) > .profile-link {
+  display: none;
+}
+.saved-reading .pc-swipe > .vacancy-card .vacancy-link {
+  min-height: 100%;
+  align-content: space-between;
 }
 .saved-deck .pc-pager {
   justify-content: center;
