@@ -87,7 +87,7 @@ export async function exerciseFavorites(candidate, employer, origin, ca, em) {
     title: teamCase,
     author: "Команда поддержки",
   });
-  await b(casePath + "/actions/publish?version=" + cs.revision, "POST");
+  await b(casePath + "/actions/publish?confirm=true&version=" + cs.revision, "POST");
   const originalCv = await a("/me/resumes/" + cv),
     copy = await a(
       "/me/resumes/" + cv + "/actions/duplicate?version=" + originalCv.revision,
@@ -106,6 +106,9 @@ export async function exerciseFavorites(candidate, employer, origin, ca, em) {
   resume = await a(cvPath + "/actions/publish?version=" + resume.revision, "POST");
   const binding = await a(cvPath + "/portfolio");
   await a(cvPath + "/portfolio", "PUT", { ids: [analytic], version: binding.version });
+  console.log(
+    "M9 fixtures published through M3, M5 and M8 with an attached case and protected photo.",
+  );
   // Start the independent M9 journeys from the default catalog filters.
   for (const page of [candidate, employer])
     await page.evaluate(() => {
@@ -144,6 +147,7 @@ export async function exerciseFavorites(candidate, employer, origin, ca, em) {
   await candidate.getByText("Материал больше недоступен.").waitFor();
   assert.equal(await heading(candidate, jobTitle).count(), 0);
   await screenshot(candidate, "03-work-unavailable");
+  console.log("M9 A passed: saved job, project and case, M7 application and paused job.");
   await employer.goto(origin + "/hire/specialists");
   await btn(employer, "Резюме").click();
   await mark(employer, position);
