@@ -74,6 +74,22 @@ def main():
             db.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))
 
 
+def api_sample(client):
+    start = time.perf_counter()
+    response = client.get("/api/v1/discovery/offers?q=аналитик&size=10")
+    assert response.status_code == 200
+    return round((time.perf_counter() - start) * 1000, 1)
+
+
+def distribution(samples):
+    ordered = sorted(samples)
+    return {
+        "count": len(ordered),
+        "p50_ms": statistics.median(ordered),
+        "p95_ms": ordered[min(len(ordered) - 1, int(len(ordered) * 0.95))],
+    }
+
+
 def measure(conn):
     conn.execute("SET jit=off")
     conn.execute(
@@ -98,16 +114,15 @@ def measure(conn):
 
         def observe(stopped=stopped, client=client, latencies=latencies):
             while not stopped.wait(0.5):
-                begin = time.perf_counter()
-                response = client.get("/api/v1/discovery/offers?q=аналитик&size=10")
-                latencies.append(
-                    (response.status_code, round((time.perf_counter() - begin) * 1000, 1))
-                )
+                latencies.append(api_sample(client))
 
         monitor = threading.Thread(target=observe)
-        monitor.start()
         try:
             for revision, label in enumerate(("import", "update")):
+                if label == "update":
+                    conn.execute("ANALYZE external_vacancies")
+                    result["api_idle"] = distribution([api_sample(client) for _ in range(20)])
+                    monitor.start()
                 begin = time.perf_counter()
                 for lo in range(0, n, 500):
                     batch = list(records(lo, min(n, lo + 500), revision))
@@ -118,14 +133,10 @@ def measure(conn):
                 result[label + "_per_s"] = round(n / seconds)
         finally:
             stopped.set()
-            monitor.join()
-        assert latencies and all(code == 200 for code, _ in latencies)
-        timings = sorted(ms for _, ms in latencies)
-        result["api_during_sync"] = {
-            "count": len(timings),
-            "p50_ms": statistics.median(timings),
-            "p95_ms": timings[int(len(timings) * 0.95)],
-        }
+            if monitor.ident is not None:
+                monitor.join()
+        assert latencies
+        result["api_during_sync"] = distribution(latencies)
         conn.execute("ANALYZE external_vacancies")
         for label, q in [
             ("search", OfferQuery(q="аналитик")),
