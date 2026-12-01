@@ -8,11 +8,15 @@ CREATE FUNCTION discovery_words(value text) RETURNS text[] LANGUAGE sql IMMUTABL
    '[^a-zа-я0-9]+',' ','g')), ' '), '');
 END;
 CREATE FUNCTION discovery_vector(value text) RETURNS tsvector LANGUAGE sql IMMUTABLE PARALLEL SAFE BEGIN ATOMIC
- SELECT array_to_tsvector(discovery_words(value));
+ -- A normalized token contains only ASCII or two-byte Cyrillic characters. Keep its
+ -- prefix below PostgreSQL's 2047-byte lexeme limit without changing stored user text.
+ -- 512 characters also cover every expansion of the public query limit (160 chars).
+ SELECT array_to_tsvector(ARRAY(SELECT DISTINCT left(token,512)
+   FROM unnest(discovery_words(value)) AS token));
 END;
 CREATE FUNCTION discovery_query(value text, separator text DEFAULT ' & ') RETURNS tsquery
 LANGUAGE sql IMMUTABLE PARALLEL SAFE BEGIN ATOMIC
- SELECT coalesce(string_agg(quote_literal(token) || ':*', separator), '')::tsquery
+ SELECT coalesce(string_agg(quote_literal(left(token,512)) || ':*', separator), '')::tsquery
  FROM unnest(discovery_words(value)) AS token;
 END;
 
