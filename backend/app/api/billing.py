@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Query, Request
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from pydantic import Field, ValidationError
 from starlette.concurrency import run_in_threadpool
 
@@ -15,7 +15,12 @@ from app.billing import ledger, operations, policy
 from app.core.fields import Fields
 from app.team.repository import transaction
 
-router = APIRouter(prefix="/api/v1", tags=["billing"])
+
+def private_response(response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+
+
+router = APIRouter(prefix="/api/v1", tags=["billing"], dependencies=[Depends(private_response)])
 internal = APIRouter()
 Member = Annotated[Owner, Depends(current_owner)]
 Page = Annotated[int, Query(ge=1, le=100000)]
@@ -80,7 +85,7 @@ def summary(conn, owner):
         elif (
             order["refunded"]
             and not conn.execute(
-                "SELECT 1 FROM billing_periods WHERE id=%s", (order["id"],)
+                "SELECT 1 FROM billing_periods WHERE id=%s AND until_at>now()", (order["id"],)
             ).fetchone()
         ):
             state = "refunded"

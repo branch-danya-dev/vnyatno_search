@@ -59,10 +59,7 @@ const states: Record<string, string> = {
 };
 const free =
   "Резюме и портфолио, публикации команд, ручной поиск вакансий и специалистов, избранное, сохранённые запросы, отклики и приглашения.";
-export function FinanceLink() {
-  const r = useRead<Summary>(api);
-  return r.data?.finance ? <Link to="/trust/staff/billing">Монетизация</Link> : null;
-}
+
 export function Billing({
   view = "subscription",
 }: {
@@ -208,6 +205,7 @@ export function Billing({
             <label>
               Платёж
               <select
+                aria-label="Платёж"
                 value={charge}
                 required={topic === "refund"}
                 onChange={(e) => setCharge(e.target.value)}
@@ -215,7 +213,7 @@ export function Billing({
                 <option value="">Выберите платёж</option>
                 {pay.data?.map((p) => (
                   <option key={p.charge} value={p.charge}>
-                    {date(p.paid_at)} · {p.amount} Stars
+                    {date(p.paid_at)} · {p.amount} Stars · {p.charge.slice(-8)}
                   </option>
                 ))}
               </select>

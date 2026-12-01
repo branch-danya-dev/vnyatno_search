@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useAccount } from "../api/session";
-import { FinanceLink } from "../billing/Billing";
+import { FinanceLink } from "../billing/Links";
 import { json, useRead } from "../interaction/model";
 import { Feedback, Frame, LimitCard, Paging, Summary, Write } from "./Common";
 import {

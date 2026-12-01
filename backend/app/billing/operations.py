@@ -160,7 +160,7 @@ WHERE billing_refunds.state='declined' RETURNING charge""",
     return {"state": state}
 
 
-def compare(conn, tx):
+def compare(conn, tx, scan):
     outgoing = "receiver" in tx
     peer = tx.get("receiver" if outgoing else "source", {})
     if peer.get("type") != "user" or not isinstance(peer.get("user"), dict):
@@ -170,6 +170,15 @@ def compare(conn, tx):
     charge = str(tx.get("id", ""))
     if not charge:
         return
+    direction = "out" if outgoing else "in"
+    seen = conn.execute(
+        "INSERT INTO billing_statement(charge,direction,scan_id) VALUES(%s,%s,%s) "
+        "ON CONFLICT(charge,direction) DO UPDATE SET scan_id=excluded.scan_id "
+        "WHERE billing_statement.scan_id<>excluded.scan_id RETURNING charge",
+        (charge, direction, scan),
+    ).fetchone()
+    if not seen:
+        policy.issue(conn, "duplicate_statement_" + direction, charge)
     owner = peer["user"].get("id")
     row = conn.execute(
         "SELECT p.amount,s.owner_id,p.order_id FROM billing_payments p JOIN "
@@ -189,8 +198,12 @@ def compare(conn, tx):
     if outgoing:
         ledger.confirm_refund(conn, charge)
     conn.execute(
-        "INSERT INTO billing_statement(charge,direction) VALUES(%s,%s) ON CONFLICT DO NOTHING",
-        (charge, "out" if outgoing else "in"),
+        "DELETE FROM billing_discrepancies WHERE reference=%s AND code IN (%s,%s)",
+        (
+            charge,
+            "unmatched_refund" if outgoing else "unmatched_payment",
+            "refund_interrupted" if outgoing else "missing_statement",
+        ),
     )
 
 
@@ -216,25 +229,29 @@ def reconcile(conn, force=False):
                     "transactions"
                 ]
                 for tx in items:
-                    compare(conn, tx)
+                    compare(conn, tx, cfg["scan_id"])
                 offset += len(items)
                 if len(items) < 100:
                     offset = 0
                     break
         except (provider.ProviderError, KeyError, TypeError):
             policy.issue(conn, "statement_unavailable", "Telegram")
-            conn.execute("UPDATE billing_config SET last_reconciled=now()")
+            conn.execute(
+                "UPDATE billing_config SET last_reconciled=now(),next_offset=%s", (offset,)
+            )
             return {"state": "unavailable"}
         if not offset:
             conn.execute(
                 "INSERT INTO billing_discrepancies(code,reference) SELECT 'missing_statement',"
                 "charge FROM billing_payments p WHERE created_at<now()-interval '1 day' AND "
                 "NOT EXISTS(SELECT 1 FROM billing_statement st WHERE st.charge=p.charge AND "
-                "direction='in') ON CONFLICT DO NOTHING"
+                "direction='in' AND st.scan_id=%s) ON CONFLICT DO NOTHING",
+                (cfg["scan_id"],),
             )
         conn.execute(
-            "UPDATE billing_config SET last_reconciled=now(),balance=%s,next_offset=%s",
-            (balance, offset),
+            "UPDATE billing_config SET last_reconciled=now(),balance=%s,next_offset=%s,"
+            "scan_id=CASE WHEN %s THEN gen_random_uuid() ELSE scan_id END",
+            (balance, offset, offset == 0),
         )
         conn.execute(
             "INSERT INTO billing_discrepancies(code,reference) SELECT 'refund_interrupted',"

@@ -36,8 +36,10 @@ def purchasable(conn, version):
 
 def entitled_subscription(conn, owner):
     return conn.execute(
-        "SELECT id,max(until_at) AS until_at FROM billing_periods WHERE owner_id=%s AND "
-        "from_at<=now() AND until_at>now() GROUP BY id ORDER BY until_at DESC LIMIT 1",
+        "SELECT id,upper(span) AS until_at FROM (SELECT id, "
+        "unnest(range_agg(tstzrange(from_at,until_at,'[)'))) AS span FROM billing_periods "
+        "WHERE owner_id=%s AND until_at>now() GROUP BY id) periods "
+        "WHERE span @> now() ORDER BY until_at DESC LIMIT 1",
         (owner,),
     ).fetchone()
 
@@ -125,7 +127,14 @@ def process(conn, e):
     lock(conn, e.owner)
     if not note_event(conn, e):
         old = conn.execute("SELECT * FROM billing_events WHERE event_key=%s", (e.key,)).fetchone()
-        if (
+        period = int(old["until_at"].timestamp()) if old["until_at"] else None
+        changed_receipt = e.kind != "checkout" and (
+            int(old["at_time"].timestamp()),
+            period,
+            old["recurring"],
+            old["first_recurring"],
+        ) != (e.date, e.until, e.recurring, e.first)
+        if changed_receipt or (
             old["kind"],
             old["payer"],
             old["charge"],
@@ -174,6 +183,7 @@ def process(conn, e):
     if not e.charge:
         policy.issue(conn, "missing_charge", e.key)
         return outcome(conn, e.key, "rejected")
+    conn.execute("SELECT pg_advisory_xact_lock(130015,hashtext(%s))", (e.charge,))
     previous = conn.execute(
         "SELECT * FROM billing_payments WHERE charge=%s", (e.charge,)
     ).fetchone()

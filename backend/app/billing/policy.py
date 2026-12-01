@@ -23,6 +23,11 @@ def environment():
 
 def bind(connection):
     realm = environment()
+    if realm == "telegram_test" and (
+        not os.getenv("BILLING_TEST_BOT_TOKEN")
+        or os.getenv("BOT_TOKEN") != os.getenv("BILLING_TEST_BOT_TOKEN")
+    ):
+        raise RuntimeError("Telegram test identity must match Mini App authentication")
     current = connection.execute("SELECT current_database()").fetchone()[0]
     if realm != "production" and current != os.getenv("BILLING_TEST_DATABASE"):
         raise RuntimeError("Isolated billing database required")

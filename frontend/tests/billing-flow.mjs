@@ -182,7 +182,12 @@ try {
   );
   assert.equal((await user(B)).plan, "free");
   assert.equal((await user("/me/searches")).length, 1);
-  for (const path of ["/me/resumes", "/me/favorites/work", "/discovery/offers?origin=external"])
+  for (const path of [
+    "/me/resumes",
+    "/me/portfolio/cases",
+    "/me/favorites/work",
+    "/discovery/offers?origin=external",
+  ])
     await user(path);
   await user(
     "/me/searches",

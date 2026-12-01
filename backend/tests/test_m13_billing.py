@@ -1,6 +1,7 @@
 import os
 import time
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from uuid import uuid4
 
 import psycopg
@@ -106,7 +107,11 @@ def test_lifecycle_and_boundaries(actors, monkeypatch):
     with ThreadPoolExecutor(max_workers=2) as pool:
         assert all(r["ok"] for r in pool.map(emit, [first, first]))
     assert emit(first.model_copy(update={"key": "redelivery"}))["ok"]
-    assert a.get(B).json()["plan"] == "plus"
+    account = a.get(B).json()
+    assert account["plan"] == "plus"
+    assert (
+        datetime.fromisoformat(account["subscription"]["paid_until"]).timestamp() == until + 2592000
+    )
     assert len(a.get(B + "/payments").json()) == 2
     assert not b.get(B + "/payments").json()
     assert a.post(B + "/orders", json=cmd).status_code == 409
