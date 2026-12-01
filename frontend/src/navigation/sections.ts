@@ -12,7 +12,7 @@ export interface Section {
 export const modes = { work: "Ищу работу", hire: "Ищу специалистов" } as const;
 export const hireMy: Section = {
   slug: "my",
-  title: "Моё",
+  title: "Сохранённое",
   icon: "bookmark",
   empty: "Пока ничего не сохранено",
   description: "Здесь будут специалисты, к которым вы захотите вернуться.",
@@ -34,6 +34,14 @@ export const hireOffers: Section = {
   description: "Здесь будут предложения, которые вы разместите для специалистов.",
 };
 
+const chats: Section = {
+  slug: "chats",
+  title: "Чаты",
+  icon: "chat",
+  empty: "Пока нет обращений",
+  description: "",
+};
+
 export const sections: Record<Mode, readonly Section[]> = {
   work: [
     {
@@ -50,13 +58,7 @@ export const sections: Record<Mode, readonly Section[]> = {
       empty: "Кейсов пока нет",
       description: "Здесь появятся работы и проекты участников.",
     },
-    {
-      slug: "my",
-      title: "Моё",
-      icon: "bookmark",
-      empty: "Пока ничего не сохранено",
-      description: "Здесь будут предложения, к которым вы захотите вернуться.",
-    },
+    chats,
     {
       slug: "profile",
       title: "Профиль",
@@ -74,7 +76,7 @@ export const sections: Record<Mode, readonly Section[]> = {
       description: "Здесь появятся специалисты, открытые к предложениям.",
     },
     hireOffers,
-    hireMy,
+    chats,
     hireTeam,
   ],
 };

@@ -1,0 +1,152 @@
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
+from uuid import uuid4
+
+import psycopg
+import pytest
+from fastapi.testclient import TestClient
+from psycopg.rows import dict_row
+from test_interactions import actors as seed
+from test_interactions import creation
+from test_trust import schema as schema
+
+from app.communication.deadlines import sweep
+from app.db.migrate import migrate
+from app.main import app
+
+API="/api/v1/communication"
+M7="/api/v1/interactions"
+
+
+@pytest.fixture
+def people(schema):
+    migrate()
+    ids=[9201,9202]
+    headers,data=seed.__wrapped__(ids)
+    with psycopg.connect() as conn:
+        conn.execute("INSERT INTO account_team_selection(owner_id,team_id) VALUES(%s,%s)",(ids[1],data["team_id"]))
+    return tuple(TestClient(app,headers=h) for h in headers),data
+
+
+def start(d,**fields):
+    return {"text":"Возможна удалённая работа?","key":str(uuid4()),"kind":"offer","target":d["offer_id"],"mode":"work"}|fields
+
+
+def post(person,path,data,code=200):
+    r=person.post(API+path,json=data)
+    assert r.status_code==code,r.text
+    return r.json()
+
+
+def load(person,mode):
+    return person.get(API+"/capacity/"+mode).json()["capacity"]
+
+
+def test_consent_history_agreements_and_private_access(people):
+    (worker,team,third),d=people
+    body=start(d)
+    room=post(worker,"/rooms",body,201)["id"]
+    assert post(worker,"/rooms",body,201)["id"]==room
+    path="/rooms/"+room
+    msg={"text":"Рассмотрим график","key":str(uuid4())}
+    post(worker,path+"/messages",msg,409)
+    post(worker,path+"/actions",{"action":"accept"},409)
+    assert third.get(API+path).status_code==404
+    post(third,path+"/messages",msg,404)
+    assert team.get(API+"/rooms?mode=hire&bucket=requests").json()["items"][0]["id"]==room
+    post(team,path+"/actions",{"action":"accept"})
+    assert load(team,"hire")["used"]==1
+    mid=post(worker,path+"/messages",msg,201)["id"]
+    assert post(worker,path+"/messages",msg,201)["id"]==mid
+    post(worker,path+"/messages",msg|{"text":"Другой текст"},409)
+    post(team,path+"/messages",msg|{"key":str(uuid4())},201)
+    messages=team.get(API+path+"/messages?after=0").json()["items"]
+    assert [m["id"] for m in messages]==sorted({m["id"] for m in messages})
+    post(team,path+"/read",{"through":messages[-1]["id"]})
+    assert team.get(API+"/rooms?mode=hire").json()["badge"]==0
+    due=(datetime.now(UTC)+timedelta(days=2)).isoformat()
+    aid=post(worker,path+"/agreements",{"title":"Встреча","due":due,"responsible":"peer"},201)["id"]
+    step=path+"/agreements/"+aid
+    post(worker,step,{"action":"confirm","revision":1},409)
+    post(team,step,{"action":"confirm","revision":1})
+    post(team,step,{"action":"reschedule","revision":2,"due":(datetime.now(UTC)+timedelta(days=4)).isoformat()})
+    assert team.get(API+path).json()["agreements"][0]["due"]!=team.get(API+path).json()["agreements"][0]["change_due"]
+    post(worker,step,{"action":"confirm","revision":3})
+    post(team,step,{"action":"done","revision":4})
+    post(worker,path+"/actions",{"action":"close"})
+    for actor in (team,worker):
+        post(actor,path+"/messages",msg|{"key":str(uuid4())},409)
+    assert load(team,"hire")["used"]==0
+
+
+def test_capacity_race_visibility_deadline_and_once(people):
+    (worker,team,third),d=people
+    assert team.put(API+"/capacity/hire",json={"slots":1,"paused":False}).is_success
+    with ThreadPoolExecutor(2) as pool:
+        results=list(pool.map(lambda p:p.post(API+"/rooms",json=start(d)),(worker,third)))
+    assert sorted(x.status_code for x in results)==[201,409]
+    winner=(worker,third)[next(i for i,r in enumerate(results) if r.status_code==201)]
+    room=next(r.json()["id"] for r in results if r.status_code==201)
+    path="/rooms/"+room
+    def in_search():
+        return d["offer_id"] in [r["id"] for r in worker.get("/api/v1/discovery/offers").json()["items"]]
+    assert not in_search()
+    assert worker.get(API+"/source/offer/"+d["offer_id"]).status_code==200
+    due=(datetime.now(UTC)+timedelta(days=8)).isoformat()
+    post(team,path+"/actions",{"action":"later","due":due})
+    post(team,path+"/actions",{"action":"later","due":due},409)
+    with psycopg.connect(autocommit=True,row_factory=dict_row) as conn:
+        conn.execute("UPDATE conversations SET due=now()-interval '1 minute' WHERE id=%s",(room,))
+        sweep(conn)
+        sweep(conn)
+        assert conn.execute("SELECT count(*) n FROM communication_messages WHERE room=%s AND kind='expired'",(room,)).fetchone()["n"]==1
+    assert winner.get(API+path).json()["overdue"] and load(team,"hire")["used"]==1
+    post(team,path+"/actions",{"action":"accept"})
+    post(team,path+"/messages",{"text":"До согласия","key":str(uuid4())},409)
+    post(winner,path+"/actions",{"action":"accept"})
+    post(team,path+"/actions",{"action":"close"})
+    assert in_search()
+    room=post((third if winner is worker else worker),"/rooms",start(d),201)["id"]
+    post(team,"/rooms/"+room+"/actions",{"action":"answer","text":"Да, можно."})
+    assert in_search() and load(team,"hire")["used"]==0
+
+
+def test_m7_shared_capacity_and_personal_scope(people):
+    (worker,team,third),d=people
+    assert worker.put(API+"/capacity/work",json={"slots":1,"paused":False}).is_success
+    formal=team.post(M7,json=creation(d,"invitation"))
+    assert formal.status_code==200,formal.text
+    iid=formal.json()["id"]
+    assert load(worker,"work")["used"]==1
+    assert d["public"] not in [r["id"] for r in team.get("/api/v1/discovery/resumes").json()["items"]]
+    room=post(team,"/rooms",start(d,kind="resume",target=d["public"],mode="hire",interaction=iid),201)["id"]
+    post(worker,"/rooms/"+room+"/actions",{"action":"accept"})
+    post(team,"/rooms/"+room+"/actions",{"action":"close"})
+    assert load(worker,"work")["used"]==1
+    assert team.get(M7+"/"+iid).json()["status"]=="pending"
+    assert third.get(API+"/interactions/"+iid).status_code==404
+    assert worker.post(M7+"/"+iid+"/actions",json={"version":1,"action":"decline"}).is_success
+    assert load(worker,"work")["used"]==0
+    standalone=post(worker,"/rooms",start(d),201)["id"]
+    result=worker.post(M7,json=creation(d))
+    assert result.status_code==200,result.text
+    assert worker.get(API+"/rooms/"+standalone).json()["interaction"]==result.json()["id"]
+    assert load(team,"hire")["used"]==1
+
+
+def test_report_block_pause_and_redaction(people):
+    (worker,team,third),d=people
+    room=post(worker,"/rooms",start(d),201)["id"]
+    path="/rooms/"+room
+    post(team,path+"/actions",{"action":"report","text":"Спам"})
+    assert load(team,"hire")["used"]==0
+    with psycopg.connect() as conn:
+        assert conn.execute("SELECT count(*) FROM trust_messages m JOIN trust_requests r ON m.request_id=r.id WHERE target=%s",(room,)).fetchone()[0]==1
+        conn.execute("UPDATE offers SET status='paused' WHERE id=%s",(d["offer_id"],))
+    ctx=team.get(API+path).json()["context"]
+    assert ctx["path"] is None and ctx["title"]=="Материал недоступен"
+    post(team,path+"/actions",{"action":"block"})
+    post(worker,"/rooms",start(d,kind="team",target=d["other"]),409)
+    team.put(API+"/capacity/hire",json={"slots":1,"paused":True})
+    post(third,"/rooms",start(d,kind="team",target=d["team_id"]),409)
+

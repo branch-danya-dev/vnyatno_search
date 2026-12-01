@@ -37,6 +37,7 @@ def sweep(conn):
     with conn.transaction():
         if not conn.execute("SELECT pg_try_advisory_xact_lock(140003) AS ok").fetchone()["ok"]:
             return
+        conn.execute("DELETE FROM favorite_undo WHERE until_at<=now()")
         rooms=conn.execute("""SELECT c.*,now()>=due AS late FROM conversations c,communication_policy p
            WHERE state='pending' AND ((due<=now() AND missed IS NULL) OR
            (now()<due AND due<=now()+make_interval(hours=>reminder_hours) AND reminded IS NULL))

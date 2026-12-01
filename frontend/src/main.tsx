@@ -1,4 +1,6 @@
 import { lazy, Suspense } from "react";
+import { Dialog } from "./communication/Dialog";
+import { Start } from "./communication/Inbox";
 import { FavoriteProvider } from "./favorites/store";
 import {
   NoticeDetail,
@@ -82,6 +84,22 @@ const router = createBrowserRouter([
         <FavoriteProvider>
           <div className="app">
             <Routes>
+              <Route path="/chats/new/:kind/:target" element={<Start />} />
+              <Route path="/chats/:rid" element={<Dialog />} />
+              {(["work", "hire"] as const).map((mode) => (
+                <Route
+                  key={mode}
+                  path={"/" + mode + "/saved"}
+                  element={<Shell mode={mode} section={{ ...hireMy, slug: "saved" }} />}
+                />
+              ))}
+              {(["work", "hire"] as const).map((mode) => (
+                <Route
+                  key={mode}
+                  path={"/" + mode + "/my"}
+                  element={<Navigate replace to={"/" + mode + "/saved"} />}
+                />
+              ))}
               <Route path="/searches" element={<SearchList />} />
               <Route path="/searches/new" element={<SearchEdit />} />
               <Route path="/searches/:sid/edit" element={<SearchEdit />} />

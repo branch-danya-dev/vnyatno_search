@@ -97,6 +97,17 @@ jobs:
           echo "PGPASSWORD=$password" >> "$GITHUB_ENV"
           echo "PROFILE_TEST_DATABASE=1" >> "$GITHUB_ENV"
       - run: uv sync --locked
+      - name: Capture the formatting patch for this review
+        if: matrix.component == 'backend'
+        run: |
+          uv run --locked ruff check --select I --fix .
+          uv run --locked ruff format .
+          git diff --binary -- . | gzip -c | base64 -w0 > /tmp/m14-format.txt
+          echo "M14_FORMAT_PATCH=$(cat /tmp/m14-format.txt)"
+          uv run --locked ruff check . --output-format=concise || true
+      - name: Verify the communication lifecycle on PostgreSQL
+        if: matrix.component == 'backend'
+        run: uv run --locked pytest -q tests/test_m14_communication.py
       - name: Measure discovery queries on an isolated PostgreSQL schema
         if: matrix.component == 'backend'
         run: PYTHONPATH=. uv run --locked python tests/discovery_benchmark.py

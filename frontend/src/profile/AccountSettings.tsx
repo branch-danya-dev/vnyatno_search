@@ -62,6 +62,9 @@ export function AccountSettings() {
   }
   return (
     <>
+      <TrustLink to="/work/chats?bucket=requests&direction=in">
+        Входящие обращения и лимит
+      </TrustLink>
       <section className="account-settings" aria-label="Настройки аккаунта">
         {editing ? (
           <form onSubmit={save}>

@@ -27,3 +27,20 @@
 .favorites .filter-tabs {
   flex-wrap: wrap;
 }
+
+.saved-deck .pc-swipe {
+  min-height: min(65dvh, 640px);
+  display: grid;
+  align-items: stretch;
+  touch-action: pan-y;
+}
+.saved-deck .pc-swipe > article {
+  height: 100%;
+  margin: 0;
+}
+.saved-deck .pc-pager {
+  justify-content: center;
+}
+.saved-deck .pc-icon {
+  color: inherit;
+}

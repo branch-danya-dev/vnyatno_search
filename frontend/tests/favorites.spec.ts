@@ -103,7 +103,7 @@ test("saved list handles load, retry, private removal and independent filter con
   await page.route("**/favorites/hire?*", (r) =>
     r.fulfill({ json: { items: [], total: 0, size: 16, page: 1 } }),
   );
-  await page.goto("/work/my");
+  await page.goto("/work/saved");
   await expect(page.getByText("Загрузка избранного…")).toBeVisible();
   release();
   await expect(page.getByRole("alert")).toContainText("временно недоступно");
@@ -117,10 +117,10 @@ test("saved list handles load, retry, private removal and independent filter con
   await page.getByLabel("Поиск в избранном").fill("Сервис");
   await page.getByLabel("Сортировка").selectOption("old");
   await expect(page.getByText("По этим условиям ничего не найдено.")).toBeVisible();
-  await page.goto("/hire/my");
+  await page.goto("/hire/saved");
   await expect(page.getByRole("link", { name: "К специалистам" })).toBeVisible();
   await expect(page.getByLabel("Поиск в избранном")).toHaveValue("");
-  await page.goto("/work/my");
+  await page.goto("/work/saved");
   await expect(page.getByRole("button", { name: "Проекты", exact: true })).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -162,7 +162,7 @@ test("page navigation loads one server page and a different signed account start
       },
     });
   });
-  await page.goto("/work/my");
+  await page.goto("/work/saved");
   await expect(page.locator(".favorites .record-card")).toHaveCount(16);
   await page.getByRole("button", { name: "Следующая" }).click();
   await expect(page.getByText("Загрузка страницы…")).toBeVisible();
@@ -207,7 +207,7 @@ test("offer expiry refresh follows server time even when device dates differ", a
       },
     });
   });
-  await page.goto("/work/my");
+  await page.goto("/work/saved");
   await expect(page.getByRole("heading", { name: "Срочная вакансия" })).toBeVisible();
   await expect(page.getByText("Материал больше недоступен.")).toBeVisible();
   expect(reads).toBe(2);

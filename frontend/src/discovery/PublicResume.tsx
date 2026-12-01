@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { problem, usePrivateRequest } from "../api/private";
+import { WriteLink } from "../communication/Inbox";
 import { Bookmark, useFavoriteMode } from "../favorites/store";
 import { StartLink } from "../interaction/Composer";
 import { Collection } from "../portfolio/Views";
@@ -88,6 +89,7 @@ export function PublicResume() {
               <Preview row={row} published />
             )}
             {rid && mode === "hire" && <Bookmark mode={mode} kind="resume" id={rid} />}
+            {rid && <WriteLink kind="resume" id={rid} mode={mode} />}
             {rid && <StartLink id={rid} apply={false} />}
           </>
         ) : (

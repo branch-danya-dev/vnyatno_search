@@ -61,11 +61,11 @@ def start(owner,b):
                 OR (%s='resume' AND i.resume_id=%s AND i.employer_id=%s AND i.team_id=%s))
                 ORDER BY i.created_at DESC LIMIT 1""",(b.kind,b.target,owner,sender_team,b.kind,b.target,owner,sender_team)).fetchone()
         prior=conn.execute("""SELECT id,state FROM conversations WHERE ((sender=%s AND recipient=%s) OR
-            (sender=%s AND recipient=%s)) AND ((kind=%s AND target=%s) OR id=%s)
+            (sender=%s AND recipient=%s)) AND ((kind=%s AND target=%s) OR id=%s OR (sender=%s AND state IN ('declined','reported','blocked')))
             AND (state IN ('active','pending','reconfirm') OR
             (state IN ('declined','answered','reported','blocked','withdrawn') AND sender=%s
              AND ended>now()-make_interval(days=>(SELECT repeat_days FROM communication_policy))))
-            ORDER BY opened DESC LIMIT 1""",(owner,peer,peer,owner,b.kind,b.target,linked["id"] if linked else None,owner)).fetchone()
+            ORDER BY opened DESC LIMIT 1""",(owner,peer,peer,owner,b.kind,b.target,linked["id"] if linked else None,owner,owner)).fetchone()
         if prior:
             if prior["state"] in ("pending","active","reconfirm"):
                 return {"id":prior["id"]}
@@ -155,7 +155,7 @@ def protect(conn,owner,peer,r,b):
     if b.action=="report":
         if not b.text:
             raise cap.conflict("Опишите причину жалобы.")
-        target=conn.execute("SELECT id FROM participant_accounts WHERE telegram_id=%s",(peer,)).fetchone()["id"]
+        target=r["id"]
         report=conn.execute("""INSERT INTO trust_requests(kind,applicant,subject,target_kind,target,category,scope)
           VALUES('report',%s,%s,'participant',%s,'spam','communication') ON CONFLICT DO NOTHING RETURNING id""",(owner,peer,target)).fetchone()
         if not report:

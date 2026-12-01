@@ -28,14 +28,14 @@ CREATE TABLE communication_capacity (
 CREATE TABLE professional_work (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), recipient_scope text NOT NULL,
  safety_closed boolean NOT NULL DEFAULT false,
- m7_id uuid UNIQUE REFERENCES interactions ON DELETE RESTRICT,
+ m7_id uuid UNIQUE REFERENCES interactions ON DELETE SET NULL,
  m7_due timestamptz, m7_extended boolean NOT NULL DEFAULT false,
  m7_decision timestamptz, m7_missed timestamptz, m7_reminded timestamptz,
  m7_resume_offer boolean NOT NULL DEFAULT false, m7_resume_allowed boolean NOT NULL DEFAULT false
 );
 CREATE INDEX professional_work_scope ON professional_work(recipient_scope);
 CREATE TABLE conversations (
- id uuid PRIMARY KEY REFERENCES professional_work ON DELETE RESTRICT,
+ id uuid PRIMARY KEY REFERENCES professional_work ON DELETE CASCADE,
  sender bigint NOT NULL REFERENCES participant_accounts(telegram_id),
  recipient bigint NOT NULL REFERENCES participant_accounts(telegram_id),
  sender_team uuid REFERENCES teams, recipient_team uuid REFERENCES teams,
@@ -50,14 +50,14 @@ CREATE INDEX communication_parties ON conversations(sender,recipient,opened DESC
 CREATE INDEX communication_recipient ON conversations(recipient,updated DESC);
 CREATE INDEX communication_deadlines ON conversations(due) WHERE state='pending';
 CREATE TABLE communication_messages (
- id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, room uuid NOT NULL REFERENCES conversations,
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, room uuid NOT NULL REFERENCES conversations ON DELETE CASCADE,
  author bigint REFERENCES participant_accounts(telegram_id), kind text NOT NULL, body text NOT NULL DEFAULT '',
  request_key uuid, created timestamptz NOT NULL DEFAULT clock_timestamp(),
  CHECK(length(body)<=4000), UNIQUE(room,author,request_key)
 );
 CREATE INDEX communication_timeline ON communication_messages(room,id);
 CREATE TABLE communication_reads (
- room uuid REFERENCES conversations, owner_id bigint REFERENCES participant_accounts(telegram_id),
+ room uuid REFERENCES conversations ON DELETE CASCADE, owner_id bigint REFERENCES participant_accounts(telegram_id),
  last_read bigint NOT NULL DEFAULT 0, muted boolean NOT NULL DEFAULT false, PRIMARY KEY(room,owner_id)
 );
 CREATE TABLE communication_blocks (
@@ -65,7 +65,7 @@ CREATE TABLE communication_blocks (
  created timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(owner_id,other_id), CHECK(owner_id<>other_id)
 );
 CREATE TABLE communication_agreements (
- id uuid PRIMARY KEY DEFAULT gen_random_uuid(), room uuid NOT NULL REFERENCES conversations,
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), room uuid NOT NULL REFERENCES conversations ON DELETE CASCADE,
  title text NOT NULL, description text NOT NULL, responsible bigint NOT NULL REFERENCES participant_accounts(telegram_id),
  proposed_by bigint NOT NULL REFERENCES participant_accounts(telegram_id), due timestamptz NOT NULL,
  state text NOT NULL CHECK(state IN ('proposed','confirmed','done','cancelled')), revision integer NOT NULL DEFAULT 1,
@@ -98,3 +98,10 @@ CREATE TABLE communication_notices (
  key text PRIMARY KEY, created timestamptz NOT NULL DEFAULT now()
 );
 
+
+CREATE TABLE favorite_undo (
+ id uuid PRIMARY KEY, owner_id bigint NOT NULL REFERENCES participant_accounts(telegram_id) ON DELETE CASCADE,
+ mode text NOT NULL, kind text NOT NULL, target uuid NOT NULL,saved_at timestamptz NOT NULL,
+ until_at timestamptz NOT NULL DEFAULT now()+interval '30 seconds'
+);
+CREATE INDEX favorite_undo_expiry ON favorite_undo(until_at);

@@ -8,6 +8,7 @@ import type { OfferHit } from "../offer/model";
 import { VacancyCard } from "../offer/VacancyCard";
 import type { Entry } from "../portfolio/model";
 import { Card, Pages } from "../portfolio/Views";
+import { Pager, SwipeCard } from "../profile/CollectionControls";
 import { EmptyState } from "../ui/EmptyState";
 import { Icon } from "../ui/Icon";
 import { root, useFavorites } from "./store";
@@ -39,7 +40,15 @@ function restored(key: string, mode: Mode): Filters {
   } catch {}
   return initial;
 }
-function SavedRemove({ id, mode }: { id: string; mode: Mode }) {
+function SavedRemove({
+  id,
+  mode,
+  removed,
+}: {
+  id: string;
+  mode: Mode;
+  removed: (id: string) => void;
+}) {
   const store = useFavorites(),
     submit = useSubmit();
   return (
@@ -54,6 +63,7 @@ function SavedRemove({ id, mode }: { id: string; mode: Mode }) {
         onClick={() =>
           void submit.run(async () => {
             await store?.remove(mode, id);
+            removed(id);
           })
         }
       >
@@ -63,8 +73,8 @@ function SavedRemove({ id, mode }: { id: string; mode: Mode }) {
     </div>
   );
 }
-function Row({ row, mode }: { row: Saved; mode: Mode }) {
-  const remove = <SavedRemove id={row.id} mode={mode} />;
+function Row({ row, mode, removed }: { row: Saved; mode: Mode; removed: (id: string) => void }) {
+  const remove = <SavedRemove id={row.id} mode={mode} removed={removed} />;
   if (!row.item)
     return (
       <article className="record-card saved-card">
@@ -97,12 +107,29 @@ export function FavoritesList({ mode }: { mode: Mode }) {
 }
 function Shelf({ mode, storageKey }: { mode: Mode; storageKey: string }) {
   const [filters, set] = useState(() => restored(storageKey, mode)),
-    [page, go] = useState(1),
+    [page, go] = useState(() =>
+      Math.max(1, Number(sessionStorage.getItem(storageKey + ":page")) || 1),
+    ),
+    [deck, showDeck] = useState(() => sessionStorage.getItem(storageKey + ":view") === "cards"),
+    [pos, select] = useState(() => sessionStorage.getItem(storageKey + ":anchor") || ""),
+    [removed, rememberRemoved] = useState(""),
     [text, settle] = useState(filters.q);
-  const store = useFavorites();
+  const store = useFavorites(),
+    undo = useSubmit();
+  useEffect(() => {
+    sessionStorage.setItem(storageKey + ":page", String(page));
+    sessionStorage.setItem(storageKey + ":view", deck ? "cards" : "list");
+    sessionStorage.setItem(storageKey + ":anchor", pos);
+  }, [storageKey, page, deck, pos]);
+  useEffect(() => {
+    if (!removed) return;
+    const t = window.setTimeout(() => rememberRemoved(""), 26000);
+    return () => clearTimeout(t);
+  }, [removed]);
   const update = (patch: Partial<Filters>) => {
     set((p) => ({ ...p, ...patch }));
     go(1);
+    select("");
   };
   useEffect(() => {
     try {
@@ -148,6 +175,22 @@ function Shelf({ mode, storageKey }: { mode: Mode; storageKey: string }) {
     );
     return () => clearTimeout(t);
   }, [data, page, refresh]);
+  const current = Math.max(0, data?.items.findIndex((i) => i.id === pos) ?? 0);
+  function move(delta: number) {
+    if (!data) return;
+    const next = current + delta;
+    if (data.items[next]) select(data.items[next].id);
+    else if (next >= data.items.length && page * data.size < data.total) {
+      go(page + 1);
+      select("");
+    } else if (next < 0 && page > 1) {
+      go(page - 1);
+      select("@last");
+    }
+  }
+  useEffect(() => {
+    if (pos === "@last" && data?.items.length) select(data.items[data.items.length - 1].id);
+  }, [pos, data]);
   const constrained = Boolean(filters.q.trim() || filters.category !== "all");
   const empty = (
     <EmptyState
@@ -163,6 +206,24 @@ function Shelf({ mode, storageKey }: { mode: Mode; storageKey: string }) {
   );
   return (
     <div className="discovery favorites">
+      {removed && (
+        <div role="status">
+          Убрано из сохранённого{" "}
+          <button
+            type="button"
+            disabled={undo.busy}
+            onClick={() =>
+              void undo.run(async () => {
+                await store?.undo(mode, removed);
+                rememberRemoved("");
+              })
+            }
+          >
+            Отменить
+          </button>
+          {undo.error}
+        </div>
+      )}
       <div className="catalog-controls">
         <label className="search-field">
           <Icon name="search" />
@@ -222,10 +283,22 @@ function Shelf({ mode, storageKey }: { mode: Mode; storageKey: string }) {
       ) : (
         <>
           <p role="status">Найдено: {data.total}</p>
-          {data.items.map((row) => (
-            <Row key={row.id} row={row} mode={mode} />
-          ))}
-          <Pages {...data} change={go} />
+          <button type="button" className="button quiet" onClick={() => showDeck(!deck)}>
+            {deck ? "Компактный список" : "Полноэкранные карточки"}
+          </button>
+          {deck && data.items[current] ? (
+            <div className="saved-deck">
+              <SwipeCard label="Сохранённые карточки" move={move}>
+                <Row row={data.items[current]} mode={mode} removed={rememberRemoved} />
+              </SwipeCard>
+              <Pager index={(page - 1) * data.size + current} total={data.total} move={move} />
+            </div>
+          ) : (
+            data.items.map((row) => (
+              <Row key={row.id} row={row} mode={mode} removed={rememberRemoved} />
+            ))
+          )}
+          {!deck && <Pages {...data} change={go} />}
         </>
       )}
     </div>

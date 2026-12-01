@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { problem } from "../api/private";
+import { WriteLink } from "../communication/Inbox";
 import { lastPath } from "../navigation/history";
 import { useTelegramBack } from "../telegram/useTelegramBack";
 import { ReportMenu, TeamTrust } from "../trust/Common";
@@ -77,6 +78,7 @@ export function TeamRecord({ id, view }: { id: string; view: "edit" | "preview" 
           published={published}
           revision={"revision" in row ? row.revision : undefined}
         />
+        {published && <WriteLink kind="team" id={id} />}
         {published && <TeamTrust id={id} />}
         {!published && "status" in row && row.status !== "archived" && (
           <Link className="button outline" to={`/hire/team/${id}/edit`}>
