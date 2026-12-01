@@ -327,7 +327,9 @@ export function CasePage() {
         {data ? (
           <>
             <Body id={data.id} d={data.data} />
-            <Bookmark mode={mode} kind="portfolio_case" id={data.id} />
+            {data.status === "published" && (
+              <Bookmark mode={mode} kind="portfolio_case" id={data.id} />
+            )}
             <button
               type="button"
               className="button outline"

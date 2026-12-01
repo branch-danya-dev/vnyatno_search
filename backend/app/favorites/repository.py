@@ -11,8 +11,7 @@ SCOPE = "owner_id=%s AND mode=%s AND entity_type=%s AND target_id=%s"
 def visible_target(conn, kind, tid):
     if kind == "offer":
         locked = conn.execute(
-            "SELECT o.id FROM offers o JOIN teams t ON t.id=o.team_id "
-            "WHERE o.id=%s FOR SHARE OF t",
+            "SELECT o.id FROM offers o JOIN teams t ON t.id=o.team_id WHERE o.id=%s FOR SHARE OF t",
             (tid,),
         ).fetchone()
         if locked:
