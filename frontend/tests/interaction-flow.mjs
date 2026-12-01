@@ -84,7 +84,15 @@ export async function exerciseInteractions(candidate, employer, origin, launch) 
   await api(`/me/resumes/${cv.id}/actions/publish?version=${cv.revision}`, "POST");
   await employer.goto(origin + "/hire/specialists");
   await heading(employer, "Сервис-менеджер").click();
+  const choices = employer.waitForResponse(
+    (response) =>
+      response.url().includes("/interactions/options?resume_id=") &&
+      !response.url().includes("availability_only"),
+  );
   await link(employer, "Пригласить").click();
+  const response = await choices;
+  assert.equal(response.status(), 200, await response.text());
+  assert.ok((await response.json()).offers.some((o) => o.data.title === "Дизайнер прототипа"));
   await employer
     .getByLabel("Предложение", { exact: true })
     .selectOption({ label: "Дизайнер прототипа" });

@@ -108,7 +108,7 @@ export function Composer({ apply }: { apply: boolean }) {
     if (key.current.payload !== fingerprint)
       key.current = { payload: fingerprint, id: crypto.randomUUID() };
     const reply = await request(endpoint, json("POST", { ...payload, request_id: key.current.id }));
-    navigate(`/interactions/${reply.id}`, { replace: true });
+    navigate(`/interactions/${reply.id}`, { replace: true, state: { existing: reply.existing } });
   }
   return (
     <div className="scroll-area">
@@ -117,7 +117,9 @@ export function Composer({ apply }: { apply: boolean }) {
           ← Назад
         </button>
         <h1>{apply ? "Отклик на предложение" : "Приглашение специалиста"}</h1>
-        {error ? (
+        {!request ? (
+          <p>Откройте приложение через Telegram.</p>
+        ) : error ? (
           <p role="alert">
             {error}{" "}
             <button type="button" onClick={refresh}>
@@ -163,6 +165,7 @@ export function Composer({ apply }: { apply: boolean }) {
                     <label className="record-field">
                       Резюме для отправки
                       <select
+                        aria-label="Резюме для отправки"
                         value={cv.id}
                         onChange={(e) => {
                           setResume(e.target.value);
@@ -196,6 +199,7 @@ export function Composer({ apply }: { apply: boolean }) {
                     <label className="record-field">
                       Команда
                       <select
+                        aria-label="Команда"
                         value={tid ?? ""}
                         onChange={(e) => {
                           setTeam(e.target.value);
@@ -211,7 +215,11 @@ export function Composer({ apply }: { apply: boolean }) {
                     </label>
                     <label className="record-field">
                       Предложение
-                      <select value={chosen.id} onChange={(e) => setOffer(e.target.value)}>
+                      <select
+                        aria-label="Предложение"
+                        value={chosen.id}
+                        onChange={(e) => setOffer(e.target.value)}
+                      >
                         {options.map((o) => (
                           <option key={o.id} value={o.id}>
                             {o.data.title}

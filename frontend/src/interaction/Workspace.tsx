@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { remuneration, statusLabel } from "../offer/model";
 import { OfferPage } from "../offer/OfferPage";
 import type { Resume } from "../resume/model";
@@ -171,6 +171,8 @@ export function Inbox({ team = false }: { team?: boolean }) {
               Повторить
             </button>
           </p>
+        ) : !request ? (
+          <p>Откройте приложение через Telegram.</p>
         ) : !data ? (
           <p role="status">Загрузка…</p>
         ) : (
@@ -249,6 +251,7 @@ export function Inbox({ team = false }: { team?: boolean }) {
 }
 
 export function Interaction() {
+  const { state } = useLocation();
   const { iid } = useParams(),
     navigate = useNavigate();
   const url = `${endpoint}/${iid}`,
@@ -274,7 +277,15 @@ export function Interaction() {
           ← Назад
         </button>
         {r ? (
-          <DetailBody key={r.id} r={r} refresh={refresh} />
+          <>
+            {state?.existing && (
+              <p role="status">
+                По этому предложению уже есть взаимодействие. Ниже указаны переданная версия резюме
+                и текущий статус.
+              </p>
+            )}
+            <DetailBody key={r.id} r={r} refresh={refresh} />
+          </>
         ) : error ? (
           <p role="alert">
             {error}{" "}
@@ -283,7 +294,9 @@ export function Interaction() {
             </button>
           </p>
         ) : (
-          <p role="status">Загрузка взаимодействия…</p>
+          <p role="status">
+            {request ? "Загрузка взаимодействия…" : "Откройте приложение через Telegram."}
+          </p>
         )}
       </main>
     </div>

@@ -180,11 +180,12 @@ def create(owner, body):
             snapshot = resume_version(resume, now.date()) if candidate_sends else None
             due = deadline(offer["data"].get("reply_time", ""), now) if candidate_sends else None
             iid = conn.execute(
-                "INSERT INTO interactions(candidate_id,resume_id,offer_id,team_id,direction,"
-                "offer_snapshot,resume_snapshot,resume_title,message,due_at,created_at) VALUES "
-                "(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id",
+                "INSERT INTO interactions(candidate_id,employer_id,resume_id,offer_id,team_id,"
+                "direction,offer_snapshot,resume_snapshot,resume_title,message,due_at,created_at) "
+                "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id",
                 (
                     candidate,
+                    team["owner_id"],
                     body.resume_id,
                     body.offer_id,
                     body.team_id,
@@ -272,6 +273,11 @@ def transition(owner, iid, body):
         )
         if terminal:
             conn.execute("DELETE FROM interaction_contacts WHERE interaction_id=%s", (iid,))
+        conn.execute(
+            "UPDATE interaction_events SET seen_at=clock_timestamp() WHERE interaction_id=%s "
+            "AND actor<>%s AND seen_at IS NULL",
+            (iid, side),
+        )
         event(conn, iid, side, action, status, body.note if action in ("decline", "close") else "")
         return {"id": iid, "status": status}
 

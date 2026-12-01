@@ -31,7 +31,7 @@ FIELDS += "".join(
     )
 )
 FIELDS += ", " + CANDIDATE + "->'salary' AS expected_salary"
-FIELDS += ", i.resume_title AS position"
+FIELDS += ", coalesce(i.resume_snapshot#>>'{data,position}',i.resume_title) AS position"
 FIELDS += """,coalesce((i.resume_snapshot->>'experience_months')::int,
  CASE WHEN r.id IS NOT NULL THEN discovery_experience(r.data,current_date) END)
  AS experience_months"""

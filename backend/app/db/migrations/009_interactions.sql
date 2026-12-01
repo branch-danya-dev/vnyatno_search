@@ -1,9 +1,13 @@
+CREATE UNIQUE INDEX resumes_account_identity ON resumes(telegram_id,id);
+CREATE UNIQUE INDEX offers_team_identity ON offers(team_id,id);
+
 CREATE TABLE interactions (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     candidate_id bigint NOT NULL REFERENCES participant_accounts(telegram_id) ON DELETE RESTRICT,
-    resume_id uuid NOT NULL REFERENCES resumes(id) ON DELETE RESTRICT,
-    offer_id uuid NOT NULL REFERENCES offers(id) ON DELETE RESTRICT,
-    team_id uuid NOT NULL REFERENCES teams(id) ON DELETE RESTRICT,
+    employer_id bigint NOT NULL REFERENCES participant_accounts(telegram_id) ON DELETE RESTRICT,
+    resume_id uuid NOT NULL,
+    offer_id uuid NOT NULL,
+    team_id uuid NOT NULL,
     direction text NOT NULL CHECK (direction IN ('application','invitation')),
     status text NOT NULL DEFAULT 'pending' CHECK (status IN
         ('pending','reviewing','discussion','declined','withdrawn','completed','closed')),
@@ -19,6 +23,10 @@ CREATE TABLE interactions (
     ended_at timestamptz,
     candidate_confirmed boolean NOT NULL DEFAULT false,
     employer_confirmed boolean NOT NULL DEFAULT false,
+    FOREIGN KEY(candidate_id,resume_id) REFERENCES resumes(telegram_id,id) ON DELETE RESTRICT,
+    FOREIGN KEY(team_id,offer_id) REFERENCES offers(team_id,id) ON DELETE RESTRICT,
+    FOREIGN KEY(employer_id,team_id) REFERENCES teams(owner_id,id) ON DELETE RESTRICT,
+    CHECK (candidate_id<>employer_id),
     CHECK (direction='invitation' OR resume_snapshot IS NOT NULL),
     CHECK ((status IN ('declined','withdrawn','completed','closed')) = (ended_at IS NOT NULL)),
     CHECK ((status='completed') = (candidate_confirmed AND employer_confirmed))
@@ -64,9 +72,9 @@ CREATE TABLE interaction_contacts (
 
 CREATE FUNCTION protect_interaction_snapshot() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
- IF ROW(NEW.candidate_id,NEW.resume_id,NEW.offer_id,NEW.team_id,NEW.direction,NEW.offer_snapshot,
+ IF ROW(NEW.candidate_id,NEW.employer_id,NEW.resume_id,NEW.offer_id,NEW.team_id,NEW.direction,NEW.offer_snapshot,
         NEW.message,NEW.created_at,NEW.due_at,NEW.resume_title)
-    IS DISTINCT FROM ROW(OLD.candidate_id,OLD.resume_id,OLD.offer_id,OLD.team_id,OLD.direction,
+    IS DISTINCT FROM ROW(OLD.candidate_id,OLD.employer_id,OLD.resume_id,OLD.offer_id,OLD.team_id,OLD.direction,
         OLD.offer_snapshot,OLD.message,OLD.created_at,OLD.due_at,OLD.resume_title)
  OR (NEW.resume_snapshot IS DISTINCT FROM OLD.resume_snapshot AND NOT
     (OLD.resume_snapshot IS NULL AND OLD.direction='invitation' AND OLD.status='pending'
