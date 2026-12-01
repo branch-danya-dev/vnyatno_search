@@ -65,6 +65,7 @@ function Photo({
     [visible, mark] = useState(false),
     anchor = useRef<HTMLSpanElement>(null),
     dialog = useRef<HTMLDialogElement>(null);
+  useTelegramBack(() => setView(false), 4, view);
   useEffect(() => {
     if (!anchor.current) return;
     const obs = new IntersectionObserver(

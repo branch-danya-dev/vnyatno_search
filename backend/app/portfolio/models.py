@@ -13,6 +13,9 @@ Long = Annotated[str, StringConstraints(max_length=6000)]
 Link = Annotated[str, StringConstraints(max_length=2048)]
 State = Literal["ongoing", "finished"]
 Action = Literal["publish", "unpublish", "archive", "restore"]
+# Normalization expands a character to at most three bytes (C++ / C#).
+# This keeps the complete document below PostgreSQL's 1 MiB lexeme-data limit.
+MAX_DOCUMENT_CHARS = 250_000
 
 
 class Node(Fields):
@@ -144,7 +147,18 @@ def meaningful(b):
     return bool(b.assets)
 
 
+def indexable(data):
+    if len(data.document()) > MAX_DOCUMENT_CHARS:
+        raise ApiError(
+            422,
+            "case_too_large",
+            "В кейсе слишком много текста. Сократите общий объём полей, блоков и этапов "
+            "до 250 000 символов.",
+        )
+
+
 def publishable(data):
+    indexable(data)
     for value, label in [
         (data.title, "название"),
         (data.author, "публичное имя автора"),

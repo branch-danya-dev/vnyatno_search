@@ -540,6 +540,7 @@ function CaseEditor({ cid }: { cid: string }) {
                     />
                   </section>
                   <h2>Содержание и этапы</h2>
+                  <p>Общий объём текста в полях, блоках и этапах — до 250 000 символов.</p>
                   <Blocks
                     items={form.blocks}
                     assets={row.assets}

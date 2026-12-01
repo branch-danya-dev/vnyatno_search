@@ -5,9 +5,12 @@ from io import BytesIO
 import psycopg
 import pytest
 from PIL import Image, PngImagePlugin
+from psycopg.types.json import Jsonb
 
 from app.account.models import TelegramUser
 from app.account.repository import start_session
+from app.portfolio.models import MAX_DOCUMENT_CHARS, CaseData
+from app.portfolio.repository import card
 
 OWN = "/api/v1/me/portfolio/cases"
 PUBLIC = "/api/v1/portfolio/cases"
@@ -310,3 +313,81 @@ async def test_public_cases_without_public_resume(client, people):
     assert (
         await client.get("/api/v1/interactions/options?resume_id=" + cvs[0], headers=b)
     ).status_code == 404
+
+
+def large_document():
+    serial = iter(range(100000))
+    return data(
+        blocks=[
+            dict(
+                kind="stage",
+                title="Этап",
+                blocks=[
+                    dict(kind="text", text=" ".join(f"слово{next(serial):06d}" for _ in range(500)))
+                    for _ in range(39)
+                ],
+            )
+            for _ in range(4)
+        ]
+    )
+
+
+@pytest.mark.anyio
+async def test_portfolio_document_limit_is_atomic_and_boundary_is_searchable(client, people):
+    owner, reader, _ = people
+    cid = (await client.post(OWN, headers=owner)).json()["id"]
+    root = OWN + "/" + cid
+    oversized = large_document()
+    # Each individual field and all 160 elements fit the original M8 limits.
+    assert len(CaseData.model_validate(oversized).document()) > MAX_DOCUMENT_CHARS
+    result = await client.put(root + "?version=1", headers=owner, json=oversized)
+    assert result.status_code == 422 and result.json()["error"]["code"] == "case_too_large"
+    assert (await client.get(root, headers=owner)).json()["revision"] == 1
+
+    # Fill the aggregate limit exactly, retaining non-ASCII and expanded C++ terms.
+    entry = data(blocks=oversized["blocks"][0]["blocks"][:])
+    entry["blocks"].append(dict(kind="text", text="C++ C# " * 700))
+    room = MAX_DOCUMENT_CHARS - len(CaseData.model_validate(entry).document())
+    while room:
+        length = min(room - 1, 6000)
+        entry["blocks"].append(dict(kind="text", text="я" * length))
+        room = MAX_DOCUMENT_CHARS - len(CaseData.model_validate(entry).document())
+    assert len(CaseData.model_validate(entry).document()) == MAX_DOCUMENT_CHARS
+    assert (await client.put(root + "?version=1", headers=owner, json=entry)).status_code == 200
+    assert (
+        await client.post(root + "/actions/publish?version=2&confirm=true", headers=owner)
+    ).status_code == 200
+    for query in ("слово019499", "C++", "C#"):
+        result = await client.get(SEARCH, headers=reader, params={"q": query})
+        assert result.status_code == 200 and result.json()["items"][0]["id"] == cid
+    before = (await client.get(root, headers=owner)).json()
+    entry["blocks"][-1]["text"] += "я"
+    result = await client.put(root + "?version=3", headers=owner, json=entry)
+    assert result.status_code == 422 and result.json()["error"]["code"] == "case_too_large"
+    assert (await client.get(root, headers=owner)).json() == before
+
+
+@pytest.mark.anyio
+async def test_legacy_oversized_draft_remains_readable_searchable_and_repairable(client, people):
+    owner, other, _ = people
+    cid = (await client.post(OWN, headers=owner)).json()["id"]
+    root = OWN + "/" + cid
+    large = CaseData.model_validate(large_document())
+    with psycopg.connect() as conn:
+        conn.execute(
+            "UPDATE portfolio_cases SET data=%s,card=%s,search_text=%s WHERE id=%s",
+            (Jsonb(large.model_dump(mode="json")), Jsonb(card(large)), large.document(), cid),
+        )
+    before = (await client.get(root, headers=owner)).json()
+    assert before["data"] == large.model_dump(mode="json")
+    for query, count in (("слово077499 слово000", 1), ("нетсовпадения", 0), ("+++", 0)):
+        result = await client.get(OWN, headers=owner, params={"q": query})
+        assert result.status_code == 200 and result.json()["total"] == count
+    assert (await client.get(OWN, headers=other, params={"q": "слово077499"})).json()["total"] == 0
+    result = await client.post(root + "/actions/publish?version=1&confirm=true", headers=owner)
+    assert result.status_code == 422 and result.json()["error"]["code"] == "case_too_large"
+    assert (await client.get(root, headers=owner)).json() == before
+    assert (await client.put(root + "?version=1", headers=owner, json=data())).status_code == 200
+    assert (
+        await client.post(root + "/actions/publish?version=2&confirm=true", headers=owner)
+    ).status_code == 200

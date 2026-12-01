@@ -61,3 +61,62 @@ test("case editor keeps local changes on conflict and previews author text liter
   await expect(page.locator("article.portfolio-case em")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Документ", exact: true })).toHaveCount(0);
 });
+
+test("Telegram Back closes a case image before leaving its page", async ({ page }) => {
+  const cid = "10000000-0000-4000-8000-000000000001";
+  const aid = "20000000-0000-4000-8000-000000000001";
+  await page.route("https://telegram.org/js/**", (r) =>
+    r.fulfill({
+      contentType: "application/javascript",
+      body: `
+        const listeners = new Set();
+        window.Telegram = { WebApp: {
+          initData: "fixture", platform: "ios", ready() {}, expand() {},
+          isVersionAtLeast() { return true }, onEvent() {}, offEvent() {},
+          setBackgroundColor() {}, setHeaderColor() {}, setBottomBarColor() {},
+          BackButton: { show() {}, hide() {}, onClick(fn) { listeners.add(fn) }, offClick(fn) { listeners.delete(fn) } }
+        }};
+        window.addEventListener("test-telegram-back", () => [...listeners].forEach(fn => fn()));
+      `,
+    }),
+  );
+  await page.route("**/api/v1/auth/telegram", (r) => r.fulfill({ json: loginFixture }));
+  await page.route("**/api/v1/portfolio/cases/" + cid, (r) =>
+    r.fulfill({
+      json: {
+        id: cid,
+        data: {
+          title: "Иллюстрация",
+          author: "Ирина",
+          direction: "Дизайн",
+          summary: "Работа",
+          role: "Автор",
+          period: "",
+          skills: [],
+          work_state: "ongoing",
+          cover: aid,
+          blocks: [],
+        },
+        resumes: [],
+        own: false,
+      },
+    }),
+  );
+  await page.route("**/api/v1/portfolio/cases/*/media/**", (r) =>
+    r.fulfill({
+      contentType: "image/png",
+      body: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=",
+        "base64",
+      ),
+    }),
+  );
+  await page.goto("/portfolio/" + cid);
+  await page.getByRole("button", { name: "Открыть изображение · Обложка кейса" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event("test-telegram-back")));
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp("/portfolio/" + cid + "$"));
+  await page.evaluate(() => window.dispatchEvent(new Event("test-telegram-back")));
+  await expect(page).toHaveURL(/\/work\/portfolio$/);
+});
