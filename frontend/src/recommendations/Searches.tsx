@@ -1,0 +1,304 @@
+import { useState } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { ResumeCard, type ResumeHit } from "../discovery/Discovery";
+import { FilterPanel } from "../discovery/FilterPanel";
+import type { Filters } from "../discovery/filters";
+import { json, useRead, useSubmit } from "../interaction/model";
+import type { OfferHit } from "../offer/model";
+import { OfferCard } from "../offer/OfferPage";
+import { Feedback, Frame } from "../trust/Common";
+
+type Mode = "work" | "hire";
+interface Draft {
+  name: string;
+  mode: Mode;
+  filters: Filters;
+  source: string | null;
+  active: boolean;
+  notify: boolean;
+}
+interface Row extends Draft {
+  id: string;
+  resume_id: string | null;
+  offer_id: string | null;
+}
+const base = "/api/v1/me/searches";
+type Choice = { id: string; title: string };
+export function SavedControls({
+  mode,
+  query,
+  personal,
+}: {
+  mode: Mode;
+  query: string;
+  personal: boolean;
+}) {
+  const rows = useRead<Row[]>(personal ? base + "?mode=" + mode : null);
+  const nav = useNavigate();
+  const params = new URLSearchParams(query);
+  const source = params.get("source");
+  for (const key of ["page", "size", "source"]) params.delete(key);
+  return (
+    <div className="record-actions">
+      <Link
+        className="button outline"
+        to="/searches/new"
+        state={{ mode, filters: Object.fromEntries(params), source }}
+      >
+        Сохранить поиск
+      </Link>
+      <Link className="button quiet" to="/searches">
+        Мои поиски
+      </Link>
+      {personal && !!rows.data?.length && (
+        <label>
+          Сохранённая подборка{" "}
+          <select value="" onChange={(e) => nav("/searches/" + e.target.value + "/results")}>
+            <option value="">Выбрать поиск</option>
+            {rows.data.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+    </div>
+  );
+}
+export function SearchList() {
+  const [page, setPage] = useState(1);
+  const r = useRead<Row[]>(base + "?page=" + page);
+  return (
+    <Frame heading="Мои поиски">
+      <Feedback error={r.error} retry={r.refresh} />
+      {r.data?.length === 0 && <p>Сохранённых поисков пока нет.</p>}
+      {r.data?.map((s) => (
+        <article className="record-card" key={s.id}>
+          <h2>{s.name}</h2>
+          <p>
+            {s.mode === "work" ? "Поиск работы" : "Поиск специалистов"} ·{" "}
+            {s.active ? "Мониторинг включён" : "На паузе"}
+          </p>
+          <Link to={"/searches/" + s.id + "/results"}>Открыть результаты</Link>
+          {" · "}
+          <Link to={"/searches/" + s.id + "/edit"}>Настроить</Link>
+        </article>
+      ))}
+      <Pages page={page} next={r.data?.length === 30} set={setPage} />
+    </Frame>
+  );
+}
+export function Pages({
+  page,
+  next,
+  set,
+}: {
+  page: number;
+  next: boolean;
+  set: (n: number) => void;
+}) {
+  return page > 1 || next ? (
+    <div className="record-actions">
+      <button type="button" disabled={page === 1} onClick={() => set(page - 1)}>
+        Предыдущая
+      </button>
+      <span>Страница {page}</span>
+      <button type="button" disabled={!next} onClick={() => set(page + 1)}>
+        Следующая
+      </button>
+    </div>
+  ) : null;
+}
+export function SearchEdit() {
+  const { sid } = useParams(),
+    loc = useLocation();
+  const r = useRead<Row>(sid ? base + "/" + sid : null);
+  const initial = sid ? r.data : loc.state;
+  if (sid && !initial)
+    return (
+      <Frame heading="Сохранённый поиск">
+        <Feedback error={r.error} retry={r.refresh} />
+      </Frame>
+    );
+  const raw = initial ?? {};
+  return (
+    <Editor
+      key={sid || "new"}
+      sid={sid}
+      first={{
+        name: raw.name ?? "",
+        mode: raw.mode === "hire" ? "hire" : "work",
+        filters: Object.fromEntries(
+          Object.entries(raw.filters ?? {}).map(([k, v]) => [k, String(v)]),
+        ),
+        source: raw.source ?? raw.resume_id ?? raw.offer_id ?? null,
+        active: raw.active ?? false,
+        notify: raw.notify ?? false,
+      }}
+    />
+  );
+}
+function Editor({ first, sid }: { first: Draft; sid?: string }) {
+  const [draft, set] = useState(first),
+    [panel, show] = useState(false),
+    [remove, confirm] = useState(false);
+  const r = useRead<{ resumes: Choice[]; offers: Choice[] }>("/api/v1/discovery/sources"),
+    nav = useNavigate(),
+    op = useSubmit();
+  const patch = (p: Partial<Draft>) => set({ ...draft, ...p });
+  const catalog = draft.mode === "work" ? "offers" : "resumes";
+  const { q = "", kind, ...rest } = draft.filters;
+  return (
+    <Frame heading={sid ? "Настроить поиск" : "Сохранить поиск"}>
+      <form
+        className="record-fields"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void op.run(async () => {
+            if (!r.request) return;
+            await r.request(sid ? base + "/" + sid : base, json(sid ? "PUT" : "POST", draft));
+            nav("/searches");
+          });
+        }}
+      >
+        <label>
+          Название поиска
+          <input
+            required
+            maxLength={100}
+            value={draft.name}
+            onChange={(e) => patch({ name: e.target.value })}
+          />
+        </label>
+        <label>
+          Поисковый запрос
+          <input
+            maxLength={160}
+            value={q}
+            onChange={(e) => patch({ filters: { ...draft.filters, q: e.target.value } })}
+          />
+        </label>
+        <label>
+          {draft.mode === "work" ? "Основа подборки · резюме" : "Основа подборки · предложение"}
+          <select
+            value={draft.source ?? ""}
+            onChange={(e) => patch({ source: e.target.value || null })}
+          >
+            <option value="">Только мои условия</option>
+            {(draft.mode === "work" ? r.data?.resumes : r.data?.offers)?.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.title || "Без названия"}
+              </option>
+            ))}
+          </select>
+        </label>
+        {draft.mode === "work" && (
+          <label>
+            Вид предложения
+            <select
+              value={kind || ""}
+              onChange={(e) => {
+                const f = { ...draft.filters };
+                if (e.target.value) f.kind = e.target.value;
+                else delete f.kind;
+                patch({ filters: f });
+              }}
+            >
+              <option value="">Все предложения</option>
+              <option value="job">Работа</option>
+              <option value="project">Проекты</option>
+            </select>
+          </label>
+        )}
+        <button type="button" className="button outline" onClick={() => show(true)}>
+          Условия поиска · {Object.keys(rest).length}
+        </button>
+        <label>
+          <input
+            type="checkbox"
+            checked={draft.active}
+            onChange={(e) => patch({ active: e.target.checked })}
+          />{" "}
+          Мониторинг новых результатов
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={draft.notify}
+            onChange={(e) => patch({ notify: e.target.checked })}
+          />{" "}
+          Уведомлять о новых совпадениях
+        </label>
+        <Link to="/notification-settings">Частота и каналы доставки</Link>
+        <Feedback error={op.error || r.error} />
+        <button className="button" disabled={op.busy} type="submit">
+          Сохранить
+        </button>
+      </form>
+      {sid &&
+        (remove ? (
+          <button
+            type="button"
+            onClick={() =>
+              void op.run(async () => {
+                await r.request?.(base + "/" + sid, { method: "DELETE" });
+                nav("/searches");
+              })
+            }
+          >
+            Подтвердить удаление
+          </button>
+        ) : (
+          <button type="button" className="button quiet" onClick={() => confirm(true)}>
+            Удалить поиск
+          </button>
+        ))}
+      {panel && (
+        <FilterPanel
+          catalog={catalog}
+          tab={kind || "personal"}
+          initial={rest}
+          close={() => show(false)}
+          apply={(f) => {
+            patch({ filters: { ...f, ...(q ? { q } : {}), ...(kind ? { kind } : {}) } });
+            show(false);
+          }}
+        />
+      )}
+    </Frame>
+  );
+}
+export function SearchResults() {
+  const { sid } = useParams(),
+    [page, set] = useState(1);
+  const s = useRead<Row>(base + "/" + sid),
+    r = useRead<{
+      items: ((OfferHit | ResumeHit) & { reasons?: string[] })[];
+      size: number;
+      total: number;
+    }>(base + "/" + sid + "/results?page=" + page);
+  return (
+    <Frame heading={s.data?.name || "Результаты поиска"}>
+      <Link to={"/searches/" + sid + "/edit"}>Настроить условия</Link>
+      <Feedback error={r.error} retry={r.refresh} />
+      {r.data && <p>Найдено: {r.data.total}</p>}
+      {r.data?.items.map((i) => (
+        <article key={i.id} className="record-card">
+          <Link
+            to={
+              "/" +
+              ("kind" in i ? (i.external_source ? "external" : "offers") : "resumes") +
+              "/" +
+              i.id
+            }
+          >
+            {"kind" in i ? <OfferCard row={i} /> : <ResumeCard row={i} />}
+          </Link>
+          {!!i.reasons?.length && <p>{i.reasons.join(" · ")}</p>}
+        </article>
+      ))}
+      <Pages page={page} next={!!r.data && page * r.data.size < r.data.total} set={set} />
+    </Frame>
+  );
+}

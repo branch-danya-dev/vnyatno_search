@@ -5,6 +5,7 @@ import { useAccount } from "../api/session";
 import { Bookmark } from "../favorites/store";
 import { day, type OfferHit } from "../offer/model";
 import { OfferCard } from "../offer/OfferPage";
+import { SavedControls } from "../recommendations/Searches";
 import { employment, formats, type ResumeData } from "../resume/model";
 import { Photo } from "../resume/Photo";
 import { Icon } from "../ui/Icon";
@@ -40,7 +41,7 @@ export interface ResumeHit
   published_at: string;
   experience_months: number;
 }
-type Hit = OfferHit | ResumeHit;
+type Hit = (OfferHit | ResumeHit) & { reasons?: string[] };
 interface Results {
   items: Hit[];
   total: number;
@@ -317,6 +318,13 @@ function CatalogPage({ catalog, storageKey }: { catalog: Catalog; storageKey: st
         ) : choices && !sourceError ? (
           <p>Общий каталог</p>
         ) : null)}
+      {request && (
+        <SavedControls
+          mode={work ? "work" : "hire"}
+          query={query}
+          personal={ctx.tab === "personal"}
+        />
+      )}
       {sourceError && ctx.tab === "personal" && (
         <p role="alert">
           {sourceError}{" "}
@@ -379,6 +387,9 @@ function CatalogPage({ catalog, storageKey }: { catalog: Catalog; storageKey: st
                   to={`/${"external_source" in r && r.external_source ? "external" : catalog}/${r.id}`}
                 >
                   {"kind" in r ? <OfferCard row={r} /> : <ResumeCard row={r} />}
+                  {ctx.tab === "personal" && !!r.reasons?.length && (
+                    <small>{r.reasons.join(" · ")}</small>
+                  )}
                 </Link>
                 <Bookmark
                   mode={work ? "work" : "hire"}

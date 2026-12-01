@@ -1,5 +1,12 @@
 import { lazy, Suspense } from "react";
 import { FavoriteProvider } from "./favorites/store";
+import {
+  NoticeDetail,
+  Notices,
+  NotificationMonitor,
+  NotificationSettings,
+} from "./recommendations/Notifications";
+import { SearchEdit, SearchList, SearchResults } from "./recommendations/Searches";
 import { TrustHome } from "./trust/Member";
 import { RequestDetail, Staff } from "./trust/Staff";
 import "./favorites/favorites.css";
@@ -31,7 +38,31 @@ const SourcesAdmin = lazy(() =>
 );
 
 function Resume() {
-  return <Navigate replace to={lastPath()} />;
+  const launch = new URLSearchParams(location.search).get("tgWebAppStartParam") || "";
+  const match =
+    /^(notice|offer|external|resume|case|interaction|request|search)_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/.exec(
+      launch,
+    );
+  const routes: Record<string, string> = {
+    notice: "notifications",
+    offer: "offers",
+    external: "external",
+    resume: "resumes",
+    case: "portfolio",
+    interaction: "interactions",
+    request: "trust/requests",
+    search: "searches",
+  };
+  return (
+    <Navigate
+      replace
+      to={
+        match
+          ? "/" + routes[match[1]] + "/" + match[2] + (match[1] === "search" ? "/results" : "")
+          : lastPath()
+      }
+    />
+  );
 }
 
 const root = document.getElementById("root");
@@ -48,6 +79,14 @@ const router = createBrowserRouter([
         <FavoriteProvider>
           <div className="app">
             <Routes>
+              <Route path="/searches" element={<SearchList />} />
+              <Route path="/searches/new" element={<SearchEdit />} />
+              <Route path="/searches/:sid/edit" element={<SearchEdit />} />
+              <Route path="/searches/:sid/results" element={<SearchResults />} />
+              <Route path="/notifications" element={<Notices />} />
+              <Route path="/notifications/:nid" element={<NoticeDetail />} />
+              <Route path="/notification-settings" element={<NotificationSettings />} />
+              <Route path="/trust/staff/notifications" element={<NotificationMonitor />} />
               <Route path="/trust" element={<TrustHome />} />
               <Route path="/trust/requests/:rid" element={<RequestDetail />} />
               <Route

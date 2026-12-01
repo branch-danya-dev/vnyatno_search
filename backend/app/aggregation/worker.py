@@ -308,6 +308,7 @@ def tick(conn):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--once", action="store_true")
+    parser.add_argument("--recommendations", action="store_true")
     parser.add_argument("--source")
     parser.add_argument("--sample", action="store_true")
     args = parser.parse_args()
@@ -317,10 +318,15 @@ def main():
             ok = process(conn, args.source, "sample" if args.sample else "full")
             raise SystemExit(0 if ok else 1)
         while True:
-            tick(conn)
+            if args.recommendations:
+                from app.recommendations.worker import tick as recommendation_tick
+
+                recommendation_tick(conn)
+            else:
+                tick(conn)
             if args.once:
                 return
-            time.sleep(20)
+            time.sleep(2 if args.recommendations else 20)
 
 
 if __name__ == "__main__":

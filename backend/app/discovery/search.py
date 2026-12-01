@@ -25,6 +25,10 @@ RESUME_FIELDS = f"""
 
 def offer_conditions(q: OfferQuery):
     clauses = []
+    if q.skills:
+        clauses.append(
+            "discovery_vector(fields->>'required_skills') @@ discovery_query(%(skills)s)"
+        )
     if q.origin == "internal":
         clauses.append("external_source IS NULL")
     elif q.origin == "external":
@@ -97,6 +101,12 @@ def offer_conditions(q: OfferQuery):
 
 def resume_conditions(q: ResumeQuery):
     clauses = []
+    if q.case_terms:
+        clauses.append(
+            "EXISTS(SELECT 1 FROM resume_cases rc JOIN trust_public_cases pc ON "
+            "pc.id=rc.case_id WHERE rc.resume_id=published_resumes.id AND "
+            "discovery_vector(pc.search_text) @@ discovery_query(%(case_terms)s))"
+        )
     if q.q:
         clauses.append("search_doc @@ discovery_query(%(q)s)")
     for key, col in (
@@ -138,7 +148,7 @@ def preferences(offers, source, args):
     if offers:
         args.update(
             role=source.get("position", ""),
-            skills=" ".join(source.get("skills", [])),
+            rank_skills=" ".join(source.get("skills", [])),
             formats=source.get("formats", []),
             employment_types=source.get("employment", []),
             city=source.get("city", ""),
@@ -149,7 +159,7 @@ def preferences(offers, source, args):
         )
         return [
             "discovery_vector(fields->>'title') @@ discovery_query(%(role)s, ' | ')",
-            "search_doc @@ discovery_query(%(skills)s, ' | ')",
+            "search_doc @@ discovery_query(%(rank_skills)s, ' | ')",
             "fields->>'work_format'=ANY(%(formats)s::text[])",
             "fields->>'employment'=ANY(%(employment_types)s::text[])",
             "discovery_vector(fields->>'location') @@ discovery_query(%(city)s)",
@@ -161,7 +171,7 @@ def preferences(offers, source, args):
     salary = source.get("salary") or {}
     args.update(
         role=" ".join([source.get("title", ""), source.get("direction", "")]),
-        skills=source.get("required_skills", ""),
+        rank_skills=source.get("required_skills", ""),
         experience_text=source.get("experience", ""),
         entry=bool(source.get("no_experience")),
         fmt=source.get("work_format"),
@@ -174,7 +184,7 @@ def preferences(offers, source, args):
     return [
         """discovery_vector(concat_ws(' ',data->>'position',data->>'specialization'))
              @@ discovery_query(%(role)s,' | ')""",
-        "discovery_vector(data->>'skills') @@ discovery_query(%(skills)s,' | ')",
+        "discovery_vector(data->>'skills') @@ discovery_query(%(rank_skills)s,' | ')",
         """(discovery_vector(data->>'experience') @@ discovery_query(%(experience_text)s,' | ')
             OR (%(entry)s AND (data->>'no_experience')::boolean))""",
         "(data->'formats') ? %(fmt)s",
@@ -185,7 +195,7 @@ def preferences(offers, source, args):
     ]
 
 
-def queries(q, source=None):
+def catalog_scope(q, extra=()):
     offers = isinstance(q, OfferQuery)
     clauses = offer_conditions(q) if offers else resume_conditions(q)
     if q.since:
@@ -204,8 +214,53 @@ discovery_query(%(q)s)
                   @@ discovery_query(%(q)s))
             UNION ALL SELECT * FROM catalog_external WHERE search_doc @@ discovery_query(%(q)s)
         ) AS catalog_offers"""
+    clauses.extend(extra)
     scope = " FROM " + table + (" WHERE " + " AND ".join(clauses) if clauses else "")
+    return scope
+
+
+def queries(q, source=None):
+    offers = isinstance(q, OfferQuery)
+    scope = catalog_scope(q)
     args = q.model_dump() | {"offset": (q.page - 1) * q.size}
+    factors = preferences(offers, source, args)
+    labels = (
+        [
+            "Совпадает должность",
+            "Найдены компетенции",
+            "Совпадает формат работы",
+            "Совпадает занятость",
+            "Совпадает город",
+            "Подходит оплата",
+        ]
+        if offers
+        else [
+            "Совпадает направление",
+            "Найдены компетенции",
+            "Подходит опыт",
+            "Совпадает формат работы",
+            "Совпадает занятость",
+            "Подходит оплата",
+        ]
+    )
+    reasons = [
+        f"CASE WHEN ({condition}) THEN '{label}' END"
+        for condition, label in zip(factors, labels, strict=False)
+    ]
+    for attribute, label in [
+        ("direction", "Выбранное направление"),
+        ("work_format", "Выбранный формат работы"),
+        ("skills", "Указанные компетенции"),
+        ("case_terms", "Найден опубликованный кейс"),
+    ]:
+        if getattr(q, attribute, None):
+            reasons.append(f"'{label}'")
+    if q.salary is not None:
+        reasons.append(
+            "CASE WHEN fields ? 'salary' THEN 'Подходит оплата' END"
+            if offers
+            else "'Подходит оплата'"
+        )
     order = []
     if q.sort == "pay":
         order.append(
@@ -220,7 +275,7 @@ discovery_query(%(q)s)
                 f"(discovery_words({title})=discovery_words(%(q)s)) DESC",
                 f"(discovery_vector({title}) @@ discovery_query(%(q)s)) DESC",
             ]
-        order.extend(f"coalesce(({p}),false) DESC" for p in preferences(offers, source, args))
+        order.extend(f"coalesce(({p}),false) DESC" for p in factors)
     order.extend(["sort_date DESC" if offers else "published_at DESC", "id DESC"])
     fields = (
         (OFFER_FIELDS + ",external_source,source_name,fields->>'location' AS location")
@@ -230,6 +285,11 @@ discovery_query(%(q)s)
     sql = (
         "SELECT "
         + fields
+        + (
+            ",array_remove(ARRAY[" + ",".join(reasons) + "]::text[],NULL) AS reasons"
+            if reasons
+            else ""
+        )
         + scope
         + " ORDER BY "
         + ", ".join(order)
