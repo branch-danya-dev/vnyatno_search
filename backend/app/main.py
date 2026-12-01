@@ -15,6 +15,7 @@ from app.api.profile import router as profile_router
 from app.api.resumes import router as resume_router
 from app.api.routes import router
 from app.api.teams import router as team_router
+from app.api.trust import router as trust_router
 from app.core.config import get_settings
 from app.db.migrate import migrate
 
@@ -42,3 +43,5 @@ app.include_router(discovery_router)
 app.include_router(interaction_router)
 app.include_router(portfolio_router)
 app.include_router(favorites_router)
+
+app.include_router(trust_router)

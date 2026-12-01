@@ -4,6 +4,7 @@ from psycopg.types.json import Jsonb
 from app.api.errors import ApiError
 from app.offer.models import Offer, OfferData, validate_publication
 from app.team.repository import transaction
+from app.trust.guards import allow
 
 DETAIL = """
     SELECT o.id, o.team_id, coalesce(t.data->>'name', '') AS team_name, t.status AS team_status,
@@ -114,6 +115,7 @@ def act(owner, tid, oid, version, action):
         if row.status not in allowed:
             raise ApiError(409, "invalid_transition", "Действие недоступно в этом статусе.")
         if target == "published":
+            allow(conn, owner, "publication", tid)
             if row.team_status != "published":
                 raise ApiError(409, "team_private", "Сначала опубликуйте страницу команды.")
             validate_publication(row.data)

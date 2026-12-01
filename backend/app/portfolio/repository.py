@@ -15,6 +15,7 @@ from app.portfolio.models import (
     publishable,
 )
 from app.team.repository import BUMP, TRANSITIONS, transaction
+from app.trust.guards import allow
 
 
 def missing():
@@ -67,7 +68,7 @@ def detail(conn, owner, cid, private):
     row = conn.execute(
         "SELECT id,revision,status,data,published_at,updated_at,owner_id=%s AS own "
         "FROM portfolio_cases WHERE id=%s AND "
-        + ("owner_id=%s" if private else "status='published'"),
+        + ("owner_id=%s" if private else "id IN (SELECT id FROM trust_public_cases)"),
         (owner, cid, owner) if private else (owner, cid),
     ).fetchone()
     if not row:
@@ -81,7 +82,7 @@ def detail(conn, owner, cid, private):
     row["resumes"] = conn.execute(
         "SELECT r.id,r.data->>'position' AS title FROM resumes r "
         "JOIN portfolio_cases c ON r.telegram_id=c.owner_id WHERE c.id=%s "
-        "AND r.listed AND r.status='published' ORDER BY r.published_at DESC,r.id",
+        "AND r.id IN (SELECT id FROM published_resumes) ORDER BY r.published_at DESC,r.id",
         (cid,),
     ).fetchall()
     return row
@@ -142,6 +143,7 @@ def act(owner, cid, version, action, confirmed):
         if not target:
             raise conflict()
         if target == "published":
+            allow(conn, owner, "publication")
             if not confirmed:
                 raise ApiError(
                     422, "confirm_publication", "Подтвердите публикацию под указанным именем."
@@ -223,11 +225,15 @@ def listing(owner, q, scope="public", key=None):
     with snapshot() as conn:
         args = {"owner": owner, "size": q.size, "offset": (q.page - 1) * q.size}
         joins = ""
-        where = ["c.owner_id=%(owner)s" if scope == "mine" else "c.status='published'"]
+        where = [
+            "c.owner_id=%(owner)s"
+            if scope == "mine"
+            else "c.id IN (SELECT id FROM trust_public_cases)"
+        ]
         ordering = []
         if scope == "author":
             author = conn.execute(
-                "SELECT owner_id FROM portfolio_cases WHERE id=%s AND status='published'", (key,)
+                "SELECT owner_id FROM trust_public_cases WHERE id=%s", (key,)
             ).fetchone()
             if not author:
                 raise missing()
@@ -240,7 +246,8 @@ def listing(owner, q, scope="public", key=None):
                 candidate = interaction["candidate_id"]
             else:
                 r = conn.execute(
-                    "SELECT telegram_id FROM resumes WHERE id=%s AND listed AND status='published'",
+                    "SELECT telegram_id FROM resumes WHERE id=%s AND id IN (SELECT id FROM "
+                    "published_resumes)",
                     (key,),
                 ).fetchone()
                 if not r:

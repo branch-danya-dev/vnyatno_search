@@ -24,7 +24,7 @@ def visible_target(conn, kind, tid):
         locked = conn.execute(
             "SELECT id FROM portfolio_cases WHERE id=%s FOR SHARE", (tid,)
         ).fetchone()
-        public = "SELECT id FROM portfolio_cases WHERE id=%s AND status='published'"
+        public = "SELECT id FROM trust_public_cases WHERE id=%s"
     if not locked or not conn.execute(public, (tid,)).fetchone():
         raise ApiError(404, "favorite_unavailable", "Материал больше недоступен.")
 
@@ -95,7 +95,7 @@ def page_cards(conn, rows, owner):
     if ids["portfolio_case"]:
         for r in conn.execute(
             "SELECT id,status,revision,published_at,updated_at,card,owner_id=%s AS own "
-            "FROM portfolio_cases WHERE status='published' AND id=ANY(%s)",
+            "FROM trust_public_cases WHERE id=ANY(%s)",
             (owner, ids["portfolio_case"]),
         ):
             cards["portfolio_case", r["id"]] = r
@@ -133,7 +133,7 @@ def listing(owner, mode, q):
             [
                 "LEFT JOIN active_offers o ON o.id=f.offer_id",
                 "LEFT JOIN published_resumes r ON r.id=f.resume_id",
-                "LEFT JOIN portfolio_cases c ON c.id=f.case_id AND c.status='published'",
+                "LEFT JOIN trust_public_cases c ON c.id=f.case_id",
             ]
         )
         clauses.append("""((o.search_doc || o.team_doc) @@ discovery_query(%(q)s)

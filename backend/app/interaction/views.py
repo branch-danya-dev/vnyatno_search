@@ -3,7 +3,7 @@ from app.interaction.repository import authorized, missing, offer_version
 from app.team.repository import transaction
 
 JOINS = """ FROM interactions i JOIN teams t ON i.team_id=t.id JOIN offers o ON o.id=i.offer_id
- LEFT JOIN resumes r ON r.id=i.resume_id AND r.listed AND r.status='published'
+ LEFT JOIN resumes r ON r.id=i.resume_id AND r.id IN (SELECT id FROM published_resumes)
  AND i.status='pending' AND i.direction='invitation' """
 FIELDS = """i.id,i.direction,i.offer_id,i.resume_id,i.team_id,i.status,i.version,i.message,
  i.created_at,i.updated_at,i.due_at,i.first_response_at,i.ended_at,i.candidate_confirmed,
@@ -13,7 +13,8 @@ FIELDS = """i.id,i.direction,i.offer_id,i.resume_id,i.team_id,i.status,i.version
  i.offer_snapshot#>>'{data,reply_time}' AS reply_time,
  coalesce(i.first_response_at,i.ended_at,clock_timestamp())>i.due_at AS overdue,
  CASE WHEN o.status='published' AND o.expires_at<=clock_timestamp() THEN 'expired'
-      WHEN o.status='published' AND t.status<>'published' THEN 'paused'
+      WHEN o.status='published' AND NOT EXISTS(SELECT 1 FROM active_offers a WHERE
+        a.id=o.id) THEN 'paused'
       ELSE o.status END AS offer_status,
  (SELECT count(*) FROM interaction_events e WHERE e.interaction_id=i.id AND e.actor<>%(side)s
   AND e.seen_at IS NULL) AS unread """
