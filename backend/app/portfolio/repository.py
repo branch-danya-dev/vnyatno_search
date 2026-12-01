@@ -76,7 +76,8 @@ def detail(conn, owner, cid, private):
     if private:
         row["attached"] = conn.execute(
             "SELECT count(*) AS n FROM resume_cases l JOIN resumes r ON r.id=l.resume_id "
-            "WHERE l.case_id=%s AND r.telegram_id=%s AND r.listed", (cid, owner),
+            "WHERE l.case_id=%s AND r.telegram_id=%s AND r.listed",
+            (cid, owner),
         ).fetchone()["n"]
     row["assets"] = conn.execute(
         "SELECT id,mime,size,in_use FROM portfolio_assets WHERE case_id=%s "
@@ -323,10 +324,13 @@ def listing(owner, q, scope="public", key=None):
         items = conn.execute(
             "SELECT c.id,c.status,c.revision,c.published_at,c.updated_at,c.card,"
             "c.owner_id=%(owner)s AS own"
-            + (",c.data->>'role' AS role,c.data->>'period' AS period,"
-               "(SELECT count(*) FROM resume_cases l JOIN resumes r ON r.id=l.resume_id "
-               "WHERE l.case_id=c.id AND r.telegram_id=c.owner_id AND r.listed) AS attached"
-               if scope == "mine" else "")
+            + (
+                ",c.data->>'role' AS role,c.data->>'period' AS period,"
+                "(SELECT count(*) FROM resume_cases l JOIN resumes r ON r.id=l.resume_id "
+                "WHERE l.case_id=c.id AND r.telegram_id=c.owner_id AND r.listed) AS attached"
+                if scope == "mine"
+                else ""
+            )
             + tail
             + " ORDER BY "
             + ",".join(ordering)

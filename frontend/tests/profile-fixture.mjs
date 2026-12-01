@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 
 // Install coverage only in a local Compose fixture. The app always reads M13 payment periods.
 export function grantReviewPeriod(owner) {
-  assert.ok([8822, 8823, 8841].includes(owner));
+  assert.ok([8821, 8822, 8823, 8841].includes(owner));
   assert.ok(
     process.env.CI === "true" || process.env.COMPOSE_PROJECT_NAME === "vnyatno-profile-review",
   );
@@ -11,7 +11,7 @@ export function grantReviewPeriod(owner) {
 import os, sys, psycopg
 assert os.environ.get("BOT_TOKEN") == "ci-profile-fixture"
 uid=int(sys.argv[1])
-assert uid in (8822,8823,8841)
+assert uid in (8821,8822,8823,8841)
 with psycopg.connect() as c:
     if c.execute("SELECT 1 FROM billing_periods WHERE owner_id=%s AND from_at<=now() AND until_at>now()",(uid,)).fetchone():
         sys.exit(0)
