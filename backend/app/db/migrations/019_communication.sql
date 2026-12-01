@@ -50,6 +50,7 @@ CREATE TABLE conversations (
 CREATE TABLE communication_starts (
  sender bigint NOT NULL REFERENCES participant_accounts(telegram_id), request_key uuid NOT NULL,
  room uuid NOT NULL REFERENCES conversations ON DELETE CASCADE, signature text NOT NULL,
+ new_request boolean NOT NULL DEFAULT true,
  created timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(sender,request_key)
 );
 CREATE INDEX communication_starts_recent ON communication_starts(sender,created);

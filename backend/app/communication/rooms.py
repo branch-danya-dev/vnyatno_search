@@ -135,6 +135,12 @@ def start(owner, b):
         ).fetchone()
         if prior:
             if prior["state"] in ("pending", "active", "reconfirm"):
+                conn.execute(
+                    "INSERT INTO communication_starts(sender,request_key,room,signature,"
+                    "new_request) "
+                    "VALUES(%s,%s,%s,%s,false)",
+                    (owner, b.key, prior["id"], signature),
+                )
                 return {"id": prior["id"]}
             raise cap.conflict("Повторное обращение сейчас недоступно.")
         previous = None
@@ -151,7 +157,7 @@ def start(owner, b):
             )
         if previous:
             if (
-                previous["state"] != "closed"
+                previous["state"] not in ("closed", "answered", "declined", "withdrawn")
                 or previous["sender"] != owner
                 or previous["sender_team"] != sender_team
                 or previous["recipient_team"] != source["team"]

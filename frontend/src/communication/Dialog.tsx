@@ -25,6 +25,7 @@ function useMessages(id: string) {
     [tick, retry] = useState(0);
   const last = useRef(0),
     oldest = useRef(0),
+    acknowledged = useRef(0),
     loading = useRef(false);
   const refresh = useCallback(() => retry((x) => x + 1), []);
   usePolling(refresh);
@@ -57,8 +58,11 @@ function useMessages(id: string) {
           if (!cursor || !data.more || next === cursor) break;
           cursor = next;
         } while (!ctrl.signal.aborted);
-        if (last.current && !document.hidden)
-          await request(root + "/rooms/" + id + "/read", json("POST", { through: last.current }));
+        if (last.current > acknowledged.current && !document.hidden) {
+          const through = last.current;
+          await request(root + "/rooms/" + id + "/read", json("POST", { through }));
+          acknowledged.current = Math.max(acknowledged.current, through);
+        }
         if (!ctrl.signal.aborted) fail("");
       } catch (e) {
         if (!ctrl.signal.aborted) fail(problem(e));
@@ -110,6 +114,11 @@ function Thread({ id }: { id: string }) {
     initialRead = useRef<number | null>(null);
   if (d && initialRead.current === null) initialRead.current = d.last_read;
   const last = events.rows.at(-1)?.id;
+  const throughOnEntry = initialRead.current;
+  const unread =
+    throughOnEntry === null
+      ? undefined
+      : events.rows.find((m) => !m.mine && m.kind === "message" && m.id > throughOnEntry)?.id;
   useEffect(() => {
     if (last && pinned.current && scroll.current)
       scroll.current.scrollTop = scroll.current.scrollHeight;
@@ -219,14 +228,7 @@ function Thread({ id }: { id: string }) {
                 new Date(prev.created).toDateString() !== new Date(m.created).toDateString()) && (
                 <p className="comm-day">{day}</p>
               )}
-              {!m.mine &&
-                m.kind === "message" &&
-                initialRead.current != null &&
-                initialRead.current > 0 &&
-                m.id > initialRead.current &&
-                (!prev || prev.id <= initialRead.current) && (
-                  <p className="comm-day">Новые сообщения</p>
-                )}
+              {m.id === unread && <p className="comm-day">Новые сообщения</p>}
               {m.kind === "message" ? (
                 <article className={m.mine ? "comm-msg mine" : "comm-msg"}>
                   <p>{m.body}</p>

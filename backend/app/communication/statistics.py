@@ -5,7 +5,8 @@ def employer(conn, team):
     communication_policy),
     cohort AS (
       SELECT w.id,i.created_at AS started,w.m7_due AS due,w.m7_decision AS decision,
-        least(w.m7_decision,(SELECT min(m.created) FROM communication_messages m
+        least(w.m7_decision,CASE WHEN c.recipient_team=%(team)s THEN c.first_answer END,
+          (SELECT min(m.created) FROM communication_messages m
           WHERE m.room=c.id AND m.author=i.employer_id AND m.kind='message')) AS reaction,
         i.ended_at AS processed,
         (w.m7_missed IS NOT NULL OR (w.m7_due<coalesce(w.m7_decision,now()))) AS missed

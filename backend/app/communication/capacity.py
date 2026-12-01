@@ -85,7 +85,7 @@ def outbound(conn, owner):
             OR (i.direction='invitation' AND i.employer_id=%(owner)s))
         ) SELECT count(*) FILTER(WHERE started>now()-interval '1 hour') +
           (SELECT count(*) FROM communication_starts s JOIN conversations c ON c.id=s.room
-           WHERE s.sender=%(owner)s AND s.request_key<>c.request_key
+           WHERE s.sender=%(owner)s AND s.new_request AND s.request_key<>c.request_key
              AND s.created>now()-interval '1 hour') AS recent,
           count(*) FILTER(WHERE pending) AS pending FROM outgoing""",
         {"owner": owner},

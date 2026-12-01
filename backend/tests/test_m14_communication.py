@@ -11,6 +11,7 @@ from test_interactions import creation
 from test_trust import schema as schema
 
 from app.communication.deadlines import sweep
+from app.communication.statistics import employer
 from app.db.migrate import migrate
 from app.main import app
 
@@ -56,6 +57,8 @@ def test_consent_history_agreements_and_private_access(people):
     body = start(d)
     room = post(worker, "/rooms", body, 201)["id"]
     assert post(worker, "/rooms", body, 201)["id"] == room
+    alias = body | {"key": str(uuid4())}
+    assert post(worker, "/rooms", alias, 201)["id"] == room
     path = "/rooms/" + room
     msg = {"text": "Рассмотрим график", "key": str(uuid4())}
     post(worker, path + "/messages", msg, 409)
@@ -98,6 +101,8 @@ def test_consent_history_agreements_and_private_access(people):
     post(worker, path + "/actions", {"action": "close"})
     for actor in (team, worker):
         post(actor, path + "/messages", msg | {"key": str(uuid4())}, 409)
+    assert load(team, "hire")["used"] == 0
+    assert post(worker, "/rooms", alias, 201)["id"] == room
     assert load(team, "hire")["used"] == 0
 
 
@@ -244,3 +249,31 @@ def test_saved_undo_preserves_identity_ownership_and_order(people):
     assert worker.post(entry + "/undo").status_code == 204
     assert worker.get(root).json()["items"][0] == saved
     assert worker.post(entry + "/undo").status_code == 409
+
+
+def test_trust_distinguishes_read_response_and_formal_decision(people):
+    (worker, team, _third), d = people
+    iid = worker.post(M7, json=creation(d)).json()["id"]
+    rid = post(worker, "/rooms", start(d, interaction=iid), 201)["id"]
+    path = "/rooms/" + rid
+    first = team.get(API + path + "/messages").json()["items"][0]
+    post(team, path + "/read", {"through": first["id"]})
+    with psycopg.connect(row_factory=dict_row) as conn:
+        assert employer(conn, d["team_id"]) is None
+        conn.execute("UPDATE communication_policy SET report_threshold=1")
+        initial = employer(conn, d["team_id"])
+        assert initial["total"] == 1 and initial["median_hours"] is None
+        assert initial["decision_pct"] == 0 and initial["processed_pct"] == 0
+        conn.execute(
+            "UPDATE professional_work SET m7_due=now()-interval '1 minute' WHERE m7_id=%s", (iid,)
+        )
+    post(team, path + "/actions", {"action": "answer", "text": "Да, это возможно."})
+    with psycopg.connect(row_factory=dict_row) as conn:
+        stats = employer(conn, d["team_id"])
+        assert stats["median_hours"] is not None
+        assert stats["missed_pct"] == 100 and stats["decision_pct"] == 0
+    result = team.post(M7 + "/" + iid + "/actions", json={"version": 1, "action": "decline"})
+    assert result.is_success
+    with psycopg.connect(row_factory=dict_row) as conn:
+        stats = employer(conn, d["team_id"])
+        assert stats["missed_pct"] == stats["decision_pct"] == stats["processed_pct"] == 100
