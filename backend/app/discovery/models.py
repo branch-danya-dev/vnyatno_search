@@ -123,6 +123,7 @@ class CardSalary(Cash):
 
 
 class OfferCard(Fields):
+    response_pct: int | None = None
     id: UUID
     title: str
     team_name: str

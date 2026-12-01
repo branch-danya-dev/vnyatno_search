@@ -2,6 +2,7 @@ from app.api.errors import ApiError
 from app.interaction.repository import authorized
 from app.team.repository import transaction
 from app.trust.guards import lock_owner
+from app.trust.metrics import EMPTY, for_teams
 from app.trust.models import Categories
 
 SOURCES = {
@@ -233,7 +234,7 @@ def listing(owner, admin, kind=None, status=None, q="", page=1):
     with transaction() as conn:
         if admin:
             staff(conn, owner)
-        where = [] if admin else ["applicant=%(owner)s"]
+        where = ["applicant<>%(owner)s", "subject<>%(owner)s"] if admin else ["applicant=%(owner)s"]
         if kind:
             where.append("kind=%(kind)s")
         if status:
@@ -546,43 +547,8 @@ def team_info(owner, tid):
         )
         if team["own"] and verify:
             public = {**verify, "status": "pending" if status in OPEN else status}
-        stats = conn.execute(
-            """
-            WITH cohort AS (
-              SELECT i.*,reply.at FROM interactions i LEFT JOIN LATERAL (
-                SELECT min(created_at) AS at FROM interaction_events e WHERE e.interaction_id=i.id
-                AND actor='employer' AND kind IN ('accept','decline','close')
-              ) reply ON true WHERE team_id=%s AND i.created_at>=now()-interval '90 days'
-            ), relevant AS (SELECT * FROM cohort WHERE direction='application' AND
-              (status<>'withdrawn' OR at IS NOT NULL))
-            SELECT count(*) AS received,count(at) AS answered,
-              count(*) FILTER(WHERE due_at IS NOT NULL AND (at IS NOT NULL OR
-                due_at<=now())) AS due,
-              count(*) FILTER(WHERE at<=due_at) AS timely,
-              percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM
-                (at-created_at))) AS median,
-              (SELECT count(*) FROM cohort WHERE status IN
-                ('declined','closed','completed')) AS finished,
-              (SELECT count(*) FROM cohort WHERE status='completed' AND
-                candidate_confirmed AND employer_confirmed) AS cooperations
-            FROM relevant""",
-            (tid,),
-        ).fetchone()
-        n = stats["received"]
         return {
             "verification": public,
             "own": team["own"],
-            "metrics": {
-                "received": n,
-                "finished": stats["finished"],
-                "cooperations": stats["cooperations"],
-                "sufficient": n >= 10,
-                "response_pct": round(100 * stats["answered"] / n) if n >= 10 else None,
-                "timely_pct": round(100 * stats["timely"] / stats["due"])
-                if stats["due"] >= 10
-                else None,
-                "median_hours": round(float(stats["median"]) / 3600, 1)
-                if n >= 10 and stats["median"] is not None
-                else None,
-            },
+            "metrics": for_teams(conn, [tid]).get(tid, EMPTY),
         }

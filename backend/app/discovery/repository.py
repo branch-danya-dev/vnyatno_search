@@ -6,6 +6,7 @@ from psycopg.rows import dict_row
 from app.api.errors import ApiError
 from app.discovery.models import OfferQuery
 from app.discovery.search import MONTHS, queries
+from app.trust.metrics import offer_cards
 
 
 @contextmanager
@@ -57,6 +58,8 @@ def find(q, owner):
         count, page, args = queries(q, source)
         total = conn.execute(count, args).fetchone()["total"]
         rows = conn.execute(page, args).fetchall() if total > (q.page - 1) * q.size else []
+        if isinstance(q, OfferQuery):
+            offer_cards(conn, rows)
         return {"total": total, "items": rows, "page": q.page, "size": q.size}
 
 

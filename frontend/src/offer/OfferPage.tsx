@@ -32,6 +32,9 @@ export function OfferCard({ row }: { row: Page | OfferHit }) {
         {a.kind && ` · ${tests[a.kind]}`}
         {a.kind === "paid" && ` · ${a.amount ?? "—"} ${a.currency ?? ""}`}
       </p>
+      {!("data" in row) && row.response_pct != null && (
+        <small>Ответы работодателя · {row.response_pct}%</small>
+      )}
       {!("data" in row) && <small>Опубликовано {day(row.published_at)}</small>}
     </div>
   );

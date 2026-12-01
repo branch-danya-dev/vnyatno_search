@@ -3,6 +3,7 @@ from app.discovery.repository import snapshot
 from app.discovery.search import OFFER_FIELDS, RESUME_FIELDS
 from app.favorites.models import check_mode
 from app.team.repository import transaction
+from app.trust.metrics import offer_cards
 
 COLUMNS = {"offer": "offer_id", "resume": "resume_id", "portfolio_case": "case_id"}
 SCOPE = "owner_id=%s AND mode=%s AND entity_type=%s AND target_id=%s"
@@ -81,11 +82,12 @@ def page_cards(conn, rows, owner):
     # Only hydrate the bounded page, always through the current public projection.
     cards = {}
     if ids["offer"]:
-        for r in conn.execute(
+        offers = conn.execute(
             "SELECT " + OFFER_FIELDS + ",expires_at,EXISTS(SELECT 1 FROM teams t WHERE "
             "t.id=a.team_id AND t.owner_id<>%s) AS can_apply FROM active_offers a WHERE id=ANY(%s)",
             (owner, ids["offer"]),
-        ):
+        ).fetchall()
+        for r in offer_cards(conn, offers):
             cards["offer", r["id"]] = r
     if ids["resume"]:
         for r in conn.execute(

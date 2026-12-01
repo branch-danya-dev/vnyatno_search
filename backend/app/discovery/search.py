@@ -1,7 +1,7 @@
 from app.discovery.models import OfferQuery, ResumeQuery
 
 OFFER_FIELDS = """
-    id, team_name, kind, published_at, fields->>'title' AS title,
+    id, team_id, team_name, kind, published_at, fields->>'title' AS title,
     CASE WHEN kind='job' THEN (fields->'salary')
         - ARRAY['trial','trial_min','trial_max','bonus'] END AS salary,
     coalesce(fields->'payments','[]') AS payments,
