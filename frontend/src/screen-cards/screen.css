@@ -1,0 +1,313 @@
+.sc-deck {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) 34px;
+  min-height: 0;
+  min-width: 0;
+}
+.sc-viewport {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: clip;
+  scroll-snap-type: y mandatory;
+  touch-action: pan-x pinch-zoom;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
+  container: deck / size;
+}
+.sc-viewport::-webkit-scrollbar {
+  display: none;
+}
+.sc-viewport[data-dragging="true"] {
+  scroll-snap-type: none;
+}
+.sc-viewport[data-flow="true"] {
+  touch-action: auto;
+  scroll-snap-type: none;
+  scrollbar-width: thin;
+}
+.sc-slide {
+  position: absolute;
+  inset-inline: 0;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  min-width: 0;
+}
+[data-flow="true"] > .sc-slide {
+  position: relative;
+}
+.sc-card {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--ink) 24%, var(--surface));
+  border-radius: 22px;
+  overflow-wrap: anywhere;
+}
+.sc-link {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  height: 100%;
+  min-height: 0;
+  color: inherit;
+  text-decoration: none;
+  padding: clamp(16px, 5cqw, 26px);
+  border-radius: inherit;
+  transition: background-color 140ms;
+}
+.sc-link:active {
+  background: color-mix(in srgb, var(--ink) 4%, var(--surface));
+}
+.sc-link:focus-visible,
+.sc-bookmark:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+.sc-body,
+.sc-title,
+.sc-byline,
+.sc-money,
+.sc-copy,
+.sc-metric {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+}
+.sc-byline {
+  font-size: 13px;
+  font-weight: 450;
+  color: var(--body-text);
+  min-height: 24px;
+  padding-right: 32px;
+  gap: 2px;
+}
+.sc-logo {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+}
+.sc-photo {
+  width: 64px;
+  height: 78px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.sc-card small,
+.sc-secondary,
+.sc-foot,
+.sc-skills,
+.sc-copy dt {
+  font: 400 12px / 1.45 var(--font);
+  color: var(--body-text);
+}
+.sc-body {
+  gap: clamp(10px, 2.1cqh, 20px);
+}
+.sc-card h2,
+.sc-detail h1 {
+  font: 500 clamp(22px, 6.1cqw, 26px) / 1.16 var(--font);
+  letter-spacing: -0.04em;
+  margin: 0;
+}
+.sc-title {
+  gap: 6px;
+}
+.sc-title > p,
+.sc-summary,
+.sc-copy dd,
+.sc-metric > span {
+  font: 400 15px / 1.45 var(--font);
+  margin: 0;
+}
+.sc-money {
+  gap: 9px;
+}
+.sc-amount,
+.sc-alternative,
+.sc-experience {
+  font: 300 clamp(26px, 7cqw, 32px) / 1.17 var(--font);
+  letter-spacing: -0.045em;
+}
+.sc-alternative,
+.sc-experience {
+  font-size: 23px;
+}
+.sc-money > div {
+  display: grid;
+  gap: 3px;
+}
+.sc-conditions {
+  font: 400 13px / 1.45 var(--font);
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.sc-conditions svg {
+  width: 14px;
+  height: 14px;
+  align-self: start;
+  margin-top: 2px;
+  stroke-width: 1.6;
+  flex: none;
+}
+.sc-skills {
+  letter-spacing: 0.015em;
+}
+.sc-metric {
+  gap: 4px;
+}
+.sc-metric > p {
+  font: 300 clamp(40px, 13cqw, 56px) / 1.03 var(--font);
+  letter-spacing: -0.055em;
+}
+.sc-media {
+  margin: 0;
+  width: 100%;
+  display: grid;
+  place-items: center;
+  min-height: 50px;
+  height: clamp(85px, 32cqh, 265px);
+  background: var(--canvas);
+  border-radius: 10px;
+}
+.sc-media img {
+  display: block;
+  max-width: 100%;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+.sc-copy {
+  margin: 0;
+  gap: 12px;
+}
+.sc-copy dt {
+  margin-bottom: 2px;
+}
+.sc-foot {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 7px;
+  min-height: 46px;
+}
+.sc-foot > div {
+  align-self: center;
+}
+.sc-arrow,
+.sc-bookmark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+.sc-arrow > span {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--ink) 42%, var(--surface));
+  color: var(--ink);
+  transition: transform 140ms;
+}
+.sc-link:active .sc-arrow > span {
+  transform: translateX(1px) scale(0.94);
+}
+.sc-bookmark {
+  position: absolute;
+  inset: 5px 7px auto auto;
+  z-index: 1;
+  border-radius: 50%;
+}
+.sc-bookmark svg {
+  stroke-width: 1.5;
+}
+.sc-bookmark[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+.sc-segments {
+  display: flex;
+  gap: 3px;
+  margin: 2px 0 5px;
+}
+.sc-segments i {
+  display: block;
+  background: var(--muted);
+  height: 1px;
+  width: 14px;
+}
+.sc-pager {
+  display: flex;
+  gap: 4px;
+  justify-content: center;
+  align-items: center;
+  font-size: 12px;
+  color: var(--body-text);
+  font-variant-numeric: tabular-nums;
+}
+.sc-pager button {
+  width: 44px;
+  height: 32px;
+  font-size: 17px;
+}
+.sc-pager button:disabled {
+  opacity: 0.35;
+}
+.sc-pager span {
+  min-width: 38px;
+  text-align: center;
+}
+.sc-state {
+  padding: 24px 12px;
+  color: var(--body-text);
+}
+.sc-state button {
+  padding: 8px;
+  text-decoration: underline;
+}
+[data-flow="true"] .sc-card,
+[data-flow="true"] .sc-link {
+  height: auto;
+}
+@container deck (max-height: 490px) {
+  .sc-link {
+    gap: 9px;
+    padding: 14px 16px 10px;
+  }
+  .sc-body {
+    gap: 8px;
+  }
+  .sc-extra {
+    display: none;
+  }
+  .sc-copy {
+    gap: 6px;
+  }
+  .sc-media {
+    height: clamp(65px, 24cqh, 112px);
+  }
+  .sc-title {
+    gap: 3px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sc-link,
+  .sc-arrow > span {
+    transition: none;
+  }
+  .sc-link:active .sc-arrow > span {
+    transform: none;
+  }
+}
