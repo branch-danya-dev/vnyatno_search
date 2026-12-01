@@ -105,6 +105,8 @@ def test_partial_delta_expiry_lock_and_restart(feed_db):
     assert process(conn, code, "full") and count() == 2
     write(code, [[raw("a")], [{}]])
     assert not process(conn, code, "full") and count() == 2
+    assert not process(conn, code, "full")
+    conn.execute("UPDATE vacancy_sources SET retry_at=now() WHERE code=%s", (code,))
     write(code, [[]], changes=[[raw("b", minimum=20)]], watermark="w2")
     assert process(conn, code, "delta") and count() == 2
     assert (

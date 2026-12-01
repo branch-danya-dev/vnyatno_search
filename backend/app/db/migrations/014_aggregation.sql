@@ -6,7 +6,7 @@ CREATE TABLE vacancy_sources (
     interval_hours integer NOT NULL DEFAULT 6 CHECK(interval_hours BETWEEN 1 AND 168),
     gap_seconds integer NOT NULL DEFAULT 2 CHECK(gap_seconds BETWEEN 0 AND 120),
     ttl_hours integer NOT NULL DEFAULT 72 CHECK(ttl_hours BETWEEN 1 AND 720),
-    last_success timestamptz, last_attempt timestamptz, next_due timestamptz NOT NULL DEFAULT now(),
+    last_success timestamptz, last_attempt timestamptz, last_fetch timestamptz, retry_at timestamptz, next_due timestamptz NOT NULL DEFAULT now(),
     failure text, checkpoint text, CHECK(status NOT IN ('active','error') OR permission='confirmed')
 );
 INSERT INTO vacancy_sources(code,name,kind,official_url,adapter,domains,terms_url,material_scope,permission)

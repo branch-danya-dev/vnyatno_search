@@ -26,6 +26,10 @@ with psycopg.connect(autocommit=True, row_factory=dict_row) as conn:
             "'Синтетические вакансии для приёмки','confirmed',0)",
             (code, "Стенд " + code[-1].upper()),
         )
+    elif action == "retry-due":
+        conn.execute(
+            "UPDATE vacancy_sources SET retry_at=now(),next_due=now() WHERE code=%s", (code,)
+        )
     elif action == "run":
         print(json.dumps({"ok": process(conn, code, "full")}))
     else:

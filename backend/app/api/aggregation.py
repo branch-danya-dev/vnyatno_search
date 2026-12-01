@@ -105,6 +105,16 @@ def control(code: str, body: Command, owner: Member):
                 (body.hours, body.hours, code),
             )
         elif body.action == "sync":
+            if conn.execute(
+                "SELECT coalesce(retry_at>now(),false) AS cooling FROM vacancy_sources "
+                "WHERE code=%s",
+                (code,),
+            ).fetchone()["cooling"]:
+                raise ApiError(
+                    429,
+                    "vacancy_backoff",
+                    "Источник временно ограничил запросы. Дождитесь следующей попытки.",
+                )
             if row["status"] not in ("active", "error") or row["permission"] != "confirmed":
                 raise service.conflict()
             conn.execute(

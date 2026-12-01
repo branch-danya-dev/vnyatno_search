@@ -152,6 +152,7 @@ export async function exerciseAggregation(browser, viewer, origin, ca, adminData
   await adm(base + "fixture-b", "POST", { action: "activate" });
   assert.equal(JSON.parse(feed("run", "fixture-b")).ok, true);
   assert.equal((await read("Координатор M11")).total, 1);
+  feed("retry-due");
   feed("close");
   assert.equal(JSON.parse(feed("run")).ok, true);
   assert.equal((await adm(base + "fixture-a/runs"))[0].state, "ok");

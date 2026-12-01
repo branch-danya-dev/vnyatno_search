@@ -3,6 +3,7 @@
 import argparse
 import os
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
 import psycopg
@@ -98,10 +99,13 @@ def process(conn, code, mode=None):
 def sync(conn, code, mode):
     with conn.transaction():
         source = conn.execute(
-            "SELECT * FROM vacancy_sources WHERE code=%s FOR UPDATE", (code,)
+            "SELECT *,coalesce(retry_at>now(),false) AS cooling FROM vacancy_sources "
+            "WHERE code=%s FOR UPDATE",
+            (code,),
         ).fetchone()
         if (
             not source
+            or source["cooling"]
             or source["permission"] != "confirmed"
             or source["status"] not in ("active", "error")
         ):
@@ -132,6 +136,17 @@ def sync(conn, code, mode):
     try:
         adapter = ADAPTERS[source["adapter"]]
         while True:
+            remaining = conn.execute(
+                "SELECT extract(epoch FROM last_fetch + "
+                "make_interval(secs=>gap_seconds)-clock_timestamp()) AS delay "
+                "FROM vacancy_sources WHERE code=%s",
+                (code,),
+            ).fetchone()["delay"]
+            if remaining and remaining > 0:
+                time.sleep(float(remaining))
+            conn.execute(
+                "UPDATE vacancy_sources SET last_fetch=clock_timestamp() WHERE code=%s", (code,)
+            )
             page = adapter(
                 code,
                 cursor,
@@ -179,7 +194,7 @@ def sync(conn, code, mode):
                     )
                     conn.execute(
                         "UPDATE vacancy_sources SET "
-                        "status='active',last_success=now(),failure=NULL,"
+                        "status='active',last_success=now(),failure=NULL,retry_at=NULL,"
                         "checkpoint=coalesce(%s,checkpoint),"
                         "next_due=now()+make_interval(hours=>interval_hours) WHERE code=%s",
                         (page.watermark, code),
@@ -187,7 +202,7 @@ def sync(conn, code, mode):
                     return True
             run["page_cursor"] = page.next_cursor
             cursor += 1
-            time.sleep(source["gap_seconds"])
+
     except (SourceError, OSError, ValueError, TypeError, KeyError, IndexError) as error:
         label = error.code if isinstance(error, SourceError) else "adapter_data"
         with conn.transaction():
@@ -203,9 +218,10 @@ def sync(conn, code, mode):
             retry = max(min(14400, 30 * 2 ** min(attempts, 9)), getattr(error, "retry", 0))
             conn.execute(
                 "UPDATE vacancy_sources SET "
-                "status='error',failure=%s,next_due=now()+make_interval(secs=>%s) "
+                "status='error',failure=%s,next_due=now()+make_interval(secs=>%s),"
+                "retry_at=now()+make_interval(secs=>%s) "
                 "WHERE code=%s AND status IN ('active','error')",
-                (label, min(retry, 2147483647), code),
+                (label, min(retry, 2147483647), min(retry, 2147483647), code),
             )
         return False
 
@@ -220,8 +236,13 @@ def tick(conn):
         "AND (adapter<>'fixture' OR %s) ORDER BY next_due,code",
         (os.getenv("AGGREGATION_FIXTURES") == "1",),
     ).fetchall()
-    for row in candidates:
-        process(conn, row["code"])
+
+    def consume(row):
+        with psycopg.connect(row_factory=dict_row, autocommit=True) as worker:
+            process(worker, row["code"])
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        list(pool.map(consume, candidates))
 
 
 def main():
