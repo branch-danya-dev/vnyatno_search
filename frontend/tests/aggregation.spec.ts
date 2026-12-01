@@ -169,6 +169,7 @@ test("source and unknown-pay filters use the common server catalog and survive r
   await page.getByRole("button", { name: "Работа", exact: true }).click();
   await page.getByRole("button", { name: "Расширенные фильтры" }).click();
   await page.getByLabel("Источник вакансий").selectOption("jobicy");
+  await page.getByText("Оплата", { exact: true }).click();
   await page.getByLabel("Показывать вакансии без указанной зарплаты").selectOption("true");
   await page.getByLabel("Желаемая оплата от").fill("100000");
   await page.getByLabel("Валюта (код)").fill("RUB");

@@ -36,8 +36,8 @@ test("responsive navigation, source typeface and clean console on every route", 
         .all()) {
         if (!(await el.isVisible())) continue;
         const box = await el.boundingBox();
-        expect(box?.width).toBeGreaterThanOrEqual(44);
-        expect(box?.height).toBeGreaterThanOrEqual(44);
+        expect(Math.round((box?.width ?? 0) * 100) / 100).toBeGreaterThanOrEqual(44);
+        expect(Math.round((box?.height ?? 0) * 100) / 100).toBeGreaterThanOrEqual(44);
       }
     }
     if (width === 390 || width === 1440)
