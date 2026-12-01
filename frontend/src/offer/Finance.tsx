@@ -1,3 +1,4 @@
+import type { FieldPath } from "../ui/fieldErrors";
 import { Check, Choice, Input } from "./Fields";
 import {
   type Cash,
@@ -16,27 +17,36 @@ function CashFields({
   value: c,
   set,
   salary = false,
+  path,
 }: {
   value: Cash;
   set: (value: Cash) => void;
   salary?: boolean;
+  path: FieldPath;
 }) {
   return (
     <>
       <Input
         numeric
         label="Гарантированная сумма от"
+        path={[...path, "minimum"]}
+        hint="Положительная сумма, до двух знаков после точки."
         value={c.minimum}
         set={(v) => set({ ...c, minimum: amount(v) })}
       />
       <Input
         numeric
         label={salary ? "Гарантированная сумма до" : "Верхняя граница, если указан диапазон"}
+        path={[...path, "maximum"]}
+        hint="Положительная сумма, до двух знаков после точки."
         value={c.maximum}
         set={(v) => set({ ...c, maximum: amount(v) })}
       />
       <Input
         label="Валюта (RUB, USD…)"
+        path={[...path, "currency"]}
+        limit={3}
+        hint="Три латинские буквы, например RUB."
         value={c.currency}
         set={(v) => set({ ...c, currency: currency(v) })}
       />
@@ -57,6 +67,7 @@ function CashFields({
       ) : (
         <Input
           label="Единица расчёта или период"
+          path={[...path, "unit"]}
           value={c.unit}
           set={(v) => set({ ...c, unit: v })}
         />
@@ -70,7 +81,7 @@ export function Finance({ data: d, set }: { data: Data; set: (data: Data) => voi
     const patch = (p: Partial<typeof s>) => set({ ...d, salary: { ...s, ...p } });
     return (
       <>
-        <CashFields salary value={s} set={patch} />
+        <CashFields salary path={["salary"]} value={s} set={patch} />
         <Choice
           label="Налоги"
           value={s.tax}
@@ -92,12 +103,14 @@ export function Finance({ data: d, set }: { data: Data; set: (data: Data) => voi
             <Input
               numeric
               label="На испытательном сроке от"
+              path={["salary", "trial_min"]}
               value={s.trial_min}
               set={(v) => patch({ trial_min: amount(v) })}
             />
             <Input
               numeric
               label="На испытательном сроке до"
+              path={["salary", "trial_max"]}
               value={s.trial_max}
               set={(v) => patch({ trial_max: amount(v) })}
             />
@@ -106,6 +119,7 @@ export function Finance({ data: d, set }: { data: Data; set: (data: Data) => voi
         <Input
           long
           label="Премии и переменные выплаты"
+          path={["salary", "bonus"]}
           value={s.bonus}
           set={(bonus) => patch({ bonus })}
         />
@@ -118,7 +132,8 @@ export function Finance({ data: d, set }: { data: Data; set: (data: Data) => voi
     <>
       <p>Выберите один или несколько компонентов вознаграждения.</p>
       {(Object.keys(payKinds) as PayKind[]).map((k) => {
-        const p = d.payments.find((x) => x.kind === k);
+        const index = d.payments.findIndex((x) => x.kind === k);
+        const p = d.payments[index];
         return (
           <div key={k} className="record-fields">
             <Check
@@ -143,7 +158,11 @@ export function Finance({ data: d, set }: { data: Data; set: (data: Data) => voi
             />
             {p &&
               (p.cash ? (
-                <CashFields value={p.cash} set={(cash) => update(k, { cash })} />
+                <CashFields
+                  path={["payments", index, "cash"]}
+                  value={p.cash}
+                  set={(cash) => update(k, { cash })}
+                />
               ) : k === "unpaid" ? (
                 <Check
                   label="Гарантированного вознаграждения нет"
@@ -154,6 +173,7 @@ export function Finance({ data: d, set }: { data: Data; set: (data: Data) => voi
                 <Input
                   long
                   label="Размер доли или механизм определения"
+                  path={["payments", index, "terms"]}
                   value={p.terms}
                   set={(terms) => update(k, { terms })}
                 />
