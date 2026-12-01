@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from starlette.concurrency import run_in_threadpool
 
 from app.api.errors import install_error_handlers
+from app.api.offers import router as offer_router
 from app.api.profile import router as profile_router
 from app.api.resumes import router as resume_router
 from app.api.routes import router
@@ -32,3 +33,4 @@ app.include_router(router)
 app.include_router(profile_router)
 app.include_router(resume_router)
 app.include_router(team_router)
+app.include_router(offer_router)

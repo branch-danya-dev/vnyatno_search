@@ -1,7 +1,8 @@
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, Navigate, Route, RouterProvider, Routes } from "react-router-dom";
 import { lastPath } from "./navigation/history";
-import { hireMy, hireTeam, pathFor, sections } from "./navigation/sections";
+import { hireMy, hireOffers, hireTeam, pathFor, sections } from "./navigation/sections";
+import { OfferRecord } from "./offer/OfferRecord";
 import { PublishedTeam } from "./team/TeamRecord";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 import { Shell } from "./ui/Shell";
@@ -61,6 +62,14 @@ const router = createBrowserRouter([
                 );
               }),
             )}
+            <Route path="/offers/:oid" element={<OfferRecord view="public" />} />
+            {(["edit", "preview"] as const).map((view) => (
+              <Route
+                key={view}
+                path={`/hire/hiring/:tid/:oid/${view}`}
+                element={<Shell mode="hire" section={hireOffers} offerView={view} />}
+              />
+            ))}
             <Route path="/teams/:tid" element={<PublishedTeam />} />
             {(["new", "edit", "preview"] as const).map((view) => (
               <Route

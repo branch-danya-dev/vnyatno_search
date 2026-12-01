@@ -28,6 +28,15 @@ export const hireTeam: Section = {
   description: "Здесь будут ваши организации, стартапы и проекты.",
 };
 
+export const hireOffers: Section = {
+  slug: "hiring",
+  title: "Найм",
+  icon: "case",
+  heading: "Собирайте своих.",
+  empty: "Пока нет предложений о работе",
+  description: "Здесь будут предложения, которые вы разместите для специалистов.",
+};
+
 export const sections: Record<Mode, readonly Section[]> = {
   work: [
     {
@@ -71,14 +80,7 @@ export const sections: Record<Mode, readonly Section[]> = {
       empty: "Пока нет специалистов",
       description: "Здесь появятся специалисты, открытые к предложениям.",
     },
-    {
-      slug: "hiring",
-      title: "Найм",
-      icon: "case",
-      heading: "Собирайте своих.",
-      empty: "Пока нет предложений о работе",
-      description: "Здесь будут предложения, которые вы разместите для специалистов.",
-    },
+    hireOffers,
     hireMy,
     hireTeam,
   ],

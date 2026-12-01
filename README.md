@@ -4,10 +4,10 @@ Telegram Mini App для поиска работы, специалистов и 
 
 ## Запуск через Docker Compose
 
-Требуются Git и Docker с Compose v2, поддерживающим `up --wait`. Для приёмки M4 используйте ветку `feature/m4-team-management`.
+Требуются Git и Docker с Compose v2, поддерживающим `up --wait`. Для приёмки M5 используйте ветку `feature/m5-offer-management`.
 
 ```sh
-git clone --branch feature/m4-team-management https://github.com/branch-danya-dev/vnyatno_search.git
+git clone --branch feature/m5-offer-management https://github.com/branch-danya-dev/vnyatno_search.git
 cd vnyatno_search
 cp .env.example .env
 ```
@@ -39,16 +39,18 @@ docker compose --profile telegram down
 
 В режиме «Ищу специалистов» откройте **Команда → Создать команду**. Выберите организацию, стартап или независимый проект. Можно сохранить несколько черновиков и явно опубликовать нужную страницу. Вкладка «Найм» использует выбранную команду. [Модель, API, снимки и ручная приёмка M4](docs/M4_TEAMS.md).
 
+Во вкладке **Ищу специалистов → Найм** выберите команду и нажмите **Создать предложение**. Доступны вакансии и проектные роли. Черновик можно сохранить сразу. Для публикации нужны опубликованная команда, раскрытое вознаграждение, этапы отбора и условия тестового задания. Предложение действует 30 дней. [Модель M5, матрица статусов, API и ручная приёмка](docs/M5_OFFERS.md).
+
 Compose запускает PostgreSQL 18 в закрытой сети и сохраняет данные в именованном томе `profile_data`. При старте backend автоматически применяет SQL-миграции в транзакции. Для повторной ручной проверки выполните `docker compose exec backend python -m app.db.migrate`. Команда `docker compose down` сохраняет том. Ключ `-v` удаляет данные. Переменные инициализации PostgreSQL действуют при создании нового тома.
 
-## Запуск M4 на своём ПК и приёмка через Telegram
+## Запуск M5 на своём ПК и приёмка через Telegram
 
 В PowerShell перейдите в существующую рабочую копию. При первом запуске заполните `BOT_TOKEN` и `POSTGRES_PASSWORD` в локальном `.env`. Для существующего тома укажите его действующий пароль. Если Docker Desktop недоступен, ниже приведён запуск с отдельным PostgreSQL.
 
 ```powershell
 cd G:\bot\vnyatno_search
 git fetch origin
-git switch feature/m4-team-management
+git switch feature/m5-offer-management
 git pull --ff-only
 if (!(Test-Path .env)) { Copy-Item .env.example .env }
 notepad .env
@@ -141,7 +143,7 @@ uv run --locked --env-file ../.env python -m vnyatno_bot
 | `frontend/` | React, TypeScript, Vite, React Router, Biome и Playwright. В `src/` разнесены API, Telegram, навигация и UI |
 | `backend/` | FastAPI, Pydantic Settings, Uvicorn. В `app/api/` находятся маршруты и ошибки, в `app/core/` — настройки и верификация |
 | `bot/` | Aiogram, настройки, обработчики и polling в `vnyatno_bot/` |
-| `docs/` | Архитектура, этапы M0–M4 и требования к M8, визуальная приёмка и журнал реализации |
+| `docs/` | Архитектура, этапы M0–M5 и требования к M8, визуальная приёмка и журнал реализации |
 | `.github/workflows/ci.yml` | Установка из lock-файлов, линтеры, типы, сборка, тесты и запуск контейнеров |
 | `docker-compose.yml`, `.env.example` | Локальная конфигурация |
 

@@ -47,6 +47,18 @@ LABELS = {
     "goal": "Цель",
     "stage": "Стадия",
     "product": "Продукт или идея",
+    "title": "Должность или роль",
+    "direction": "Направление",
+    "minimum": "Минимум",
+    "maximum": "Максимум",
+    "trial_min": "Минимум на испытательном сроке",
+    "trial_max": "Максимум на испытательном сроке",
+    "payments": "Вознаграждение проекта",
+    "amount": "Сумма",
+    "assignment": "Тестовое задание",
+    "cash": "Гарантированная оплата",
+    "unit": "Единица расчёта",
+    "openings": "Открытых позиций",
     "project_description": "Описание проекта",
 }
 
@@ -58,7 +70,7 @@ def public_fields(errors):
         if not location or location[0] != "body":
             continue
         path = list(location[1:])
-        if path and path[0] in ("organization", "startup", "project"):
+        if path and path[0] in ("organization", "startup", "project", "job"):
             path.pop(0)
         # Unknown property names can themselves contain sensitive input.
         if any(not isinstance(p, int) and p not in LABELS for p in path):
@@ -78,10 +90,18 @@ def public_fields(errors):
             message = f"Значение должно быть не больше {ctx['le']}."
         elif kind == "literal_error":
             message = "Выберите допустимое значение."
+        elif kind == "string_pattern_mismatch" and path[-1:] in (
+            ["amount"],
+            ["minimum"],
+            ["maximum"],
+            ["trial_min"],
+            ["trial_max"],
+        ):
+            message = "Укажите денежную сумму цифрами, до двух знаков после точки."
         elif kind == "string_pattern_mismatch":
             message = (
                 "Укажите три латинские буквы, например RUB."
-                if path == ["currency"]
+                if path and path[-1] == "currency"
                 else "Укажите год и месяц в формате ГГГГ-ММ."
             )
         elif kind == "invalid_work_period":

@@ -89,6 +89,14 @@ def main(operation: str) -> None:
         data = {"kind": "project", "name": "Persistent project", "stage": "testing"}
         a = json.loads(call(team + "?version=1", "PUT", json.dumps(data).encode()))
         call(team + "/logo?version=" + str(a["revision"]), "PUT", tiny_png(), "image/png")
+        offers = team + "/offers"
+        offer = json.loads(call(offers, "POST", b'{"kind":"project"}'))
+        draft = {
+            "kind": "project",
+            "title": "Сохранённая роль",
+            "payments": [{"kind": "fixed", "cash": {"minimum": "125.01", "maximum": "140.55"}}],
+        }
+        call(offers + "/" + offer["id"] + "?version=1", "PUT", json.dumps(draft).encode())
         call(teams, "POST", b'{"kind":"startup"}')
         call(team + "/active", "PUT", b"")
     else:
@@ -98,6 +106,10 @@ def main(operation: str) -> None:
         saved = json.loads(call(team))
         assert saved["data"]["name"] == "Persistent project" and saved["status"] == "draft"
         assert call(team + "/logo").startswith(b"\xff\xd8")
+        offers = json.loads(call(team + "/offers"))
+        assert len(offers) == 1 and offers[0]["status"] == "draft"
+        assert offers[0]["data"]["title"] == "Сохранённая роль"
+        assert offers[0]["data"]["payments"][0]["cash"]["minimum"] == "125.01"
 
 
 if __name__ == "__main__":
