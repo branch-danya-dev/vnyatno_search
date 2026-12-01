@@ -174,3 +174,42 @@ test("page navigation loads one server page and a different signed account start
   await expect(page.getByRole("link", { name: "К предложениям" })).toBeVisible();
   await expect(page.locator(".favorites .record-card")).toHaveCount(0);
 });
+
+test("offer expiry refresh follows server time even when device dates differ", async ({ page }) => {
+  const asOf = "2024-01-01T10:00:00.000Z";
+  let reads = 0;
+  await page.route("**/favorites/work?*", (r) => {
+    reads++;
+    const item =
+      reads === 1
+        ? {
+            id: "offer",
+            kind: "job",
+            team_name: "Студия",
+            title: "Срочная вакансия",
+            salary: null,
+            payments: [],
+            assignment: { kind: "none" },
+            brief: "",
+            step_count: 0,
+            expires_at: "2024-01-01T10:00:01.000Z",
+            published_at: asOf,
+            can_apply: true,
+          }
+        : null;
+    return r.fulfill({
+      json: {
+        as_of: asOf,
+        page: 1,
+        size: 16,
+        total: 1,
+        items: [{ id: "entry", kind: "offer", saved_at: asOf, item }],
+      },
+    });
+  });
+  await page.goto("/work/my");
+  await expect(page.getByRole("heading", { name: "Срочная вакансия" })).toBeVisible();
+  await expect(page.getByText("Материал больше недоступен.")).toBeVisible();
+  expect(reads).toBe(2);
+  await expect(page.locator(".favorites .record-card a")).toHaveCount(0);
+});

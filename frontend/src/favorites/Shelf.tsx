@@ -17,7 +17,7 @@ type Saved = { id: string; saved_at: string } & (
   | { kind: "resume"; item: ResumeHit | null }
   | { kind: "portfolio_case"; item: Entry | null }
 );
-type Page = { items: Saved[]; total: number; page: number; size: number };
+type Page = { as_of: string; items: Saved[]; total: number; page: number; size: number };
 const categories = {
   work: { all: "Все", job: "Вакансии", project: "Проекты", portfolio_case: "Кейсы" },
   hire: { all: "Все", resume: "Специалисты", portfolio_case: "Кейсы" },
@@ -64,10 +64,7 @@ function SavedRemove({ id, mode }: { id: string; mode: Mode }) {
 }
 function Row({ row, mode }: { row: Saved; mode: Mode }) {
   const remove = <SavedRemove id={row.id} mode={mode} />;
-  if (
-    !row.item ||
-    (row.kind === "offer" && row.item.expires_at && Date.parse(row.item.expires_at) <= Date.now())
-  )
+  if (!row.item)
     return (
       <article className="record-card saved-card">
         <p>Материал больше недоступен.</p>
@@ -144,7 +141,7 @@ function Shelf({ mode, storageKey }: { mode: Mode; storageKey: string }) {
     if (!expiries.length) return;
     const t = window.setTimeout(
       refresh,
-      Math.min(2147483647, Math.max(1, Math.min(...expiries) - Date.now() + 1)),
+      Math.min(2147483647, Math.max(1, Math.min(...expiries) - Date.parse(data.as_of) + 1)),
     );
     return () => clearTimeout(t);
   }, [data, page, refresh]);

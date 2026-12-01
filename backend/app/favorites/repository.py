@@ -144,11 +144,17 @@ def listing(owner, mode, q):
     scope = " FROM favorites f " + " ".join(joins) + " WHERE " + " AND ".join(clauses)
     order = "DESC" if q.sort == "new" else "ASC"
     with snapshot() as conn:
-        total = conn.execute("SELECT count(*) AS n" + scope, args).fetchone()["n"]
+        summary = conn.execute("SELECT count(*) AS n, now() AS as_of" + scope, args).fetchone()
         rows = conn.execute(
             "SELECT f.id,f.entity_type,f.target_id,f.saved_at"
             + scope
             + f" ORDER BY f.saved_at {order},f.id {order} LIMIT %(size)s OFFSET %(offset)s",
             args,
         ).fetchall()
-        return dict(total=total, page=q.page, size=q.size, items=page_cards(conn, rows, owner))
+        return dict(
+            total=summary["n"],
+            as_of=summary["as_of"],
+            page=q.page,
+            size=q.size,
+            items=page_cards(conn, rows, owner),
+        )
