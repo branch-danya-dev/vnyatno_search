@@ -70,21 +70,17 @@ async function current(type) {
   try {
     await expect(active).toHaveAttribute("data-variant", type);
   } catch (error) {
-    console.error(
-      "Card transition",
-      await page
-        .locator(".sc-viewport")
-        .evaluateAll((els) =>
-          els.map((el) => ({
-            flow: el.dataset.flow,
-            height: el.clientHeight,
-            top: el.scrollTop,
-            current: el.querySelector('[data-current="true"]')?.textContent?.slice(0, 140),
-            visible: document.visibilityState,
-            hash: location.hash,
-          })),
-        ),
+    const info = await page.locator(".sc-viewport").evaluateAll((els) =>
+      els.map((el) => ({
+        flow: el.dataset.flow,
+        height: el.clientHeight,
+        top: el.scrollTop,
+        current: el.querySelector('[data-current="true"]')?.textContent?.slice(0, 140),
+        visible: document.visibilityState,
+        hash: location.hash,
+      })),
     );
+    console.error("Card transition", info);
     throw error;
   }
   await settled();
