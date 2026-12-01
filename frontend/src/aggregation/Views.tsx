@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { useAccount } from "../api/session";
 import { Bookmark } from "../favorites/store";
 import { json, useRead } from "../interaction/model";
 import { day, type OfferHit } from "../offer/model";
@@ -126,24 +127,30 @@ const labels: Record<string, string> = {
   cancelled: "Отменён",
 };
 const root = "/api/v1/trust/staff/vacancy-sources";
+type SourceDraft = { hours?: string; open?: boolean; page?: number };
 function SourcePanel({
   source: s,
   admin,
   refresh,
+  draft,
+  change,
 }: {
   source: Source;
   admin: boolean;
   refresh: () => void;
+  draft: SourceDraft;
+  change: (value: Partial<SourceDraft>, savedHours?: string) => void;
 }) {
-  const [hours, set] = useState(String(s.interval_hours)),
-    [open, show] = useState(false),
-    [page, go] = useState(1);
+  const hours = draft.hours ?? String(s.interval_hours),
+    open = draft.open ?? false,
+    page = draft.page ?? 1;
   const runs = useRead<Run[]>(open ? root + "/" + s.code + "/runs?page=" + page : null);
   const apply = async (action: string) => {
     await runs.request?.(
       root + "/" + s.code,
       json("POST", { action, ...(action === "schedule" ? { hours: Number(hours) } : {}) }),
     );
+    if (action === "schedule") change({ hours: undefined }, hours);
     refresh();
     runs.refresh();
   };
@@ -191,13 +198,13 @@ function SourcePanel({
               min="1"
               max="168"
               value={hours}
-              onChange={(e) => set(e.target.value)}
+              onChange={(e) => change({ hours: e.target.value })}
               required
             />
           </label>
         </Write>
       )}
-      <button type="button" className="button quiet" onClick={() => show(!open)}>
+      <button type="button" className="button quiet" onClick={() => change({ open: !open })}>
         История запусков
       </button>
       {open && (
@@ -208,12 +215,12 @@ function SourcePanel({
           ))}
           {runs.data?.length === 0 && <p>Запусков пока нет.</p>}
           {page > 1 && (
-            <button type="button" onClick={() => go(page - 1)}>
+            <button type="button" onClick={() => change({ page: page - 1 })}>
               Назад
             </button>
           )}
           {runs.data?.length === 30 && (
-            <button type="button" onClick={() => go(page + 1)}>
+            <button type="button" onClick={() => change({ page: page + 1 })}>
               Дальше
             </button>
           )}
@@ -232,6 +239,11 @@ function Counts({ run: r }: { run: Run }) {
   );
 }
 export function SourcesAdmin() {
+  const account = useAccount()?.session.account_id;
+  return <SourcesView key={account} />;
+}
+function SourcesView() {
+  const [drafts, setDrafts] = useState<Record<string, SourceDraft>>({});
   const read = useRead<{ role: string; items: Source[] }>(root);
   return (
     <Frame heading="Источники вакансий">
@@ -244,6 +256,17 @@ export function SourcesAdmin() {
           source={s}
           admin={read.data?.role === "admin"}
           refresh={read.refresh}
+          draft={drafts[s.code] ?? {}}
+          change={(value, savedHours) =>
+            setDrafts((previous) =>
+              savedHours !== undefined && previous[s.code]?.hours !== savedHours
+                ? previous
+                : {
+                    ...previous,
+                    [s.code]: { ...previous[s.code], ...value },
+                  },
+            )
+          }
         />
       ))}
     </Frame>

@@ -64,6 +64,24 @@ def apply_page(conn, source, run, records):
         UPSERT, dict(source=source["code"], ttl=source["ttl_hours"], run=run, batch=Jsonb(live))
     ).fetchone()
     if live:
+        # A listing keeps its active restriction when updated terms change the duplicate key.
+        # Also bind newly discovered copies to the measure before their own terms can change.
+        conn.execute(
+            """INSERT INTO external_limit_groups
+            SELECT DISTINCT b.limit_id,v.group_key FROM external_vacancies v
+            JOIN external_limit_listings b ON (b.source,b.external_key)=(v.source,v.external_key)
+            JOIN trust_active_limits l ON l.id=b.limit_id
+            WHERE v.source=%s AND v.external_id=ANY(%s) ON CONFLICT DO NOTHING""",
+            (source["code"], [r["key"] for r in live]),
+        )
+        conn.execute(
+            """INSERT INTO external_limit_listings
+            SELECT DISTINCT g.limit_id,v.source,v.external_key FROM external_vacancies v
+            JOIN external_limit_groups g ON g.group_key=v.group_key
+            JOIN trust_active_limits l ON l.id=g.limit_id
+            WHERE v.group_key=ANY(%s) ON CONFLICT DO NOTHING""",
+            ([r["group"] for r in live],),
+        )
         conn.execute(
             """UPDATE external_vacancies SET has_peers=true
             WHERE NOT has_peers AND group_key IN (SELECT group_key FROM external_vacancies
@@ -101,6 +119,22 @@ def process(conn, code, mode=None):
         return sync(conn, code, mode)
     finally:
         conn.execute("SELECT pg_advisory_unlock(1101,hashtext(%s))", (code,))
+
+
+def run_allowed(conn, code, rid):
+    current = conn.execute(
+        "SELECT status,permission FROM vacancy_sources WHERE code=%s FOR UPDATE", (code,)
+    ).fetchone()
+    if (
+        current["status"] in ("active", "error")
+        and current["permission"] == "confirmed"
+        and conn.execute(
+            "SELECT 1 FROM vacancy_runs WHERE id=%s AND state='running'", (rid,)
+        ).fetchone()
+    ):
+        return True
+    conn.execute("UPDATE vacancy_runs SET state='cancelled',ended_at=now() WHERE id=%s", (rid,))
+    return False
 
 
 def sync(conn, code, mode):
@@ -151,9 +185,14 @@ def sync(conn, code, mode):
             ).fetchone()["delay"]
             if remaining and remaining > 0:
                 time.sleep(float(remaining))
-            conn.execute(
-                "UPDATE vacancy_sources SET last_fetch=clock_timestamp() WHERE code=%s", (code,)
-            )
+            with conn.transaction():
+                # The source may have been stopped during the rate-limit wait.
+                if not run_allowed(conn, code, run["id"]):
+                    return False
+                conn.execute(
+                    "UPDATE vacancy_sources SET last_fetch=clock_timestamp() WHERE code=%s",
+                    (code,),
+                )
             page = adapter(
                 code,
                 cursor,
@@ -171,21 +210,7 @@ def sync(conn, code, mode):
             invalid = len(page.rows) - len(rows)
             run["invalid"] += invalid
             with conn.transaction():
-                current = conn.execute(
-                    "SELECT status,permission FROM vacancy_sources WHERE code=%s FOR UPDATE",
-                    (code,),
-                ).fetchone()
-                if (
-                    current["status"] not in ("active", "error")
-                    or current["permission"] != "confirmed"
-                    or not conn.execute(
-                        "SELECT 1 FROM vacancy_runs WHERE id=%s AND state='running'", (run["id"],)
-                    ).fetchone()
-                ):
-                    conn.execute(
-                        "UPDATE vacancy_runs SET state='cancelled',ended_at=now() WHERE id=%s",
-                        (run["id"],),
-                    )
+                if not run_allowed(conn, code, run["id"]):
                     return False
                 counts = apply_page(conn, source, run["id"], rows)
                 if not page.more and run["mode"] == "full" and not run["invalid"]:
