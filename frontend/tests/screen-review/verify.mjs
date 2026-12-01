@@ -279,27 +279,39 @@ try {
     await current("analytic");
     assert.equal((await ctx.request.get(origin + "media/koi.png")).status(), 404);
     await nav("Специалисты");
+    await current("resume");
     await btn("Ищу работу").click();
+    await expect(page).toHaveURL(/#\/work\/portfolio$/);
+    await expect(btn("Ищу работу")).toHaveAttribute("aria-pressed", "true");
     await nav("Лента");
+    await expect(page).toHaveURL(/#\/work\/feed$/);
+    await current("job");
     let release;
     const deferred = new Promise((r) => {
       release = r;
     });
+    let completed;
+    const finished = new Promise((resolve) => {
+      completed = resolve;
+    });
+    const slowFeedQuery = (url) => {
+      const params = new URL(url).searchParams;
+      return params.get("catalog") === "feed" && params.get("q") === "артель";
+    };
     await page.route("**/api/catalog?**", async (route) => {
-      if (new URL(route.request().url()).searchParams.get("q") === "артель") {
+      if (slowFeedQuery(route.request().url())) {
         await deferred;
         await route.continue().catch(() => {});
+        completed();
       } else await route.continue();
     });
-    const slow = page.waitForRequest(
-      (r) =>
-        r.url().includes("/api/catalog?") && new URL(r.url()).searchParams.get("q") === "артель",
-    );
+    const slow = page.waitForRequest((request) => slowFeedQuery(request.url()));
     await page.getByRole("searchbox").fill("артель");
     await slow;
     await page.getByRole("searchbox").fill("northline");
     await expect(active).toContainText("Northline Labs");
     release();
+    await finished;
     await expect(active).toContainText("Northline Labs");
   }
   assert.deepEqual(problems, []);
