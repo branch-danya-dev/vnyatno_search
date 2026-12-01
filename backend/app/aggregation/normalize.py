@@ -87,6 +87,8 @@ def normalize(row, source, hosts):
     if not title or not employer or not url:
         raise SourceError("required_fields")
     fields = {"title": title}
+    content = {}
+    complete_content = True
     for k in (
         "brief",
         "description",
@@ -97,11 +99,15 @@ def normalize(row, source, hosts):
         "experience",
         "direction",
     ):
-        val = clean(
-            row.get(k), 3000 if k in ("description", "responsibilities", "requirements") else 600
-        )
+        value = row.get(k)
+        val = clean(value, 24000)
+        if isinstance(value, str) and len(value) > 24000:
+            complete_content = False
         if val:
-            fields[k] = val
+            content[k] = val.casefold()
+            fields[k] = val[
+                : 3000 if k in ("description", "responsibilities", "requirements") else 600
+            ]
     for k, mapping in (
         (
             "work_format",
@@ -155,12 +161,13 @@ def normalize(row, source, hosts):
         fields.get("work_format"),
         fields.get("employment"),
     ]
-    body = fields.get("description", "")
+    body = content.get("description", "")
     if canonical:
         path = urlsplit(canonical)
         identity = ["canonical", path.hostname, path.path, path.query, basis]
-    elif len(body) >= 160 and fields.get("location") and fields.get("salary"):
-        identity = ["content", body.casefold(), basis]
+    elif complete_content and len(body) >= 160 and fields.get("location") and fields.get("salary"):
+        # Display truncation must not turn different duties or requirements into duplicates.
+        identity = ["content", content, basis]
     else:
         identity = ["listing", source, key]
     return {

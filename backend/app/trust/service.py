@@ -459,6 +459,9 @@ def measure(owner, rid, body):
             raise conflict()
         if row["target_kind"] == "external" and body.kind != "hide":
             raise bad("Для внешней вакансии доступно только скрытие публикации.")
+        if row["target_kind"] == "external":
+            # Keep the listing identities and group consistent with concurrent source batches.
+            conn.execute("SELECT code FROM vacancy_sources ORDER BY code FOR UPDATE").fetchall()
         if row["subject"] is not None:
             lock_owner(conn, row["subject"], exclusive=True)
         kind = body.kind
