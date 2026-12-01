@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { TextField as Field } from "../ui/TextField";
-import { employment, formats, newJob, newStudy, type ResumeData } from "./model";
+import { employment, formats, newJob, newStudy, periods, type ResumeData } from "./model";
 
 type Props = { data: ResumeData; change: (patch: Partial<ResumeData>) => void };
 function Check({
@@ -186,6 +186,21 @@ export function Sections({ data: d, change, photo }: { photo: ReactNode } & Prop
           >
             <option value="net">После вычета налогов</option>
             <option value="gross">До вычета налогов</option>
+          </select>
+        </label>
+        <label className="resume-field">
+          <span id="salary-period">Период оплаты</span>
+          <select
+            aria-labelledby="salary-period"
+            value={d.salary_period ?? ""}
+            onChange={(e) =>
+              change({ salary_period: (e.target.value as ResumeData["salary_period"]) || null })
+            }
+          >
+            <option value="">Не указан</option>
+            {periods.map((p) => (
+              <option key={p}>{p}</option>
+            ))}
           </select>
         </label>
         <Choices

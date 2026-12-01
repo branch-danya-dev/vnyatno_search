@@ -38,6 +38,7 @@ export interface Language {
   name: string;
   level: string;
 }
+export const periods = ["час", "смена", "день", "неделя", "месяц", "год"] as const;
 export interface ResumeData {
   first_name: string;
   last_name: string;
@@ -48,6 +49,7 @@ export interface ResumeData {
   level: string;
   skills: string[];
   salary: number | null;
+  salary_period?: (typeof periods)[number] | null;
   currency: string;
   tax: "gross" | "net";
   employment: (keyof typeof employment)[];

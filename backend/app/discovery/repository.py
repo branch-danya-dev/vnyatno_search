@@ -26,10 +26,18 @@ ACTIVE_TEAM = """ FROM active_offers a JOIN account_team_selection s ON s.team_i
 def sources(owner):
     with snapshot() as conn:
         return {
-            "resumes": conn.execute("SELECT id, coalesce(data->>'position','') AS title" + OWN_RESUMES
-                                    + " ORDER BY updated_at DESC,id", (owner,)).fetchall(),
-            "offers": conn.execute("SELECT a.id, a.fields->>'title' AS title" + ACTIVE_TEAM
-                                   + " ORDER BY a.published_at DESC,a.id", (owner,)).fetchall(),
+            "resumes": conn.execute(
+                "SELECT id, coalesce(data->>'position','') AS title"
+                + OWN_RESUMES
+                + " ORDER BY updated_at DESC,id",
+                (owner,),
+            ).fetchall(),
+            "offers": conn.execute(
+                "SELECT a.id, a.fields->>'title' AS title"
+                + ACTIVE_TEAM
+                + " ORDER BY a.published_at DESC,a.id",
+                (owner,),
+            ).fetchall(),
         }
 
 
@@ -37,31 +45,40 @@ def find(q, owner):
     with snapshot() as conn:
         source = None
         if q.source:
-            sql = ("SELECT data" + OWN_RESUMES + " AND id=%s" if isinstance(q, OfferQuery)
-                   else "SELECT a.data" + ACTIVE_TEAM + " AND a.id=%s")
+            sql = (
+                "SELECT data" + OWN_RESUMES + " AND id=%s"
+                if isinstance(q, OfferQuery)
+                else "SELECT a.data" + ACTIVE_TEAM + " AND a.id=%s"
+            )
             row = conn.execute(sql, (owner, q.source)).fetchone()
             if not row:
                 raise ApiError(404, "source_unavailable", "Основа подборки больше недоступна.")
             source = row["data"]
         count, page, args = queries(q, source)
-        total = conn.execute(count,args).fetchone()["total"]
-        rows = conn.execute(page,args).fetchall() if total > (q.page-1)*q.size else []
+        total = conn.execute(count, args).fetchone()["total"]
+        rows = conn.execute(page, args).fetchall() if total > (q.page - 1) * q.size else []
         return {"total": total, "items": rows, "page": q.page, "size": q.size}
 
 
 def public_resume(rid):
     with snapshot() as conn:
-        row=conn.execute("SELECT id,data,has_photo,published_at,"+MONTHS+" AS experience_months "
-                         "FROM published_resumes WHERE id=%s",(rid,)).fetchone()
+        row = conn.execute(
+            "SELECT id,data,has_photo,published_at," + MONTHS + " AS experience_months "
+            "FROM published_resumes WHERE id=%s",
+            (rid,),
+        ).fetchone()
         if not row:
-            raise ApiError(404,"resume_unavailable","Резюме недоступно.")
+            raise ApiError(404, "resume_unavailable", "Резюме недоступно.")
         return row
 
 
 def public_photo(rid):
     with snapshot() as conn:
-        row=conn.execute("SELECT photo FROM resumes JOIN published_resumes p USING(id) "
-                         "WHERE id=%s AND p.has_photo", (rid,)).fetchone()
+        row = conn.execute(
+            "SELECT photo FROM resumes JOIN published_resumes p USING(id) "
+            "WHERE id=%s AND p.has_photo",
+            (rid,),
+        ).fetchone()
         if not row:
-            raise ApiError(404,"photo_unavailable","Фотография недоступна.")
+            raise ApiError(404, "photo_unavailable", "Фотография недоступна.")
         return row["photo"]

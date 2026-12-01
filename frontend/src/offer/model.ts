@@ -147,14 +147,25 @@ export function payRange(c: Cash) {
     c.minimum === c.maximum ? c.minimum : [c.minimum, c.maximum].filter(Boolean).join("–");
   return [value, c.currency, c.unit && `/ ${c.unit}`].filter(Boolean).join(" ");
 }
-export function remuneration(d: Data): string {
-  if (d.kind === "job")
+export interface OfferHit extends Pick<Common, "title" | "work_format" | "employment" | "brief"> {
+  id: string;
+  published_at: string;
+  team_name: string;
+  kind: Kind;
+  salary: (Cash & Pick<Salary, "tax">) | null;
+  payments: Payment[];
+  step_count: number;
+  assignment: Pick<Assignment, "kind" | "amount" | "currency">;
+}
+export function remuneration(d: Data | OfferHit): string {
+  if (d.kind === "job" && d.salary)
     return [
       payRange(d.salary),
       d.salary.tax && (d.salary.tax === "net" ? "после налогов" : "до налогов"),
     ]
       .filter(Boolean)
       .join(" · ");
+  if (d.kind !== "project") return "";
   return d.payments
     .map((p) =>
       [

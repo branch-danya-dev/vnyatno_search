@@ -1,0 +1,55 @@
+.discovery {
+  display: grid;
+  gap: var(--s3);
+  min-width: 0;
+}
+.discovery-item {
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.discovery-item:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.discovery-item h2 {
+  font-size: var(--lead);
+}
+.discovery-item strong {
+  font-weight: 600;
+}
+.discovery-item small {
+  color: var(--body-text);
+}
+.discovery-sheet {
+  width: min(36rem, calc(100% - var(--s4)));
+  max-height: 85dvh;
+  margin: auto;
+  border: var(--border);
+  border-radius: var(--r-control);
+  padding: var(--s4);
+  color: var(--ink);
+  background: var(--surface);
+  overscroll-behavior: contain;
+}
+.discovery-sheet::backdrop {
+  background: rgb(0 0 0 / 40%);
+}
+.discovery-sheet form,
+.discovery-filter-grid {
+  display: grid;
+  gap: var(--s3);
+}
+.sheet-heading,
+.discovery .record-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
+@media (min-width: 600px) {
+  .discovery-filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

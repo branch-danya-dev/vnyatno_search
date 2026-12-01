@@ -6,6 +6,7 @@ export class RequestError extends Error {
   constructor(
     message: string,
     public fields: FieldIssue[] = [],
+    public code?: string,
   ) {
     super(message);
   }
@@ -26,6 +27,7 @@ function authenticated(token: string, expire: () => void) {
             ? "Файл слишком большой."
             : "Не удалось выполнить запрос. Повторите попытку."),
         problem?.error?.fields ?? [],
+        problem?.error?.code,
       );
     }
     if (res.status === 204) return;

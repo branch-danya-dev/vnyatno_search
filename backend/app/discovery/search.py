@@ -43,8 +43,11 @@ def offer_conditions(q: OfferQuery):
         if getattr(q, key) is not None:
             clauses.append(f"jsonb_array_length(fields->'steps') {op} %({key})s")
     if q.assignment:
-        clauses.append("fields#>>'{assignment,kind}' IN ('paid','unpaid')" if q.assignment == "present"
-                       else "fields#>>'{assignment,kind}'=%(assignment)s")
+        clauses.append(
+            "fields#>>'{assignment,kind}' IN ('paid','unpaid')"
+            if q.assignment == "present"
+            else "fields#>>'{assignment,kind}'=%(assignment)s"
+        )
     if q.salary is not None or q.tax or q.period or q.sort == "pay":
         clauses.append("kind='job'")
     if q.tax:
@@ -77,25 +80,32 @@ def resume_conditions(q: ResumeQuery):
     clauses = []
     if q.q:
         clauses.append("search_doc @@ discovery_query(%(q)s)")
-    for key, col in (("direction","specialization"),("skills","skills"),("location","city"),("level","level")):
-        if getattr(q,key):
+    for key, col in (
+        ("direction", "specialization"),
+        ("skills", "skills"),
+        ("location", "city"),
+        ("level", "level"),
+    ):
+        if getattr(q, key):
             clauses.append(f"discovery_vector(data->>'{col}') @@ discovery_query(%({key})s)")
     if q.language:
         clauses.append("""EXISTS (SELECT 1 FROM jsonb_array_elements(data->'languages') lang
                        WHERE discovery_vector(lang->>'name') @@ discovery_query(%(language)s))""")
-    for key, col in (("employment","employment"),("work_format","formats")):
-        if getattr(q,key):
+    for key, col in (("employment", "employment"), ("work_format", "formats")):
+        if getattr(q, key):
             clauses.append(f"(data->'{col}') ? %({key})s")
-    for key in ("no_experience","relocation"):
-        if getattr(q,key) is not None:
+    for key in ("no_experience", "relocation"):
+        if getattr(q, key) is not None:
             clauses.append(f"(data->>'{key}')::boolean=%({key})s")
-    for key,op in (("min_months",">="),("max_months","<=")):
-        if getattr(q,key) is not None:
+    for key, op in (("min_months", ">="), ("max_months", "<=")):
+        if getattr(q, key) is not None:
             clauses.append(f"{MONTHS} {op} %({key})s")
-    if q.salary_state or q.salary is not None or q.sort=="pay" or q.currency or q.tax or q.period:
-        clauses.append("data->>'salary' IS NULL" if q.salary_state=="none" else "data->>'salary' IS NOT NULL")
-    for key,col in (("currency","currency"),("tax","tax"),("period","salary_period")):
-        if getattr(q,key):
+    if q.salary_state or q.salary is not None or q.sort == "pay" or q.currency or q.tax or q.period:
+        clauses.append(
+            "data->>'salary' IS NULL" if q.salary_state == "none" else "data->>'salary' IS NOT NULL"
+        )
+    for key, col in (("currency", "currency"), ("tax", "tax"), ("period", "salary_period")):
+        if getattr(q, key):
             clauses.append(f"data->>'{col}'=%({key})s")
     if q.salary is not None:
         clauses.append("(data->>'salary')::numeric <= %(salary)s")
@@ -107,10 +117,17 @@ def preferences(offers, source, args):
     if not source:
         return []
     if offers:
-        args.update(role=source.get("position",""), skills=" ".join(source.get("skills",[])),
-                    formats=source.get("formats",[]), employment_types=source.get("employment",[]),
-                    city=source.get("city",""), budget=source.get("salary"), cur=source.get("currency"),
-                    tax_basis=source.get("tax"), pay_period=source.get("salary_period"))
+        args.update(
+            role=source.get("position", ""),
+            skills=" ".join(source.get("skills", [])),
+            formats=source.get("formats", []),
+            employment_types=source.get("employment", []),
+            city=source.get("city", ""),
+            budget=source.get("salary"),
+            cur=source.get("currency"),
+            tax_basis=source.get("tax"),
+            pay_period=source.get("salary_period"),
+        )
         return [
             "discovery_vector(fields->>'title') @@ discovery_query(%(role)s, ' | ')",
             "search_doc @@ discovery_query(%(skills)s, ' | ')",
@@ -120,18 +137,26 @@ def preferences(offers, source, args):
             """kind='job' AND fields#>>'{salary,currency}'=%(cur)s AND fields#>>'{salary,tax}'=%(tax_basis)s
               AND fields#>>'{salary,unit}'=%(pay_period)s AND (fields#>>'{salary,maximum}')::numeric >= %(budget)s::numeric""",
         ]
-    salary=source.get("salary") or {}
-    args.update(role=" ".join([source.get("title",""),source.get("direction","")]),
-                skills=source.get("required_skills",""), experience_text=source.get("experience",""),
-                entry=bool(source.get("no_experience")), fmt=source.get("work_format"),
-                emp=source.get("employment"), budget=salary.get("maximum"), cur=salary.get("currency"),
-                tax_basis=salary.get("tax"), pay_period=salary.get("unit"))
+    salary = source.get("salary") or {}
+    args.update(
+        role=" ".join([source.get("title", ""), source.get("direction", "")]),
+        skills=source.get("required_skills", ""),
+        experience_text=source.get("experience", ""),
+        entry=bool(source.get("no_experience")),
+        fmt=source.get("work_format"),
+        emp=source.get("employment"),
+        budget=salary.get("maximum"),
+        cur=salary.get("currency"),
+        tax_basis=salary.get("tax"),
+        pay_period=salary.get("unit"),
+    )
     return [
         "discovery_vector(concat_ws(' ',data->>'position',data->>'specialization')) @@ discovery_query(%(role)s,' | ')",
         "discovery_vector(data->>'skills') @@ discovery_query(%(skills)s,' | ')",
         """(discovery_vector(data->>'experience') @@ discovery_query(%(experience_text)s,' | ')
             OR (%(entry)s AND (data->>'no_experience')::boolean))""",
-        "(data->'formats') ? %(fmt)s", "(data->'employment') ? %(emp)s",
+        "(data->'formats') ? %(fmt)s",
+        "(data->'employment') ? %(emp)s",
         """data->>'currency'=%(cur)s AND data->>'tax'=%(tax_basis)s AND data->>'salary_period'=%(pay_period)s
            AND (data->>'salary')::numeric <= %(budget)s::numeric""",
     ]
@@ -146,17 +171,30 @@ def queries(q, source=None):
         clauses.append("published_at < ((%(until)s::date+1)::timestamp AT TIME ZONE 'UTC')")
     table = "active_offers" if offers else "published_resumes"
     scope = " FROM " + table + (" WHERE " + " AND ".join(clauses) if clauses else "")
-    args = q.model_dump() | {"offset": (q.page-1)*q.size}
+    args = q.model_dump() | {"offset": (q.page - 1) * q.size}
     order = []
-    if q.sort=="pay":
-        order.append("(fields#>>'{salary,minimum}')::numeric DESC" if offers else "(data->>'salary')::numeric ASC")
-    if q.sort=="relevance":
+    if q.sort == "pay":
+        order.append(
+            "(fields#>>'{salary,minimum}')::numeric DESC"
+            if offers
+            else "(data->>'salary')::numeric ASC"
+        )
+    if q.sort == "relevance":
         if q.q:
-            title="fields->>'title'" if offers else "data->>'position'"
-            order += [f"(discovery_words({title})=discovery_words(%(q)s)) DESC",
-                      f"(discovery_vector({title}) @@ discovery_query(%(q)s)) DESC"]
-        order.extend(f"coalesce(({p}),false) DESC" for p in preferences(offers,source,args))
+            title = "fields->>'title'" if offers else "data->>'position'"
+            order += [
+                f"(discovery_words({title})=discovery_words(%(q)s)) DESC",
+                f"(discovery_vector({title}) @@ discovery_query(%(q)s)) DESC",
+            ]
+        order.extend(f"coalesce(({p}),false) DESC" for p in preferences(offers, source, args))
     order.extend(["published_at DESC", "id DESC"])
     fields = OFFER_FIELDS if offers else RESUME_FIELDS
-    sql = "SELECT "+fields+scope+" ORDER BY "+", ".join(order)+" LIMIT %(size)s OFFSET %(offset)s"
-    return "SELECT count(*) AS total"+scope, sql, args
+    sql = (
+        "SELECT "
+        + fields
+        + scope
+        + " ORDER BY "
+        + ", ".join(order)
+        + " LIMIT %(size)s OFFSET %(offset)s"
+    )
+    return "SELECT count(*) AS total" + scope, sql, args

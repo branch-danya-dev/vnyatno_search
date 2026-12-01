@@ -7,7 +7,15 @@ from app.account.models import Owner
 from app.api.identity import current_owner
 from app.api.images import image_response
 from app.discovery import repository
-from app.discovery.models import OfferCard, OfferQuery, PublicResume, Results, ResumeCard, ResumeQuery, Sources
+from app.discovery.models import (
+    OfferCard,
+    OfferQuery,
+    PublicResume,
+    Results,
+    ResumeCard,
+    ResumeQuery,
+    Sources,
+)
 
 router = APIRouter(prefix="/api/v1", tags=["discovery"])
 Member = Annotated[Owner, Depends(current_owner)]

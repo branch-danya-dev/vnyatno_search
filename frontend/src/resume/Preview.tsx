@@ -10,7 +10,10 @@ function Block({ title, children }: { title: string; children: ReactNode }) {
     </section>
   );
 }
-export function Preview({ row }: { row: Resume }) {
+export type ResumePage = Pick<Resume, "id" | "has_photo" | "data" | "experience_months"> & {
+  revision?: number;
+};
+export function Preview({ row, published = false }: { row: ResumePage; published?: boolean }) {
   const d = row.data;
   const conditions = [
     ...d.employment.map((x) => employment[x]),
@@ -20,7 +23,7 @@ export function Preview({ row }: { row: Resume }) {
   const professional = [d.specialization, d.level].filter(Boolean).join(" · ");
   return (
     <article className="resume-preview">
-      <Photo row={row} />
+      <Photo row={row} published={published} />
       <h1>{d.position || "Резюме"}</h1>
       <p className="account-name">{[d.first_name, d.last_name].filter(Boolean).join(" ")}</p>
       {d.city && <p>{d.city}</p>}
@@ -34,7 +37,8 @@ export function Preview({ row }: { row: Resume }) {
         <Block title="Условия работы">
           {d.salary !== null && (
             <p>
-              {d.salary.toLocaleString("ru-RU")} {d.currency} ·{" "}
+              {d.salary.toLocaleString("ru-RU")} {d.currency}
+              {d.salary_period && ` / ${d.salary_period}`} ·{" "}
               {d.tax === "net" ? "после вычета налогов" : "до вычета налогов"}
             </p>
           )}

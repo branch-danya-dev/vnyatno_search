@@ -1,4 +1,5 @@
 """Run only on an isolated test database. EXPLAIN uses the production query builder."""
+
 import json
 import os
 import secrets
@@ -37,51 +38,63 @@ FROM generate_series(%(lo)s::int,%(hi)s::int) n
 def measure(conn, q):
     count, page, args = queries(q)
     result = {}
-    for key, statement in (("count",count),("page",page)):
-        runs=[]
+    for key, statement in (("count", count), ("page", page)):
+        runs = []
         for _ in range(3):
-            plan=conn.execute("EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) "+statement,args).fetchone()[0][0]
+            plan = conn.execute(
+                "EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) " + statement, args
+            ).fetchone()[0][0]
             runs.append(plan["Execution Time"])
-        result[key]={"median_ms":median(runs),"runs_ms":runs,"plan":plan}
+        result[key] = {"median_ms": median(runs), "runs_ms": runs, "plan": plan}
     return result
 
 
 def main():
-    if os.environ.get("PROFILE_TEST_DATABASE")!="1" or os.environ.get("PGDATABASE")!="profile_test":
+    if (
+        os.environ.get("PROFILE_TEST_DATABASE") != "1"
+        or os.environ.get("PGDATABASE") != "profile_test"
+    ):
         raise RuntimeError("Requires the isolated profile_test database")
-    schema="bench_"+secrets.token_hex(8)
+    schema = "bench_" + secrets.token_hex(8)
     with psycopg.connect(autocommit=True) as admin:
         admin.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
         try:
-            os.environ["PGOPTIONS"]=f"-c search_path={schema}"
+            os.environ["PGOPTIONS"] = f"-c search_path={schema}"
             migrate()
-            report={}
+            report = {}
             with psycopg.connect(autocommit=True) as conn:
                 conn.execute("INSERT INTO participant_accounts(telegram_id) VALUES (1)")
                 conn.execute("""INSERT INTO teams(id,owner_id,kind,status,published_at,data)
                     SELECT md5(n::text)::uuid,1,'startup','published',now(),
                            jsonb_build_object('name','Студия '||n) FROM generate_series(1,100) n""")
-                previous=0
-                for n in (1000,10000,100000):
-                    for stmt in (RESUMES,OFFERS):
-                        conn.execute(stmt,{"lo":previous+1,"hi":n})
-                    for table in ("resumes","offers","teams"):
+                previous = 0
+                for n in (1000, 10000, 100000):
+                    for stmt in (RESUMES, OFFERS):
+                        conn.execute(stmt, {"lo": previous + 1, "hi": n})
+                    for table in ("resumes", "offers", "teams"):
                         conn.execute(sql.SQL("VACUUM (ANALYZE) {}").format(sql.Identifier(table)))
-                    previous=n
-                    cases={"offer_text": OfferQuery(q="c++ инж"),"resume_text":ResumeQuery(q="c++ инж"),
-                           "offer_new": OfferQuery(sort="new"),"resume_new":ResumeQuery(sort="new")}
-                    report[n]={}
-                    for name,q in cases.items():
-                        results=measure(conn,q)
-                        report[n][name]=results
-                        print(f"M6-BENCH {n} {name} count={results['count']['median_ms']:.3f} "
-                              f"page={results['page']['median_ms']:.3f}",flush=True)
-            out=Path("test-results/discovery-plans.json")
+                    previous = n
+                    cases = {
+                        "offer_text": OfferQuery(q="c++ инж"),
+                        "resume_text": ResumeQuery(q="c++ инж"),
+                        "offer_new": OfferQuery(sort="new"),
+                        "resume_new": ResumeQuery(sort="new"),
+                    }
+                    report[n] = {}
+                    for name, q in cases.items():
+                        results = measure(conn, q)
+                        report[n][name] = results
+                        print(
+                            f"M6-BENCH {n} {name} count={results['count']['median_ms']:.3f} "
+                            f"page={results['page']['median_ms']:.3f}",
+                            flush=True,
+                        )
+            out = Path("test-results/discovery-plans.json")
             out.parent.mkdir(exist_ok=True)
-            out.write_text(json.dumps(report,ensure_ascii=False),encoding="utf-8")
+            out.write_text(json.dumps(report, ensure_ascii=False), encoding="utf-8")
         finally:
             admin.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))
 
 
-if __name__=="__main__":
+if __name__ == "__main__":
     main()

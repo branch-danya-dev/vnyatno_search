@@ -51,11 +51,18 @@ class OfferQuery(Query):
     max_steps: Count | None = None
     assignment: Literal["none", "present", "paid", "unpaid"] | None = None
     reply_time: Text = ""
-    project_model: Literal["fixed","hourly","regular","result","equity","revenue","unpaid","combined"] | None = None
+    project_model: (
+        Literal["fixed", "hourly", "regular", "result", "equity", "revenue", "unpaid", "combined"]
+        | None
+    ) = None
 
     @model_validator(mode="after")
     def ranges(self):
-        if self.min_steps is not None and self.max_steps is not None and self.min_steps > self.max_steps:
+        if (
+            self.min_steps is not None
+            and self.max_steps is not None
+            and self.min_steps > self.max_steps
+        ):
             raise ValueError("Invalid stage range")
         if self.kind == "project" or self.project_model:
             if self.salary is not None or self.tax or self.period or self.sort == "pay":
@@ -78,9 +85,19 @@ class ResumeQuery(Query):
 
     @model_validator(mode="after")
     def ranges(self):
-        if self.min_months is not None and self.max_months is not None and self.min_months > self.max_months:
+        if (
+            self.min_months is not None
+            and self.max_months is not None
+            and self.min_months > self.max_months
+        ):
             raise ValueError("Invalid experience range")
-        if self.salary_state == "none" and (self.salary is not None or self.sort == "pay" or self.tax or self.currency or self.period):
+        if self.salary_state == "none" and (
+            self.salary is not None
+            or self.sort == "pay"
+            or self.tax
+            or self.currency
+            or self.period
+        ):
             raise ValueError("Missing salary cannot be compared")
         return self
 
