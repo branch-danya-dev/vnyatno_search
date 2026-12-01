@@ -8,7 +8,14 @@ from app.api.identity import current_owner
 from app.favorites import repository as repo
 from app.favorites.models import Batch, Kind, Mode, Search
 
-router = APIRouter(prefix="/api/v1/me/favorites", tags=["favorites"])
+
+def private_response(response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+
+
+router = APIRouter(
+    dependencies=[Depends(private_response)], prefix="/api/v1/me/favorites", tags=["favorites"]
+)
 Member = Annotated[Owner, Depends(current_owner)]
 
 

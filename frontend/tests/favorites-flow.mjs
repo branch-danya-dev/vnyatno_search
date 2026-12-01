@@ -70,13 +70,13 @@ export async function exerciseFavorites(candidate, employer, origin, ca, em) {
   const job = await offer(
     b,
     own,
-    originals.find((o) => o.kind === "job" && o.status === "published"),
+    originals.find((o) => o.data.kind === "job" && o.status === "published"),
     jobTitle,
   );
   const project = await offer(
     b,
     own,
-    originals.find((o) => o.kind === "project" && o.status === "published"),
+    originals.find((o) => o.data.kind === "project" && o.status === "published"),
     projectTitle,
   );
   const m8 = await a("/portfolio/cases/" + analytic),

@@ -128,3 +128,49 @@ test("saved list handles load, retry, private removal and independent filter con
   await expect(page.getByLabel("Поиск в избранном")).toHaveValue("Сервис");
   await expect(page.getByLabel("Сортировка")).toHaveValue("old");
 });
+
+test("page navigation loads one server page and a different signed account starts with a clean list", async ({
+  page,
+}) => {
+  let account = "1",
+    release = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/v1/auth/telegram", (r) =>
+    r.fulfill({ json: { ...loginFixture, account_id: account, access_token: account.repeat(43) } }),
+  );
+  const pageNumbers: number[] = [];
+  await page.route("**/favorites/work?*", async (r) => {
+    const current = Number(new URL(r.request().url()).searchParams.get("page"));
+    pageNumbers.push(current);
+    const first = r.request().headers().authorization === "Bearer " + "1".repeat(43);
+    if (current === 2) await gate;
+    const total = first ? 17 : 0,
+      count = first ? (current === 1 ? 16 : 1) : 0;
+    return r.fulfill({
+      json: {
+        items: Array.from({ length: count }, (_, i) => ({
+          id: current + "-" + i,
+          kind: "offer",
+          saved_at: "2026-01-01",
+          item: null,
+        })),
+        total,
+        page: current,
+        size: 16,
+      },
+    });
+  });
+  await page.goto("/work/my");
+  await expect(page.locator(".favorites .record-card")).toHaveCount(16);
+  await page.getByRole("button", { name: "Следующая" }).click();
+  await expect(page.getByText("Загрузка страницы…")).toBeVisible();
+  release();
+  await expect(page.locator(".favorites .record-card")).toHaveCount(1);
+  expect(pageNumbers).toEqual([1, 2]);
+  account = "2";
+  await page.reload();
+  await expect(page.getByRole("link", { name: "К предложениям" })).toBeVisible();
+  await expect(page.locator(".favorites .record-card")).toHaveCount(0);
+});
