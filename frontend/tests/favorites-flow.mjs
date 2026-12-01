@@ -157,11 +157,13 @@ export async function exerciseFavorites(candidate, employer, origin, ca, em) {
   await employer.goto(origin + "/hire/my");
   await employer.getByText("Найдено: 2", { exact: true }).waitFor();
   await screenshot(employer, "02-hire");
-  await heading(employer, m8.data.title).click();
+  await link(employer, m8.data.title).click();
+  await employer.waitForURL(origin + "/portfolio/" + analytic);
   await link(employer, position).waitFor();
   await employer.goto(origin + "/hire/my");
   await heading(employer, position).click();
-  await btn(employer, "Убрать из избранного").waitFor();
+  await employer.waitForURL(origin + "/resumes/" + resume.id);
+  await btn(employer.locator("main.team-public"), "Убрать из избранного").waitFor();
   await employer.getByRole("img", { name: "Фотография для резюме" }).waitFor();
   await btn(employer, "Портфолио").click();
   await link(employer, m8.data.title).waitFor();
