@@ -289,6 +289,8 @@ def test_profile_resume_slots_and_existing_portfolios(actors):
     duplicate = f"{url}/{original['id']}/actions/duplicate?version=1"
     assert buyer.post(duplicate).status_code == 403
     assert other.post(duplicate).status_code == 404
+    legacy = {"name": "Test", "headline": "Other", "about": "", "skills": [], "city": ""}
+    assert buyer.put("/api/v1/me/profile", json=legacy).status_code == 403
     assert not buyer.get(url + "/collection").json()["additional"]
     oid = buyer.post(B + "/orders", json=cmd).json()["id"]
     assert emit(event(oid, "checkout"))["ok"]

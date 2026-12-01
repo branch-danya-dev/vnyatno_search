@@ -39,7 +39,7 @@ export function ProfilePage({ title }: { title: string }) {
   const account = useAccount();
   return account ? (
     <Workspace
-      key={account.session.account_id}
+      key={account.session.account_id + ":" + title}
       owner={account.session.account_id}
       name={account.session.participant.display_name}
       title={title}
@@ -71,14 +71,15 @@ function Workspace({ owner, name, title }: { owner: string; name: string; title:
     resumeTitle = useRef<HTMLHeadingElement>(null);
   const previous = useRef(cases),
     changing = useRef<boolean | null>(null);
+  const position = useRef(pos);
   function update(patch: Partial<Position>) {
-    setPos((last) => ({ ...last, ...patch }));
-  }
-  useLayoutEffect(() => {
+    const next = { ...position.current, ...patch };
+    position.current = next;
+    setPos(next);
     try {
-      sessionStorage.setItem(key, JSON.stringify(pos));
+      sessionStorage.setItem(key, JSON.stringify(next));
     } catch {}
-  }, [key, pos]);
+  }
   // biome-ignore lint/correctness/useExhaustiveDependencies: A mutation or explicit retry revalidates the collection.
   useEffect(() => {
     if (!request) return;
@@ -88,15 +89,12 @@ function Workspace({ owner, name, title }: { owner: string; name: string; title:
       .then((d) => {
         if (!ctl.signal.aborted) {
           setData(d);
-          setPos((current) => {
-            const resume = d.resumes.some((r: { id: string }) => r.id === current.resume)
-              ? current.resume
-              : (d.resumes[0]?.id ?? "");
-            const work = d.case_ids.includes(current.work) ? current.work : (d.case_ids[0] ?? "");
-            return resume === current.resume && work === current.work
-              ? current
-              : { ...current, resume, work };
-          });
+          const current = position.current;
+          const resume = d.resumes.some((r: { id: string }) => r.id === current.resume)
+            ? current.resume
+            : (d.resumes[0]?.id ?? "");
+          const work = d.case_ids.includes(current.work) ? current.work : (d.case_ids[0] ?? "");
+          if (resume !== current.resume || work !== current.work) update({ resume, work });
         }
       })
       .catch((e) => {

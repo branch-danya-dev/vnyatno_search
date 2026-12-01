@@ -74,9 +74,11 @@ def list_own(owner):
         ).fetchall()
 
 
-def require_slot(conn, owner, *, legacy=False):
+def require_slot(conn, owner, *, legacy=False, source=None):
     # All writers that can make a new resume visible use the same per-owner lock.
     ledger.lock(conn, owner)
+    if source is not None:
+        find(conn, owner, *source)
     if (
         legacy
         and conn.execute(
@@ -168,9 +170,8 @@ def save(owner, rid: UUID, revision: int, data: ResumeData):
 
 def transition(owner, rid, revision, action: Action):
     with transaction() as conn:
-        row = find(conn, owner, rid, revision)
         if action == "duplicate":
-            require_slot(conn, owner)
+            require_slot(conn, owner, source=(rid, revision))
             return full(
                 conn.execute(
                     "INSERT INTO resumes (telegram_id, data, photo) "
@@ -179,6 +180,7 @@ def transition(owner, rid, revision, action: Action):
                     (rid,),
                 ).fetchone()
             )
+        row = find(conn, owner, rid, revision)
         target = TRANSITIONS.get((row["status"], action))
         if target is None:
             raise ApiError(409, "invalid_transition", "Действие недоступно в этом статусе.")

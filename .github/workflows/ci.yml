@@ -163,14 +163,7 @@ jobs:
         run: |
           npm ci
           npx --no-install playwright install --with-deps chromium
-          node tests/profile-review.mjs
           UI04_BASE_URL=http://127.0.0.1:8082 node tests/compose-account.mjs
-      - uses: actions/upload-artifact@v7.0.2
-        if: always()
-        with:
-          name: profile-cards-review
-          path: frontend/test-results/profile-cards/
-          if-no-files-found: warn
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
@@ -188,6 +181,17 @@ jobs:
           docker compose up -d --wait --wait-timeout 90
           cd frontend
           node tests/compose-account.mjs --verify-m7
+      - name: Review the populated profile, case library and subscription states
+        working-directory: frontend
+        env:
+          BOT_TOKEN: ci-profile-fixture
+        run: node tests/profile-review.mjs
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: profile-cards-review
+          path: frontend/test-results/profile-cards/
+          if-no-files-found: warn
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:

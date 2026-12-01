@@ -565,6 +565,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .pc-pane,
+  .pc-swipe,
   .pc-view {
     transition: none;
     animation: none;
