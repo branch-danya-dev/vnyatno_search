@@ -85,12 +85,15 @@ def match_batch(conn, limit=500):
                 # matching search.
                 common = (
                     " WITH candidates AS ( SELECT s.owner_id,s.mode,s.id AS sid,s.notify,x.target,"
-                    "x.kind,coalesce(known.identity_key,x.key) AS key "
+                    "x.kind,x.key AS alias_key,coalesce(known.identity_key,x.key) AS key "
                     "FROM saved_searches s CROSS JOIN jsonb_to_recordset(%s) AS x(target "
                     "uuid,kind text,key text,at timestamptz) LEFT JOIN LATERAL (SELECT "
-                    "identity_key "
-                    "FROM recommendation_items WHERE owner_id=s.owner_id AND mode=s.mode "
-                    "AND kind=x.kind AND target=x.target ORDER BY id LIMIT 1) known ON true "
+                    "i.identity_key FROM recommendation_aliases a JOIN recommendation_items i "
+                    "ON i.id=a.item_id WHERE a.owner_id=s.owner_id AND a.mode=s.mode "
+                    "AND a.identity_key=ANY(ARRAY[x.key,x.kind||':'||x.target::text] || "
+                    "ARRAY(SELECT 'external:'||v.id::text FROM external_vacancies v "
+                    "WHERE x.kind='external' AND v.group_key=substring(x.key from 10))) "
+                    "ORDER BY i.announced DESC,i.id LIMIT 1) known ON true "
                     "WHERE s.id=ANY(%s) AND "
                     "x.at>=s.since) "
                 )
@@ -109,6 +112,18 @@ def match_batch(conn, limit=500):
                         "CONFLICT(owner_id,mode,identity_key) DO UPDATE SET "
                         "target=excluded.target, "
                         "due_at=least(recommendation_items.due_at,excluded.due_at)"
+                    ),
+                    (Jsonb(payload), member_ids),
+                )
+                conn.execute(
+                    common
+                    + (
+                        "INSERT INTO recommendation_aliases(owner_id,mode,identity_key,item_id) "
+                        "SELECT DISTINCT c.owner_id,c.mode,a.key,i.id FROM candidates c "
+                        "JOIN recommendation_items i ON i.owner_id=c.owner_id AND i.mode=c.mode "
+                        "AND i.identity_key=c.key CROSS JOIN LATERAL "
+                        "(VALUES(c.alias_key),(c.kind||':'||c.target::text)) a(key) "
+                        "ON CONFLICT DO NOTHING"
                     ),
                     (Jsonb(payload), member_ids),
                 )

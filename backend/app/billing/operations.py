@@ -56,32 +56,37 @@ def cancel(owner, oid, actor=None):
             raise policy.error("Подписка недоступна.", 404)
         if row["cancellation"] == "cancelled":
             return {"state": "cancelled"}
-        if not row["root_charge"] or row["cancellation"] != "unknown":
+        if not row["root_charge"]:
             raise policy.error("Состояние продления требует сверки.")
-        conn.execute(
-            "UPDATE billing_subscriptions SET cancellation='requested' WHERE id=%s", (oid,)
-        )
         policy.audit(conn, actor or owner, "cancel_requested", oid)
-    try:
-        if (
-            provider.call(
-                "editUserStarSubscription",
-                {
-                    "user_id": owner,
-                    "telegram_payment_charge_id": row["root_charge"],
-                    "is_canceled": True,
-                },
-            )
-            is not True
-        ):
-            raise provider.ProviderError("unknown_result", True)
-        state = "cancelled"
-    except provider.ProviderError as err:
-        state = "uncertain" if err.uncertain else "unknown"
-    with transaction() as conn:
+        # Setting the same cancellation flag can be retried after an unknown result.
+        # Keep the lock until the result is committed: concurrent retries serialize,
+        # and a process interruption cannot leave a permanent requested state.
+        try:
+            if (
+                provider.call(
+                    "editUserStarSubscription",
+                    {
+                        "user_id": owner,
+                        "telegram_payment_charge_id": row["root_charge"],
+                        "is_canceled": True,
+                    },
+                )
+                is not True
+            ):
+                raise provider.ProviderError("unknown_result", True)
+            state = "cancelled"
+        except provider.ProviderError as err:
+            state = "uncertain" if err.uncertain else "unknown"
         conn.execute("UPDATE billing_subscriptions SET cancellation=%s WHERE id=%s", (state, oid))
         policy.audit(conn, actor or owner, "cancel_" + state, oid)
-        if state != "cancelled":
+        if state == "cancelled":
+            conn.execute(
+                "DELETE FROM billing_discrepancies WHERE reference=%s AND "
+                "code IN ('cancel_uncertain','cancel_unknown','review_future_renewal')",
+                (str(oid),),
+            )
+        else:
             policy.issue(conn, "cancel_" + state, oid)
     if state != "cancelled":
         raise policy.error("Telegram не подтвердил отмену продления.", 503)
