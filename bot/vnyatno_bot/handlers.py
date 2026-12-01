@@ -8,7 +8,7 @@ from urllib.request import Request, urlopen
 
 from aiogram import F, Router
 from aiogram.enums import ChatType
-from aiogram.filters import CommandStart
+from aiogram.filters import Command, CommandStart
 from aiogram.types import (
     ErrorEvent,
     InlineKeyboardButton,
@@ -51,6 +51,22 @@ async def start(message: Message, mini_app_url: str, register_chat: bool = False
     await message.answer(
         "Добро пожаловать во внятно! "
         "Здесь можно искать работу, специалистов и участников проектов.",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[[button]]),
+    )
+
+
+@router.message(Command("paysupport", "support", "terms"), F.chat.type == ChatType.PRIVATE)
+async def support(message: Message, mini_app_url: str) -> None:
+    terms = (message.text or "").split("@")[0] == "/terms"
+    path = "/billing/terms" if terms else "/billing/support"
+    button = InlineKeyboardButton(
+        text="Условия подписки" if terms else "Обратиться в поддержку",
+        web_app=WebAppInfo(url=mini_app_url.rstrip("/") + path),
+    )
+    await message.answer(
+        "Условия и версия тарифа доступны в приложении."
+        if terms
+        else "Оставьте обращение. Если вопрос об оплате, выберите платёж из вашей истории.",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=[[button]]),
     )
 

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useAccount } from "../api/session";
+import { FinanceLink } from "../billing/Billing";
 import { json, useRead } from "../interaction/model";
 import { Feedback, Frame, LimitCard, Paging, Summary, Write } from "./Common";
 import {
@@ -49,6 +50,7 @@ export function Staff() {
   const read = tab === "limits" ? limits : tab === "audit" ? audit : queue;
   return (
     <Frame heading="Пространство модерации">
+      {read.data && <FinanceLink />}
       {read.data && <Link to="/trust/staff/notifications">Мониторинг уведомлений</Link>}
       {read.data && <Link to="/trust/staff/sources">Источники вакансий</Link>}
       <fieldset className="filter-tabs" aria-label="Раздел модерации">

@@ -30,6 +30,8 @@ import "@fontsource-variable/manrope";
 import "./styles.css";
 import { fitViewport } from "./telegram/viewport";
 
+const Billing = lazy(() => import("./billing/Billing").then((m) => ({ default: m.Billing })));
+const Finance = lazy(() => import("./billing/Finance").then((m) => ({ default: m.Finance })));
 const ExternalVacancy = lazy(() =>
   import("./aggregation/Views").then((m) => ({ default: m.ExternalVacancy })),
 );
@@ -85,6 +87,38 @@ const router = createBrowserRouter([
               <Route path="/searches/:sid/results" element={<SearchResults />} />
               <Route path="/notifications" element={<Notices />} />
               <Route path="/notifications/:nid" element={<NoticeDetail />} />
+              <Route
+                path="/billing"
+                element={
+                  <Suspense fallback={<p>Загрузка…</p>}>
+                    <Billing />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/billing/support"
+                element={
+                  <Suspense fallback={<p>Загрузка…</p>}>
+                    <Billing view="support" />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/billing/terms"
+                element={
+                  <Suspense fallback={<p>Загрузка…</p>}>
+                    <Billing view="terms" />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/trust/staff/billing"
+                element={
+                  <Suspense fallback={<p>Загрузка…</p>}>
+                    <Finance />
+                  </Suspense>
+                }
+              />
               <Route path="/notification-settings" element={<NotificationSettings />} />
               <Route path="/trust/staff/notifications" element={<NotificationMonitor />} />
               <Route path="/trust" element={<TrustHome />} />

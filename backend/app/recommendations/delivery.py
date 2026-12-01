@@ -36,7 +36,7 @@ def title(note):
     return LABELS.get(note["kind"], "Изменился статус взаимодействия.")
 
 
-def detail(conn, note):
+def detail(conn, note, *, delivery=False):
     if note["kind"] == "digest":
         items = available_items(
             conn,
@@ -44,6 +44,7 @@ def detail(conn, note):
                 "SELECT * FROM recommendation_items WHERE notification_id=%s ORDER BY id",
                 (note["id"],),
             ).fetchall(),
+            check_billing=delivery,
         )
         return [
             {
@@ -123,7 +124,7 @@ def deliver(conn, sender=None):
                     (end, job["id"]),
                 )
                 return True
-            objects = detail(conn, note)
+            objects = detail(conn, note, delivery=True)
             if objects:
                 msg = title(note)
                 if note["kind"] == "digest":

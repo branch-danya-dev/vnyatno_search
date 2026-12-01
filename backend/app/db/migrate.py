@@ -2,6 +2,8 @@ from pathlib import Path
 
 import psycopg
 
+from app.billing.policy import bind
+
 
 def migrate() -> None:
     scripts = sorted(Path(__file__).with_name("migrations").glob("*.sql"))
@@ -16,6 +18,7 @@ def migrate() -> None:
             if script.stem not in applied:
                 connection.execute(script.read_text(encoding="utf-8"))
                 connection.execute("INSERT INTO schema_migrations VALUES (%s)", (script.stem,))
+        bind(connection)
 
 
 if __name__ == "__main__":
