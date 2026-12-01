@@ -147,7 +147,8 @@ def validate_publication(data: OfferData):
             raise ApiError(422, "incomplete_offer", message)
 
     require(
-        has_visible_text(data.title) and has_visible_text(data.direction)
+        has_visible_text(data.title)
+        and has_visible_text(data.direction)
         and (has_visible_text(data.brief) or has_visible_text(data.description)),
         "Укажите название, направление и описание предложения.",
     )
@@ -160,8 +161,10 @@ def validate_publication(data: OfferData):
             valid_cash(salary) and salary.tax,
             "Укажите гарантированную зарплату от и до, валюту, период и налоги.",
         )
-        require(salary.unit in {"час", "смена", "день", "неделя", "месяц", "год"},
-                "Выберите период гарантированной оплаты.")
+        require(
+            salary.unit in {"час", "смена", "день", "неделя", "месяц", "год"},
+            "Выберите период гарантированной оплаты.",
+        )
         require(salary.trial, "Укажите условия испытательного срока.")
         if salary.trial == "other":
             require(
@@ -181,7 +184,8 @@ def validate_publication(data: OfferData):
         for p in data.payments:
             if p.kind in {"equity", "revenue"}:
                 require(
-                    disclosed(p.terms) and p.cash is None, "Раскройте размер доли или механизм её определения."
+                    disclosed(p.terms) and p.cash is None,
+                    "Раскройте размер доли или механизм её определения.",
                 )
             elif p.kind == "unpaid":
                 require(
@@ -189,7 +193,10 @@ def validate_publication(data: OfferData):
                     "Подтвердите отсутствие гарантированной оплаты.",
                 )
             else:
-                require(valid_cash(p.cash, fixed=True), "Укажите сумму или вилку, валюту и единицу расчёта.")
+                require(
+                    valid_cash(p.cash, fixed=True),
+                    "Укажите сумму или вилку, валюту и единицу расчёта.",
+                )
         if kinds <= {"equity", "revenue", "unpaid"}:
             require(
                 data.employment in {"contract", "project"},
@@ -197,7 +204,11 @@ def validate_publication(data: OfferData):
             )
     require(disclosed(data.reply_time), "Укажите срок первого ответа.")
     require(
-        data.steps and all(all(disclosed(value) for value in (s.name, s.purpose, s.duration, s.format)) for s in data.steps),
+        data.steps
+        and all(
+            all(disclosed(value) for value in (s.name, s.purpose, s.duration, s.format))
+            for s in data.steps
+        ),
         "Опишите название, цель, длительность и формат каждого этапа отбора.",
     )
     test = data.assignment

@@ -60,11 +60,17 @@ def test_unrevealed_project_pay(parts):
 def test_fixed_project_amount_and_invisible_or_deferred_terms():
     cash = CASH | {"maximum": None}
     validate_publication(Project(**PROJECT, payments=[{"kind": "fixed", "cash": cash}]))
-    for p in ({"kind": "equity", "terms": "по договорённости"},
-              {"kind": "regular", "cash": CASH | {"unit": "по согласованию"}}):
+    for p in (
+        {"kind": "equity", "terms": "по договорённости"},
+        {"kind": "regular", "cash": CASH | {"unit": "по согласованию"}},
+    ):
         with pytest.raises(ApiError):
             validate_publication(Project(**PROJECT, payments=[p]))
-    for change in ({"title": chr(0x200B)}, {"reply_time": chr(0x200B)}, {"steps": [STEP | {"name": chr(0x2800)}]}):
+    for change in (
+        {"title": chr(0x200B)},
+        {"reply_time": chr(0x200B)},
+        {"steps": [STEP | {"name": chr(0x2800)}]},
+    ):
         with pytest.raises(ApiError):
             validate_publication(Job(**(JOB | change)))
 

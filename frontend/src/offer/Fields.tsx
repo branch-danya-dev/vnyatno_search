@@ -38,8 +38,9 @@ export function Choice<K extends string>({
   const id = useId();
   return (
     <label className="record-field" htmlFor={id}>
-      <span>{label}</span>
+      <span id={`${id}-label`}>{label}</span>
       <select
+        aria-labelledby={`${id}-label`}
         id={id}
         value={value ?? ""}
         onChange={(e) => set((e.target.value || null) as K | null)}
