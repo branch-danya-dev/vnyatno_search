@@ -183,7 +183,15 @@ def create(owner, body):
         if prior:
             iid = prior["id"]
         else:
-            linked = capacity.m7_reserve(conn, candidate, team["owner_id"], body.team_id, body.offer_id, body.resume_id, candidate_sends)
+            linked = capacity.m7_reserve(
+                conn,
+                candidate,
+                team["owner_id"],
+                body.team_id,
+                body.offer_id,
+                body.resume_id,
+                candidate_sends,
+            )
             now = conn.execute("SELECT clock_timestamp() AS ts").fetchone()["ts"]
             if offer["expires_at"] <= now:
                 raise missing()
@@ -238,7 +246,7 @@ def transition(owner, iid, body):
             raise changed()
         if action not in actions(row, side):
             raise ApiError(409, "invalid_transition", "Действие недоступно в текущем статусе.")
-        capacity.m7_transition(conn,row,action)
+        capacity.m7_transition(conn, row, action)
         targets = {
             "review": "reviewing",
             "accept": "discussion",

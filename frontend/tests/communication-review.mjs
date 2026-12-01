@@ -60,7 +60,7 @@ owner=int(sys.argv[1])
 with psycopg.connect() as c:
     t=c.execute("INSERT INTO teams(owner_id,kind,status,data,published_at) VALUES(%s,'organization','published',%s,now()) RETURNING id",(owner,Jsonb({"name":"Контур сервиса","direction":"ИТ-сервисы"}))).fetchone()[0]
     c.execute("INSERT INTO account_team_selection(owner_id,team_id) VALUES(%s,%s)",(owner,t))
-    data=Job(kind="job",title="Аналитик сервисных процессов",direction="Поддержка",brief="Развитие процессов поддержки",description="Исследование обращений и улучшение сервиса.",work_format="remote",salary={"minimum":150000,"maximum":180000,"currency":"RUB","unit":"месяц","tax":"net"}).model_dump(mode="json",exclude={"kind"})
+    data=Job(kind="job",title="Аналитик сервисных процессов",direction="Поддержка",brief="Развитие процессов поддержки",description="Исследование обращений и улучшение сервиса.",work_format="remote",salary={"minimum":"150000","maximum":"180000","currency":"RUB","unit":"месяц","tax":"net"}).model_dump(mode="json",exclude={"kind"})
     print(c.execute("INSERT INTO offers(team_id,kind,status,data,published_at,expires_at) VALUES(%s,'job','published',%s,now(),now()+interval '30 days') RETURNING id",(t,Jsonb(data))).fetchone()[0])
 `,
   String(base + 1),

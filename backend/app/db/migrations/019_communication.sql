@@ -5,6 +5,7 @@ CREATE TABLE communication_policy (
  timezone text NOT NULL DEFAULT 'Europe/Moscow', max_extension_days integer NOT NULL DEFAULT 14,
  outbound_pending integer NOT NULL DEFAULT 10, outbound_hourly integer NOT NULL DEFAULT 8,
  reminder_hours integer NOT NULL DEFAULT 12, review_period_days integer NOT NULL DEFAULT 30,
+ history_days integer NOT NULL DEFAULT 180 CHECK(history_days>0),
  report_threshold integer NOT NULL DEFAULT 10, repeat_days integer NOT NULL DEFAULT 30,
  CHECK (min_slots>0 AND default_slots BETWEEN min_slots AND max_slots AND review_days>0
  AND max_extension_days>0 AND outbound_pending>0 AND outbound_hourly>0 AND reminder_hours>0
@@ -105,3 +106,45 @@ CREATE TABLE favorite_undo (
  until_at timestamptz NOT NULL DEFAULT now()+interval '30 seconds'
 );
 CREATE INDEX favorite_undo_expiry ON favorite_undo(until_at);
+
+-- Publish a fresh M12 discovery change only when a previously hidden recipient reopens.
+CREATE TABLE communication_hidden_scopes(scope text PRIMARY KEY);
+INSERT INTO communication_hidden_scopes SELECT scope FROM communication_unavailable;
+CREATE FUNCTION communication_sync_scope(key text) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+ IF key IS NULL THEN RETURN; END IF;
+ PERFORM pg_advisory_xact_lock(1402,hashtext(key));
+ IF EXISTS(SELECT 1 FROM communication_unavailable u WHERE u.scope=key) THEN
+   INSERT INTO communication_hidden_scopes VALUES(key) ON CONFLICT DO NOTHING;
+ ELSE
+   DELETE FROM communication_hidden_scopes h WHERE h.scope=key;
+   IF FOUND THEN
+     IF left(key,2)='t:' THEN
+       INSERT INTO discovery_changes(kind,target) SELECT 'offer',id FROM active_offers
+       WHERE team_id=substring(key from 3)::uuid;
+     ELSE
+       INSERT INTO discovery_changes(kind,target) SELECT 'resume',r.id FROM resumes r
+       JOIN published_resumes p ON p.id=r.id WHERE r.telegram_id=substring(key from 3)::bigint;
+     END IF;
+   END IF;
+ END IF;
+END $$;
+CREATE FUNCTION communication_capacity_changed() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE key text;
+BEGIN
+ IF TG_TABLE_NAME='communication_capacity' THEN key:=NEW.scope;
+ ELSIF TG_TABLE_NAME='professional_work' THEN key:=NEW.recipient_scope;
+ ELSIF TG_TABLE_NAME='interactions' THEN SELECT recipient_scope INTO key FROM professional_work WHERE m7_id=NEW.id;
+ ELSE SELECT recipient_scope INTO key FROM professional_work WHERE id=NEW.id;
+ END IF;
+ PERFORM communication_sync_scope(key);
+ RETURN NEW;
+END $$;
+CREATE TRIGGER comm_capacity_change AFTER INSERT OR UPDATE ON communication_capacity
+ FOR EACH ROW EXECUTE FUNCTION communication_capacity_changed();
+CREATE TRIGGER comm_work_change AFTER INSERT OR UPDATE OF m7_id,safety_closed ON professional_work
+ FOR EACH ROW EXECUTE FUNCTION communication_capacity_changed();
+CREATE TRIGGER comm_room_change AFTER INSERT OR UPDATE OF state ON conversations
+ FOR EACH ROW EXECUTE FUNCTION communication_capacity_changed();
+CREATE TRIGGER comm_formal_change AFTER UPDATE OF ended_at ON interactions
+ FOR EACH ROW WHEN(NEW.ended_at IS DISTINCT FROM OLD.ended_at) EXECUTE FUNCTION communication_capacity_changed();

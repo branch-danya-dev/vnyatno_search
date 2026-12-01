@@ -27,7 +27,12 @@ def send(owner, nid, message, *, room=None):
                         {
                             "text": "Открыть чат" if room else "Открыть внятно",
                             "web_app": {
-                                "url": base + ("/chats/"+str(room) if room else "/notifications" + ("/" + str(nid) if nid else ""))
+                                "url": base
+                                + (
+                                    "/chats/" + str(room)
+                                    if room
+                                    else "/notifications" + ("/" + str(nid) if nid else "")
+                                )
                             },
                         }
                     ]

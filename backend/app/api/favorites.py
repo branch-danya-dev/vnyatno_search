@@ -35,9 +35,9 @@ def remove(mode: Mode, fid: UUID, owner: Member):
     return Response(status_code=204)
 
 
-@router.post("/{mode}/entries/{fid}/undo",status_code=204)
-def undo(mode:Mode,fid:UUID,owner:Member)->Response:
-    repo.undo(owner.telegram_id,mode,fid)
+@router.post("/{mode}/entries/{fid}/undo", status_code=204)
+def undo(mode: Mode, fid: UUID, owner: Member) -> Response:
+    repo.undo(owner.telegram_id, mode, fid)
     return Response(status_code=204)
 
 

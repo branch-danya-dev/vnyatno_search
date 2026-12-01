@@ -650,5 +650,5 @@ def team_info(owner, tid):
             "verification": public,
             "own": team["own"],
             "metrics": for_teams(conn, [tid]).get(tid, EMPTY),
-            "communication": employer(conn,tid),
+            "communication": employer(conn, tid),
         }

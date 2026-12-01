@@ -64,18 +64,36 @@ def remove_entry(owner, mode, fid):
         conn.execute(
             "WITH removed AS (DELETE FROM favorites WHERE owner_id=%s AND mode=%s AND id=%s "
             "RETURNING id,owner_id,mode,entity_type,target_id,saved_at) "
-            "INSERT INTO favorite_undo(id,owner_id,mode,kind,target,saved_at) SELECT * FROM removed "
-            "ON CONFLICT(id) DO UPDATE SET until_at=excluded.until_at", (owner, mode, fid)
+            "INSERT INTO favorite_undo(id,owner_id,mode,kind,target,saved_at) SELECT * "
+            "FROM removed "
+            "ON CONFLICT(id) DO UPDATE SET until_at=excluded.until_at",
+            (owner, mode, fid),
         )
 
 
-def undo(owner,mode,fid):
+def undo(owner, mode, fid):
     with transaction() as conn:
-        row=conn.execute("DELETE FROM favorite_undo WHERE owner_id=%s AND mode=%s AND id=%s AND until_at>now() RETURNING *",(owner,mode,fid)).fetchone()
+        row = conn.execute(
+            "DELETE FROM favorite_undo WHERE owner_id=%s AND mode=%s AND id=%s AND "
+            "until_at>now() RETURNING *",
+            (owner, mode, fid),
+        ).fetchone()
         if not row:
-            raise ApiError(409,"undo_expired","Время отмены истекло.")
-        table={"resume":"resumes","offer":"offers","portfolio_case":"portfolio_cases","external":"external_vacancies"}[row["kind"]]
-        conn.execute("INSERT INTO favorites(id,owner_id,mode,saved_at,"+COLUMNS[row["kind"]]+") SELECT %s,%s,%s,%s,id FROM "+table+" WHERE id=%s ON CONFLICT DO NOTHING",(fid,owner,mode,row["saved_at"],row["target"]))
+            raise ApiError(409, "undo_expired", "Время отмены истекло.")
+        table = {
+            "resume": "resumes",
+            "offer": "offers",
+            "portfolio_case": "portfolio_cases",
+            "external": "external_vacancies",
+        }[row["kind"]]
+        conn.execute(
+            "INSERT INTO favorites(id,owner_id,mode,saved_at,"
+            + COLUMNS[row["kind"]]
+            + ") SELECT %s,%s,%s,%s,id FROM "
+            + table
+            + " WHERE id=%s ON CONFLICT DO NOTHING",
+            (fid, owner, mode, row["saved_at"], row["target"]),
+        )
 
 
 def states(owner, mode, targets):

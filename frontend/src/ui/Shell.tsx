@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Inbox } from "../communication/Inbox";
-import { root as commRoot, type Index, usePolling } from "../communication/model";
+import { root as commRoot, usePolling } from "../communication/model";
 import { Discovery } from "../discovery/Discovery";
 import { FavoritesList } from "../favorites/Shelf";
 import { useRead } from "../interaction/model";
@@ -87,7 +87,7 @@ export function Shell({
 }) {
   const { tid } = useParams();
   const teamSection = mode === "hire" && (section.slug === "team" || section.slug === "hiring");
-  const counts = useRead<Index>(commRoot + "/rooms?mode=" + mode);
+  const counts = useRead<{badge:number}>(commRoot + "/badge/" + mode);
   usePolling(counts.refresh, 15000);
   const badge = counts.data?.badge || 0;
   const title = personalProfile ? "Мой профиль" : section.title;

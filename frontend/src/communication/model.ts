@@ -47,7 +47,7 @@ export type Row = {
   last_message: string;
   unread: number;
 };
-export type Index = { items: Row[]; more: boolean; badge: number };
+export type Index = { items: Row[]; more: boolean };
 export type Capacity = {
   team: { id: string; name: string } | null;
   capacity: {
