@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { remuneration, statusLabel } from "../offer/model";
 import { OfferPage } from "../offer/OfferPage";
+import { Collection } from "../portfolio/Views";
 import type { Resume } from "../resume/model";
 import { Preview } from "../resume/Preview";
 import { useTelegramBack } from "../telegram/useTelegramBack";
@@ -318,6 +319,7 @@ function DetailBody({ r, refresh }: { r: Detail; refresh: () => void }) {
   const [note, setNote] = useState(""),
     [username, setName] = useState(""),
     [consentVersion, agree] = useState<number | null>(null);
+  const [showPortfolio, showWorks] = useState(false);
   const consent =
     !!own.data && own.data.status !== "archived" && consentVersion === own.data.revision;
   const send = useSubmit(),
@@ -356,6 +358,19 @@ function DetailBody({ r, refresh }: { r: Detail; refresh: () => void }) {
       ) : r.public_resume ? (
         <Link to={`/resumes/${r.resume_id}`}>Посмотреть опубликованное резюме</Link>
       ) : null}
+      {r.side === "employer" && (
+        <section>
+          <button
+            className="button outline"
+            type="button"
+            aria-expanded={showPortfolio}
+            onClick={() => showWorks(!showPortfolio)}
+          >
+            Портфолио кандидата
+          </button>
+          {showPortfolio && <Collection path={`/api/v1/interactions/${r.id}/portfolio`} />}
+        </section>
+      )}
       {inviteConsent && (
         <section className="record-block">
           <p>

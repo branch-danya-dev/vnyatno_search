@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { problem, RequestError, usePrivateRequest } from "../api/private";
 import { useAccount } from "../api/session";
 import { day, type OfferHit } from "../offer/model";
@@ -86,6 +86,7 @@ export function Discovery({ catalog }: { catalog: Catalog }) {
   return <CatalogPage key={key} catalog={catalog} storageKey={key} />;
 }
 function CatalogPage({ catalog, storageKey }: { catalog: Catalog; storageKey: string }) {
+  const navigate = useNavigate();
   const work = catalog === "offers",
     request = usePrivateRequest();
   const [ctx, set] = useState<Context>(() => read(storageKey, catalog)),
@@ -282,6 +283,16 @@ function CatalogPage({ catalog, storageKey }: { catalog: Catalog; storageKey: st
               {label}
             </button>
           ))}
+          {!work && (
+            <button
+              className="button filter-tab"
+              type="button"
+              aria-pressed={false}
+              onClick={() => navigate("/hire/specialists?view=cases")}
+            >
+              Кейсы
+            </button>
+          )}
         </fieldset>
       </div>
       {ctx.tab === "personal" &&

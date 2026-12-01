@@ -139,6 +139,9 @@ export function ResumeScreen({ profile, preview }: { profile: string; preview: b
         ) : (
           <>
             <h1>Редактор резюме</h1>
+            <Link className="button outline" to={`/profile/resumes/${rid}/portfolio`}>
+              Работы в резюме
+            </Link>
             <p>{statuses[row.status]}</p>
             <div className="resume-actions">
               <button

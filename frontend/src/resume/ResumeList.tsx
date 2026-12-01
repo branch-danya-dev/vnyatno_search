@@ -95,6 +95,9 @@ export function ResumeList() {
             <Link className="button quiet" to={`${pathname}/resumes/${row.id}/preview`}>
               Предпросмотр
             </Link>
+            <Link className="button quiet" to={`/profile/resumes/${row.id}/portfolio`}>
+              Работы в резюме
+            </Link>
           </div>
           <details>
             <summary>Управление</summary>

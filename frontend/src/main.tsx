@@ -6,6 +6,10 @@ import { Inbox, Interaction } from "./interaction/Workspace";
 import { lastPath } from "./navigation/history";
 import { hireMy, hireOffers, hireTeam, pathFor, sections } from "./navigation/sections";
 import { OfferRecord } from "./offer/OfferRecord";
+import { Editor as PortfolioEditor } from "./portfolio/Editor";
+import { ResumeLinks } from "./portfolio/ResumeLinks";
+import { CasePage } from "./portfolio/Views";
+import "./portfolio/portfolio.css";
 import { PublishedTeam } from "./team/TeamRecord";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 import { Shell } from "./ui/Shell";
@@ -66,6 +70,9 @@ const router = createBrowserRouter([
               }),
             )}
             <Route path="/resumes/:rid" element={<PublicResume />} />
+            <Route path="/portfolio/:cid" element={<CasePage />} />
+            <Route path="/portfolio/:cid/edit" element={<PortfolioEditor />} />
+            <Route path="/profile/resumes/:rid/portfolio" element={<ResumeLinks />} />
             <Route path="/offers/:oid/apply" element={<Composer apply />} />
             <Route path="/resumes/:rid/invite" element={<Composer apply={false} />} />
             <Route path="/interactions/:iid" element={<Interaction />} />

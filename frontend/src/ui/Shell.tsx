@@ -4,6 +4,7 @@ import { Discovery } from "../discovery/Discovery";
 import { lastPath, remember } from "../navigation/history";
 import { type Mode, modes, pathFor, type Section, sections } from "../navigation/sections";
 import { OfferRecord } from "../offer/OfferRecord";
+import { Feed } from "../portfolio/Feed";
 import { ProfilePage } from "../profile/ProfilePage";
 import { ResumeScreen } from "../resume/ResumeScreen";
 import { TeamRecord } from "../team/TeamRecord";
@@ -126,7 +127,7 @@ export function Shell({
     setDialog(title);
   }
   const scroller = useRef<HTMLDivElement>(null);
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const first = pathFor(mode, sections[mode][0]);
   const profilePath = mode === "work" ? "/work/profile" : "/hire/my/profile";
@@ -229,6 +230,11 @@ export function Shell({
                 <ResumeScreen profile={profilePath} preview={resumeView === "preview"} />
               ) : isProfile ? (
                 <ProfilePage title={title} />
+              ) : section.slug === "portfolio" ? (
+                <Feed />
+              ) : section.slug === "specialists" &&
+                new URLSearchParams(search).get("view") === "cases" ? (
+                <Feed hire />
               ) : section.slug === "feed" || section.slug === "specialists" ? (
                 <Discovery catalog={mode === "work" ? "offers" : "resumes"} />
               ) : (

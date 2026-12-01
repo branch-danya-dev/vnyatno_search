@@ -59,6 +59,8 @@ jobs:
       - name: Start isolated PostgreSQL for backend integration tests
         if: matrix.component == 'backend'
         run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
           password=$(openssl rand -hex 24)
           echo "::add-mask::$password"
           docker run --detach --name profile-tests -p 127.0.0.1:5432:5432 \
@@ -129,7 +131,7 @@ jobs:
           npm ci
           npx --no-install playwright install --with-deps chromium
           node tests/compose-account.mjs
-      - name: Verify interaction history through database and API restart
+      - name: Verify interactions and portfolio through database and API restart
         env:
           BOT_TOKEN: ci-profile-fixture
         run: |
@@ -137,6 +139,12 @@ jobs:
           docker compose up -d --wait --wait-timeout 90
           cd frontend
           node tests/compose-account.mjs --verify-m7
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: m8-portfolio-screens
+          path: frontend/test-results/m8/*.png
+          if-no-files-found: warn
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: m7-interaction-screens
