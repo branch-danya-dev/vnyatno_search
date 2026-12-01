@@ -89,7 +89,7 @@ function CatalogPage({ catalog, storageKey }: { catalog: Catalog; storageKey: st
   const work = catalog === "offers",
     request = usePrivateRequest();
   const [ctx, set] = useState<Context>(() => read(storageKey, catalog)),
-    [input, setInput] = useState(ctx.q);
+    [settledText, setSettledText] = useState(ctx.q);
   const [open, toggle] = useState(false),
     [choices, setChoices] = useState<Choice[] | null>(null),
     [sourceError, sourceFail] = useState("");
@@ -133,11 +133,10 @@ function CatalogPage({ catalog, storageKey }: { catalog: Catalog; storageKey: st
     [storageKey],
   );
   useEffect(() => {
-    const t = window.setTimeout(() => {
-      if (input !== ctx.q) change({ q: input });
-    }, 230);
+    if (settledText === ctx.q) return;
+    const t = window.setTimeout(() => setSettledText(ctx.q), 230);
     return () => clearTimeout(t);
-  }, [input, ctx.q, change]);
+  }, [ctx.q, settledText]);
   useEffect(() => {
     const refresh = () => {
       if (!document.hidden) retry((x) => x + 1);
@@ -180,7 +179,8 @@ function CatalogPage({ catalog, storageKey }: { catalog: Catalog; storageKey: st
   if (ctx.tab === "personal" && ctx.source) params.set("source", ctx.source);
   if (work && (ctx.tab === "job" || ctx.tab === "project")) params.set("kind", ctx.tab);
   const query = params.toString(),
-    waiting = ctx.tab === "personal" && ctx.source === null && !sourceError;
+    waiting =
+      settledText !== ctx.q || (ctx.tab === "personal" && ctx.source === null && !sourceError);
   // biome-ignore lint/correctness/useExhaustiveDependencies: Retry also refreshes this exact query.
   useEffect(() => {
     if (!request || waiting) return;
@@ -240,7 +240,7 @@ function CatalogPage({ catalog, storageKey }: { catalog: Catalog; storageKey: st
     change({ filters: f });
   }
   const filtered = Boolean(
-    input || Object.keys(ctx.filters).length || ctx.tab === "job" || ctx.tab === "project",
+    ctx.q || Object.keys(ctx.filters).length || ctx.tab === "job" || ctx.tab === "project",
   );
   const placeholder = work ? "Должность, команда или навык" : "Должность, специализация или навык";
   return (
@@ -254,8 +254,8 @@ function CatalogPage({ catalog, storageKey }: { catalog: Catalog; storageKey: st
               maxLength={160}
               aria-label={placeholder}
               placeholder={placeholder}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
+              value={ctx.q}
+              onChange={(e) => change({ q: e.target.value })}
             />
           </label>
           <button
@@ -342,13 +342,13 @@ function CatalogPage({ catalog, storageKey }: { catalog: Catalog; storageKey: st
       ) : (
         <>
           <p role="status">
-            {loading
+            {loading || waiting
               ? ctx.page > 1
                 ? "Загрузка страницы…"
                 : "Загрузка каталога…"
               : `Найдено: ${result?.total ?? 0}`}
           </p>
-          {!loading && result && !result.total && (
+          {!waiting && !loading && result && !result.total && (
             <p>
               {filtered
                 ? "По этим условиям ничего не найдено."
@@ -357,13 +357,14 @@ function CatalogPage({ catalog, storageKey }: { catalog: Catalog; storageKey: st
                   : "Опубликованных резюме пока нет."}
             </p>
           )}
-          {!loading &&
+          {!waiting &&
+            !loading &&
             result?.items.map((r) => (
               <Link className="discovery-item record-card" key={r.id} to={`/${catalog}/${r.id}`}>
                 {"kind" in r ? <OfferCard row={r} /> : <ResumeCard row={r} />}
               </Link>
             ))}
-          {!loading && result && result.total > result.size && (
+          {!waiting && !loading && result && result.total > result.size && (
             <div className="record-actions">
               <button
                 className="button outline"
