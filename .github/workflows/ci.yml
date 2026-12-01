@@ -23,8 +23,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run build
-      - run: npx --no-install playwright install --with-deps chromium webkit
-      - run: npm test
+      - name: Install Chromium for the screen-card review
+        run: npx --no-install playwright install chromium
       - run: node tests/screen-review/verify.mjs
       - uses: actions/upload-artifact@v7.0.2
         with:
@@ -36,6 +36,8 @@ jobs:
             frontend/test-results/ui04b/*.zip
             frontend/test-results/ui04b/measurements.json
           if-no-files-found: error
+      - run: npx --no-install playwright install --with-deps chromium webkit
+      - run: npm test
       - run: node tests/card-review/verify.mjs
       - uses: actions/upload-artifact@v7.0.2
         with:
