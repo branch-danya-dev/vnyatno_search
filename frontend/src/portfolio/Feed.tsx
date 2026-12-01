@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAccount } from "../api/session";
+import { read as discoveryContext } from "../discovery/filters";
 import { useRead, useSubmit } from "../interaction/model";
 import { Icon } from "../ui/Icon";
 import { ownPath, type Page } from "./model";
@@ -60,6 +61,15 @@ export function Feed({ hire = false }: { hire?: boolean }) {
   const { data: sources } = useRead<{ resumes: { id: string; title: string }[] }>(
     tab === "personal" ? "/api/v1/discovery/sources" : null,
   );
+  const preferred =
+    params.get("source") ??
+    discoveryContext("vnyatno:discovery:1:" + (owner ?? "browser") + ":offers", "offers").source;
+  const source =
+    tab === "personal" && preferred !== "all"
+      ? (sources?.resumes.find((r) => r.id === preferred)?.id ?? sources?.resumes[0]?.id)
+      : undefined;
+  if (source) q.set("source", source);
+  else q.delete("source");
   const { data, error, refresh, request } = useRead<Page>(
     (tab === "mine" ? ownPath : "/api/v1/discovery/cases") + "?" + q,
   );
@@ -194,10 +204,10 @@ export function Feed({ hire = false }: { hire?: boolean }) {
           Подборка по резюме
           <select
             aria-label="Подборка кейсов по резюме"
-            value={params.get("source") || ""}
+            value={source || "all"}
             onChange={(e) => change("source", e.target.value)}
           >
-            <option value="">Общий каталог</option>
+            <option value="all">Общий каталог</option>
             {sources.resumes.map((r) => (
               <option key={r.id} value={r.id}>
                 {r.title || "Резюме без названия"}

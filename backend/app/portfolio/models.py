@@ -181,3 +181,9 @@ class Search(Fields):
     sort: Literal["relevance", "new"] = "relevance"
     page: int = Field(default=1, ge=1, le=1000000)
     size: int = Field(default=16, ge=1, le=50)
+
+    @model_validator(mode="after")
+    def date_range(self):
+        if self.since and self.until and self.since > self.until:
+            raise ValueError("Invalid publication date range")
+        return self

@@ -59,6 +59,8 @@ jobs:
       - name: Start isolated PostgreSQL for backend integration tests
         if: matrix.component == 'backend'
         run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
           password=$(openssl rand -hex 24)
           echo "::add-mask::$password"
           docker run --detach --name profile-tests -p 127.0.0.1:5432:5432 \

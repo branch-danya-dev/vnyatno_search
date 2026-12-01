@@ -390,6 +390,12 @@ function CaseEditor({ cid }: { cid: string }) {
     if (form) set({ ...form, ...p });
     tell("");
   }
+  const selectedAssets = new Set([
+    form?.cover,
+    ...(form?.blocks ?? []).flatMap((b) =>
+      [b, ...(b.blocks ?? [])].flatMap((node) => [node.asset, ...(node.assets ?? [])]),
+    ),
+  ]);
   return (
     <div className="scroll-area">
       <main className="team-public record-workspace">
@@ -500,6 +506,7 @@ function CaseEditor({ cid }: { cid: string }) {
                         {!a.in_use && (
                           <button
                             type="button"
+                            disabled={selectedAssets.has(a.id)}
                             onClick={() =>
                               void run(async () => {
                                 await request?.(

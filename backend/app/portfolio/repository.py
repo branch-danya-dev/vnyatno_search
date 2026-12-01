@@ -214,6 +214,14 @@ def listing(owner, q, scope="public", key=None):
         joins = ""
         where = ["c.owner_id=%(owner)s" if scope == "mine" else "c.status='published'"]
         ordering = []
+        if scope == "author":
+            author = conn.execute(
+                "SELECT owner_id FROM portfolio_cases WHERE id=%s AND status='published'", (key,)
+            ).fetchone()
+            if not author:
+                raise missing()
+            args["author"] = author["owner_id"]
+            where.append("c.owner_id=%(author)s")
         if scope in ("resume", "interaction"):
             if scope == "interaction":
                 interaction = authorized(conn, owner, key)
@@ -267,7 +275,7 @@ def listing(owner, q, scope="public", key=None):
             args["interests"] = " ".join(
                 [d.get("position", ""), d.get("specialization", ""), *d.get("skills", [])]
             )
-            if args["interests"].strip():
+            if args["interests"].strip() and q.sort == "relevance":
                 ordering.append(
                     "(SELECT count(DISTINCT term) FROM unnest(discovery_words(%(interests)s)) "
                     "AS term WHERE term=ANY(discovery_words(c.search_text))) DESC"

@@ -286,6 +286,7 @@ export function Collection({ path }: { path: string }) {
   );
 }
 export function CasePage() {
+  const [works, showWorks] = useState(false);
   const { cid } = useParams(),
     navigate = useNavigate();
   const { data, error, request } = useRead<Case>(publicPath + "/" + cid);
@@ -303,6 +304,15 @@ export function CasePage() {
         {data ? (
           <>
             <Body id={data.id} d={data.data} />
+            <button
+              type="button"
+              className="button outline"
+              aria-expanded={works}
+              onClick={() => showWorks(!works)}
+            >
+              Все работы автора
+            </button>
+            {works && <Collection key={data.id} path={publicPath + "/" + data.id + "/author"} />}
             {data.own && (
               <Link className="button outline" to={"/portfolio/" + cid + "/edit"}>
                 Управление кейсом

@@ -100,6 +100,20 @@ export async function exercisePortfolio(candidate, employer, origin, ca, em) {
   await field(last, "Название показателя").fill("Сокращение времени");
   await field(last, "Значение").fill("−34");
   await field(last, "Единица измерения").fill("%");
+  await block(candidate, "text");
+  const extra = candidate
+    .locator("section.case-edit-block")
+    .filter({ has: candidate.getByLabel("Текст блока", { exact: true }) })
+    .last();
+  await field(extra, "Текст блока").fill("Промежуточная заметка");
+  await btn(extra, "Удалить блок").click();
+  const outer = candidate.locator(".case-block-editor").first();
+  const stages = outer
+    .locator(":scope > section")
+    .filter({ has: candidate.getByLabel("Название этапа", { exact: true }) });
+  await btn(stages.nth(1).locator(":scope > .record-actions"), "Выше").click();
+  assert.equal(await field(stages.first(), "Название этапа").inputValue(), "Пилот");
+  await btn(stages.first().locator(":scope > .record-actions"), "Ниже").click();
   await save(candidate);
   await field(candidate, "Название показателя").scrollIntoViewIfNeeded();
   await shot(candidate, "01-editor");

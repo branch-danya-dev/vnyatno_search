@@ -148,6 +148,9 @@ async def test_portfolio_lifecycle_access_search_links(client, people):
     await hit("GET", SEARCH + "?source=" + cvs[0], b, code=404)
     assert (await hit("GET", SEARCH + "?source=" + cvs[0]))["total"] == 1
     draft = await hit("POST", OWN, code=201)
+    assert [r["id"] for r in (await hit("GET", public + "/author", b))["items"]] == [cid]
+    await hit("GET", PUBLIC + "/" + draft["id"] + "/author", b, code=404)
+    await hit("GET", SEARCH + "?since=2026-03-01&until=2026-02-01", b, code=422)
     for rid in cvs[:2]:
         path = f"/api/v1/me/resumes/{rid}/portfolio"
         await hit("PUT", path, body={"version": 1, "ids": [draft["id"], cid]})
@@ -164,6 +167,7 @@ async def test_portfolio_lifecycle_access_search_links(client, people):
     )
     assert len(row["data"]["blocks"]) == 1
     await action("unpublish", 4)
+    await hit("GET", public + "/author", b, code=404)
     await hit("GET", public, b, code=404)
     assert not (await hit("GET", collection, b))["items"]
     await action("archive", 5)

@@ -88,6 +88,11 @@ def search(owner: Member, q: Listing):
     return repo.listing(owner.telegram_id, q)
 
 
+@router.get("/portfolio/cases/{cid}/author")
+def author_cases(cid: UUID, owner: Member, q: Listing):
+    return repo.listing(owner.telegram_id, q, "author", cid)
+
+
 @router.get(CV)
 def attached(rid: UUID, owner: Member):
     return repo.links(owner.telegram_id, rid)
