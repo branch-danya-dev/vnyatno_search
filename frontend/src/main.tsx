@@ -28,6 +28,7 @@ import { Shell } from "./ui/Shell";
 import { EntryGate } from "./welcome/EntryGate";
 import "@fontsource-variable/manrope";
 import "./styles.css";
+import "./ui/shell.css";
 import { fitViewport } from "./telegram/viewport";
 
 const Billing = lazy(() => import("./billing/Billing").then((m) => ({ default: m.Billing })));

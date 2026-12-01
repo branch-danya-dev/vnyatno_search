@@ -48,13 +48,27 @@ export async function exerciseRecommendations(candidate, employer, origin, ca, e
   await candidate.goto(origin + "/work/feed");
   await candidate.getByRole("button", { name: "Работа", exact: true }).click();
   await candidate.getByRole("searchbox").fill("Витрина");
-  await candidate.getByRole("link", { name: "Сохранить поиск", exact: true }).click();
+  await candidate.getByRole("button", { name: "Расширенные фильтры" }).click();
+  await candidate.getByRole("button", { name: "Сохранить фильтры", exact: true }).click();
   await candidate.getByLabel("Название поиска").fill("Витрина · работа");
-  await candidate.getByLabel("Мониторинг новых результатов").check();
+  await candidate.getByLabel("Следить за новыми вакансиями").check();
   await candidate.getByLabel("Уведомлять о новых совпадениях").check();
   await snap(candidate, "02-search");
   await candidate.getByRole("button", { name: "Сохранить", exact: true }).click();
   await candidate.waitForURL("**/searches");
+  await candidate.goto(origin + "/work/feed");
+  await candidate.getByRole("searchbox").fill("");
+  await candidate.getByRole("button", { name: "Проекты", exact: true }).click();
+  await candidate.getByRole("button", { name: "Расширенные фильтры" }).click();
+  await candidate.getByRole("button", { name: "Мои фильтры", exact: true }).click();
+  await candidate.getByRole("button", { name: "Витрина · работа", exact: true }).click();
+  assert.equal(await candidate.getByRole("searchbox").inputValue(), "Витрина");
+  assert.equal(
+    await candidate
+      .getByRole("button", { name: "Работа", exact: true })
+      .getAttribute("aria-pressed"),
+    "true",
+  );
   const job = await newJob("Витрина вакансий M12");
   stage("match");
   const n = (await a("/me/notifications")).find((n) => n.kind === "digest");

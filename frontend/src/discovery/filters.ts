@@ -137,6 +137,7 @@ export interface Context {
   tab: string;
   filters: Filters;
   source: string | null;
+  personalKind?: string;
   page: number;
 }
 export const initial: Context = { q: "", tab: "personal", filters: {}, source: null, page: 1 };
@@ -149,6 +150,10 @@ export function read(key: string, catalog: Catalog): Context {
       : "personal";
     const filters = normalize(catalog, tab, v.filters || {});
     return {
+      personalKind:
+        tab === "personal" && ["project", "job"].includes(v.personalKind)
+          ? v.personalKind
+          : undefined,
       q: v.q.slice(0, 160),
       tab,
       filters: invalid(filters) ? {} : filters,

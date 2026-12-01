@@ -21,8 +21,8 @@ async function apiFor(origin, launch) {
     fetch(origin + "/api/v1" + path, { headers: { Authorization: "Bearer " + access_token } });
 }
 async function basic(page, origin, title, direction) {
-  await page.goto(origin + "/work/portfolio");
-  await btn(page, "Создать публикацию").click();
+  await page.goto(origin + "/work/profile");
+  await btn(page, "Добавить кейс").click();
   await field(page, "Название кейса").fill(title);
   await field(page, "Публичное имя автора").fill("Анна Ли");
   await field(page, "Направление").fill(direction);

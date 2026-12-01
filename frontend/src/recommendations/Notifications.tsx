@@ -1,3 +1,4 @@
+import { Bell } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useAccount } from "../api/session";
@@ -22,8 +23,13 @@ export function NoticeBell() {
     return () => clearInterval(timer);
   }, [r.refresh]);
   return (
-    <Link className="button quiet" aria-label="Уведомления" to="/notifications">
-      Уведомления{r.data?.unread ? ` · ${r.data.unread}` : ""}
+    <Link
+      className="header-icon"
+      aria-label={r.data?.unread ? `Уведомления, непрочитанных: ${r.data.unread}` : "Уведомления"}
+      to="/notifications"
+    >
+      <Bell size={20} strokeWidth={1.5} aria-hidden="true" />
+      {!!r.data?.unread && <span className="unread-dot" />}
     </Link>
   );
 }

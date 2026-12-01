@@ -123,6 +123,20 @@ jobs:
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: 24
+      - name: Check out the UI-04 visual baseline
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: c4c40b5ce44264ec12bb537e918de3155ec20bd5
+          path: ui04-base
+          sparse-checkout: frontend
+          persist-credentials: false
+      - name: Serve the baseline against the same disposable database
+        run: |
+          docker build --quiet -t ui04-baseline ui04-base/frontend
+          net=$(docker inspect -f '{{range $name, $value := .NetworkSettings.Networks}}{{$name}}{{end}}' "$(docker compose ps -q frontend)")
+          docker run --detach --rm --name ui04-baseline --network "$net" -p 127.0.0.1:8082:8080 ui04-baseline
+          curl --globoff --fail --retry 3 -LsS 'https://raw.githubusercontent.com/google/fonts/main/ofl/onest/Onest%5Bwght%5D.ttf' -o "$RUNNER_TEMP/Onest.ttf"
+          test "$(git hash-object "$RUNNER_TEMP/Onest.ttf")" = 477cb31027450d80e486a53119641bf87dde3d4c
       - name: Verify production login and capture the private profile with a test identity
         working-directory: frontend
         env:
@@ -130,7 +144,16 @@ jobs:
         run: |
           npm ci
           npx --no-install playwright install --with-deps chromium
-          node tests/compose-account.mjs
+          UI04_BASE_URL=http://127.0.0.1:8082 node tests/compose-account.mjs
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: ui04-control-screens
+          path: frontend/test-results/ui04/
+          if-no-files-found: warn
+      - name: Stop visual baseline
+        if: always()
+        run: docker stop ui04-baseline || true
       - name: Verify interactions, portfolio and favorites through database and API restart
         env:
           BOT_TOKEN: ci-profile-fixture

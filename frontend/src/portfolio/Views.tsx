@@ -231,7 +231,7 @@ export function Card({
   const c = row.card;
   return (
     <article className="record-card portfolio-card">
-      <p>{[c.author, c.direction].filter(Boolean).join(" · ")}</p>
+      <p className="card-byline">{[c.author, c.direction].filter(Boolean).join(" · ")}</p>
       <h2>
         <Link
           state={{ favoriteMode: context }}

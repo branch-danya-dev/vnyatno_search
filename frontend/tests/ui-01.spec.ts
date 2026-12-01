@@ -28,7 +28,8 @@ test("responsive navigation, source typeface and clean console on every route", 
     await expect(nav).toBeInViewport();
     await expect(nav.getByRole("link")).toHaveCount(4);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-    await expect(page.locator(".editorial-rail")).toBeVisible({ visible: width >= 1280 });
+    await expect(page.locator(".editorial-rail, .app-header .brand")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /^Уведомления/ })).toBeVisible();
     if (width < 800) {
       for (const el of await page
         .locator("main button, .bottom-nav a, .header-actions a, .search-field input")

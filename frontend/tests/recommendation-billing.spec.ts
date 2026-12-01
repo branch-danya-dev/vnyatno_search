@@ -42,18 +42,18 @@ test("saved search keeps edited conditions through access recheck", async ({ pag
   const name = page.getByLabel("Название поиска");
   await name.fill("Изменённый поиск");
   await page.getByLabel("Поисковый запрос").fill("Продуктовый аналитик");
-  await page.getByLabel("Мониторинг новых результатов").check();
+  await page.getByLabel("Следить за новыми вакансиями").check();
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await expect.poll(() => reads).toBe(2);
   await expect(name).toHaveValue("Изменённый поиск");
   await expect(page.getByLabel("Поисковый запрос")).toHaveValue("Продуктовый аналитик");
-  await expect(page.getByLabel("Мониторинг новых результатов")).toBeChecked();
+  await expect(page.getByLabel("Следить за новыми вакансиями")).toBeChecked();
   account = "2";
   await page.evaluate(() => {
     location.hash = "tgWebAppData=second-account";
   });
   await expect(name).toHaveValue("Исходный поиск");
-  await expect(page.getByLabel("Мониторинг новых результатов")).not.toBeChecked();
+  await expect(page.getByLabel("Следить за новыми вакансиями")).not.toBeChecked();
   available = false;
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await expect(page.getByRole("alert")).toContainText("Поиск недоступен.");
