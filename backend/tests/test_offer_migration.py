@@ -26,12 +26,22 @@ def test_m4_workspace_survives_migration(monkeypatch):
                     conn.execute("INSERT INTO schema_migrations VALUES (%s)", (script.stem,))
             start_session(TelegramUser(id=583, first_name="Тест"), 600)
             with psycopg.connect() as conn:
-                team = conn.execute("INSERT INTO teams(owner_id,kind,logo) VALUES (583,'startup',%s) RETURNING id", (b"original",)).fetchone()[0]
+                team = conn.execute(
+                    "INSERT INTO teams(owner_id,kind,logo) VALUES (583,'startup',%s) RETURNING id",
+                    (b"original",),
+                ).fetchone()[0]
                 conn.execute("INSERT INTO account_team_selection VALUES (583,%s)", (team,))
                 conn.execute("INSERT INTO resumes(telegram_id) VALUES (583)")
                 tables = ["participant_accounts", "teams", "account_team_selection", "resumes"]
+
                 def snapshot():
-                    return [conn.execute(sql.SQL("SELECT * FROM {}").format(sql.Identifier(t))).fetchall() for t in tables]
+                    return [
+                        conn.execute(
+                            sql.SQL("SELECT * FROM {}").format(sql.Identifier(t))
+                        ).fetchall()
+                        for t in tables
+                    ]
+
                 before = snapshot()
                 conn.commit()
                 migrate()

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate, useParams } from "react-router-dom";
 import { lastPath, remember } from "../navigation/history";
 import { type Mode, modes, pathFor, type Section, sections } from "../navigation/sections";
+import { OfferRecord } from "../offer/OfferRecord";
 import { ProfilePage } from "../profile/ProfilePage";
 import { ResumeScreen } from "../resume/ResumeScreen";
 import { TeamRecord } from "../team/TeamRecord";
@@ -37,6 +38,7 @@ function SectionNav({ mode, layout }: { mode: Mode; layout: "side" | "bottom" })
         <NavLink
           key={section.slug}
           end={
+            section.slug !== "hiring" &&
             section.slug !== "team" &&
             section.slug !== "profile" &&
             (mode !== "hire" || section.slug !== "my")
@@ -103,10 +105,12 @@ export function Shell({
   personalProfile = false,
   resumeView,
   teamView,
+  offerView,
 }: {
   mode: Mode;
   section: Section;
   personalProfile?: boolean;
+  offerView?: "edit" | "preview";
   resumeView?: "edit" | "preview";
   teamView?: "new" | "edit" | "preview";
 }) {
@@ -202,7 +206,7 @@ export function Shell({
                   ← Моё
                 </Link>
               )}
-              {!resumeView && !teamView && (
+              {!resumeView && !teamView && !offerView && (
                 <div className="page-heading">
                   <p className="eyebrow">
                     {section.slug === "feed"
@@ -212,7 +216,9 @@ export function Shell({
                   {!isProfile && <h1>{section.heading ?? title}</h1>}
                 </div>
               )}
-              {teamView === "new" ? (
+              {offerView ? (
+                <OfferRecord view={offerView} />
+              ) : teamView === "new" ? (
                 <NewTeam />
               ) : teamView && tid ? (
                 <TeamRecord id={tid} view={teamView} />

@@ -91,9 +91,11 @@ def main(operation: str) -> None:
         call(team + "/logo?version=" + str(a["revision"]), "PUT", tiny_png(), "image/png")
         offers = team + "/offers"
         offer = json.loads(call(offers, "POST", b'{"kind":"project"}'))
-        draft = {"kind": "project", "title": "Сохранённая роль", "payments": [
-            {"kind": "fixed", "cash": {"minimum": "125.01", "maximum": "140.55"}}
-        ]}
+        draft = {
+            "kind": "project",
+            "title": "Сохранённая роль",
+            "payments": [{"kind": "fixed", "cash": {"minimum": "125.01", "maximum": "140.55"}}],
+        }
         call(offers + "/" + offer["id"] + "?version=1", "PUT", json.dumps(draft).encode())
         call(teams, "POST", b'{"kind":"startup"}')
         call(team + "/active", "PUT", b"")

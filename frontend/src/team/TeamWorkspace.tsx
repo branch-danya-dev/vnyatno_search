@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { problem } from "../api/private";
+import { Hiring } from "../offer/Hiring";
 import { PrivateImage } from "../ui/PrivateImage";
 import { useDraftGuard } from "../ui/useDraftGuard";
 import { teamUrl, useTeams } from "./api";
@@ -125,16 +126,7 @@ export function TeamWorkspace({ hiring = false }: { hiring?: boolean }) {
               {kinds[current.kind]} · {statuses[current.status]}
             </p>
             {hiring ? (
-              <>
-                <p>
-                  {current.status === "archived"
-                    ? "Команда в архиве. Для найма выберите действующую команду."
-                    : "У этой команды пока нет предложений о работе."}
-                </p>
-                <Link className="button outline" to="/hire/team">
-                  Управлять командами
-                </Link>
-              </>
+              <Hiring team={current} key={current.id} />
             ) : (
               <>
                 {current.brief && <p>{current.brief}</p>}
