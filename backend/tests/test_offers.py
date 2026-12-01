@@ -241,6 +241,17 @@ async def test_offer_lifecycle_isolation_expiry_and_team_status(client, owners):
     row = await action(row, "archive")
     row = await action(row, "restore")
     assert row["status"] == "draft"
+    # Both mutations acquire the team lock. Either ordering leaves the offer private.
+    publishing, withdrawal = await asyncio.gather(
+        client.post(item + "/actions/publish", params={"version": row["revision"]}, headers=me),
+        client.post(
+            team_path + "/actions/unpublish", params={"version": t["revision"]}, headers=me
+        ),
+    )
+    assert withdrawal.status_code == 200 and publishing.status_code in {200, 409}
+    await call("GET", public, who=other, code=404)
+    row = await call("GET", item)
+    assert row["status"] in {"draft", "paused"}
     query = "?version=" + str(row["revision"])
     await call("DELETE", item + query, code=422)
     await call("DELETE", item + query + "&confirm=true", code=204)

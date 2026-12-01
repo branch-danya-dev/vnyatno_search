@@ -112,11 +112,13 @@ export async function exerciseOffers(page, viewer, folder) {
     await viewer.getByRole("heading", { name: title, exact: true }).waitFor();
     if (project) await viewer.getByText(/Будущий доход не гарантирован/).waitFor();
     else await viewer.getByText(/120000–150000 RUB/).waitFor();
+    assert.equal(await viewer.getByRole("link", { name: "Редактировать", exact: true }).count(), 0);
     urls.push(page.url());
     await shot(viewer, project ? "project-published" : "job-published");
     await button("← Назад").click();
   }
   await nav("Команда").click();
+  await link("Открыть опубликованную страницу").waitFor();
   await button("Снять с публикации").click();
   await button("Опубликовать").waitFor();
   for (const url of urls) {

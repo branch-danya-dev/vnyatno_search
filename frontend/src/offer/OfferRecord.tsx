@@ -63,7 +63,7 @@ export function OfferRecord({ view }: { view: "edit" | "preview" | "public" }) {
     else navigate(lastPath(), { replace: true });
   };
   useTelegramBack(back, 3, true);
-  const owner = row && "revision" in row ? row : null;
+  const owner = privateView && row && "revision" in row ? row : null;
   const content = !api ? (
     <p>Откройте предложение через Telegram.</p>
   ) : error ? (
