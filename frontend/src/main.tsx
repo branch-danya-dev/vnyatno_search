@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { FavoriteProvider } from "./favorites/store";
 import { TrustHome } from "./trust/Member";
 import { RequestDetail, Staff } from "./trust/Staff";
@@ -22,6 +23,13 @@ import "@fontsource-variable/manrope";
 import "./styles.css";
 import { fitViewport } from "./telegram/viewport";
 
+const ExternalVacancy = lazy(() =>
+  import("./aggregation/Views").then((m) => ({ default: m.ExternalVacancy })),
+);
+const SourcesAdmin = lazy(() =>
+  import("./aggregation/Views").then((m) => ({ default: m.SourcesAdmin })),
+);
+
 function Resume() {
   return <Navigate replace to={lastPath()} />;
 }
@@ -42,6 +50,22 @@ const router = createBrowserRouter([
             <Routes>
               <Route path="/trust" element={<TrustHome />} />
               <Route path="/trust/requests/:rid" element={<RequestDetail />} />
+              <Route
+                path="/external/:vid"
+                element={
+                  <Suspense fallback={<p role="status">Загрузка вакансии…</p>}>
+                    <ExternalVacancy />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/trust/staff/sources"
+                element={
+                  <Suspense fallback={<p role="status">Загрузка источников…</p>}>
+                    <SourcesAdmin />
+                  </Suspense>
+                }
+              />
               <Route path="/trust/staff" element={<Staff />} />
               <Route path="/trust/staff/:rid" element={<RequestDetail staff />} />
               {(["work", "hire"] as const).flatMap((mode) =>

@@ -25,15 +25,16 @@ RESUME_FIELDS = f"""
 
 def offer_conditions(q: OfferQuery):
     clauses = []
-    if q.q:
-        # Either all words occur in the offer, or the team contributes at least one.
-        clauses.append("""id IN (SELECT id FROM offers WHERE status='published'
-            AND offer_document(data) @@ discovery_query(%(q)s)
-            UNION ALL SELECT o.id FROM offers o JOIN teams t ON o.team_id=t.id
-            WHERE o.status='published' AND t.status='published' AND
-                 discovery_vector(t.data->>'name') @@ discovery_query(%(q)s, ' | ')
-              AND (discovery_vector(t.data->>'name') || offer_document(o.data))
-                  @@ discovery_query(%(q)s))""")
+    if q.origin == "internal":
+        clauses.append("external_source IS NULL")
+    elif q.origin == "external":
+        clauses.append("external_source IS NOT NULL")
+    elif q.origin:
+        clauses.append(
+            "(external_source=%(origin)s OR (group_key IS NOT NULL AND EXISTS("
+            "SELECT 1 FROM available_external alt WHERE alt.group_key=catalog_offers.group_key "
+            "AND alt.source=%(origin)s)))"
+        )
     for key in ("employment", "work_format"):
         if getattr(q, key):
             clauses.append(f"fields->>'{key}' = %({key})s")
@@ -43,7 +44,11 @@ def offer_conditions(q: OfferQuery):
         if getattr(q, key):
             clauses.append(f"discovery_vector(fields->>'{key}') @@ discovery_query(%({key})s)")
     if q.no_experience is not None:
-        clauses.append("coalesce((fields->>'no_experience')::boolean,false)=%(no_experience)s")
+        clauses.append(
+            "CASE WHEN external_source IS NULL THEN "
+            "coalesce((fields->>'no_experience')::boolean,false) ELSE "
+            "(fields->>'no_experience')::boolean END=%(no_experience)s"
+        )
     for key, op in (("min_steps", ">="), ("max_steps", "<=")):
         if getattr(q, key) is not None:
             clauses.append(f"jsonb_array_length(fields->'steps') {op} %({key})s")
@@ -55,13 +60,17 @@ def offer_conditions(q: OfferQuery):
         )
     if q.salary is not None or q.tax or q.period or q.sort == "pay":
         clauses.append("kind='job'")
+    pay_start = len(clauses)
     if q.tax:
         clauses.append("fields#>>'{salary,tax}'=%(tax)s")
     if q.period:
         clauses.append("fields#>>'{salary,unit}'=%(period)s")
     if q.salary is not None:
         bound = "maximum" if q.salary_mode == "possible" else "minimum"
-        clauses.append(f"(fields#>>'{{salary,{bound}}}')::numeric >= %(salary)s")
+        value = f"(fields#>>'{{salary,{bound}}}')::numeric"
+        if bound == "maximum":
+            value = f"coalesce({value},(fields#>>'{{salary,minimum}}')::numeric)"
+        clauses.append(value + " >= %(salary)s")
     project = []
     if q.project_model:
         clauses.append("kind='project'")
@@ -78,6 +87,11 @@ def offer_conditions(q: OfferQuery):
             clauses.append("(fields#>>'{salary,currency}'=%(currency)s OR " + payment + ")")
         else:
             clauses.append(payment)
+    if q.salary is not None and q.include_unknown_pay:
+        filters = " AND ".join(clauses[pay_start:])
+        clauses[pay_start:] = [
+            "((" + filters + ") OR (external_source IS NOT NULL AND NOT fields ? 'salary'))"
+        ]
     return clauses
 
 
@@ -178,13 +192,24 @@ def queries(q, source=None):
         clauses.append("published_at >= (%(since)s::date::timestamp AT TIME ZONE 'UTC')")
     if q.until:
         clauses.append("published_at < ((%(until)s::date+1)::timestamp AT TIME ZONE 'UTC')")
-    table = "active_offers" if offers else "published_resumes"
+    table = "catalog_offers" if offers else "published_resumes"
+    if offers and q.q:
+        table = """(SELECT * FROM catalog_internal WHERE id IN (
+            SELECT id FROM offers WHERE status='published' AND offer_document(data) @@
+discovery_query(%(q)s)
+            UNION ALL SELECT o.id FROM offers o JOIN teams t ON o.team_id=t.id
+            WHERE o.status='published' AND t.status='published' AND
+                 discovery_vector(t.data->>'name') @@ discovery_query(%(q)s, ' | ')
+              AND (discovery_vector(t.data->>'name') || offer_document(o.data))
+                  @@ discovery_query(%(q)s))
+            UNION ALL SELECT * FROM catalog_external WHERE search_doc @@ discovery_query(%(q)s)
+        ) AS catalog_offers"""
     scope = " FROM " + table + (" WHERE " + " AND ".join(clauses) if clauses else "")
     args = q.model_dump() | {"offset": (q.page - 1) * q.size}
     order = []
     if q.sort == "pay":
         order.append(
-            "(fields#>>'{salary,minimum}')::numeric DESC"
+            "(fields#>>'{salary,minimum}')::numeric DESC NULLS LAST"
             if offers
             else "(data->>'salary')::numeric ASC"
         )
@@ -196,8 +221,12 @@ def queries(q, source=None):
                 f"(discovery_vector({title}) @@ discovery_query(%(q)s)) DESC",
             ]
         order.extend(f"coalesce(({p}),false) DESC" for p in preferences(offers, source, args))
-    order.extend(["published_at DESC", "id DESC"])
-    fields = OFFER_FIELDS if offers else RESUME_FIELDS
+    order.extend(["sort_date DESC" if offers else "published_at DESC", "id DESC"])
+    fields = (
+        (OFFER_FIELDS + ",external_source,source_name,fields->>'location' AS location")
+        if offers
+        else RESUME_FIELDS
+    )
     sql = (
         "SELECT "
         + fields

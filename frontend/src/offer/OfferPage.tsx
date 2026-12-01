@@ -14,28 +14,41 @@ import {
 export function OfferCard({ row }: { row: Page | OfferHit }) {
   const d = "data" in row ? row.data : row,
     a = d.assignment;
+  const external = !("data" in row) && row.external_source ? row : null;
   return (
     <div className="record-fields">
       <p>
-        {kinds[d.kind]} · {row.team_name || "Команда без названия"}
+        {external ? "Внешняя вакансия · " + external.source_name : kinds[d.kind]} ·{" "}
+        {row.team_name || "Команда без названия"}
       </p>
       <h2>{d.title || "Предложение без названия"}</h2>
-      <strong>{remuneration(d) || "Вознаграждение пока не указано"}</strong>
+      <strong>
+        {external?.salary?.minimum && !external.salary.maximum
+          ? "от "
+          : external?.salary?.maximum && !external.salary.minimum
+            ? "до "
+            : ""}
+        {remuneration(d) || "Вознаграждение пока не указано"}
+      </strong>
       <p>
         {[d.work_format && formats[d.work_format], d.employment && employment[d.employment]]
           .filter(Boolean)
           .join(" · ")}
       </p>
+      {external?.location && <p>{external.location}</p>}
+      {external?.salary && !external.salary.tax && <small>Налоги не указаны</small>}
       {d.brief && <p>{d.brief}</p>}
-      <p>
-        Этапов отбора: {"steps" in d ? d.steps.length : d.step_count}
-        {a.kind && ` · ${tests[a.kind]}`}
-        {a.kind === "paid" && ` · ${a.amount ?? "—"} ${a.currency ?? ""}`}
-      </p>
+      {!external && (
+        <p>
+          Этапов отбора: {"steps" in d ? d.steps.length : d.step_count}
+          {a.kind && ` · ${tests[a.kind]}`}
+          {a.kind === "paid" && ` · ${a.amount ?? "—"} ${a.currency ?? ""}`}
+        </p>
+      )}
       {!("data" in row) && row.response_pct != null && (
         <small>Ответы работодателя · {row.response_pct}%</small>
       )}
-      {!("data" in row) && <small>Опубликовано {day(row.published_at)}</small>}
+      {!("data" in row) && row.published_at && <small>Опубликовано {day(row.published_at)}</small>}
     </div>
   );
 }

@@ -146,6 +146,25 @@ def report(owner, body):
         interaction = authorized(conn, owner, iid) if iid else None
         if interaction:
             refs["interaction_id"] = iid
+        if body.kind == "external":
+            if (
+                iid
+                or not conn.execute(
+                    "SELECT 1 FROM available_external WHERE id=%s", (body.target,)
+                ).fetchone()
+            ):
+                raise missing()
+            return new(
+                conn,
+                owner,
+                None,
+                "report",
+                "external",
+                body.target,
+                body.category,
+                body.description,
+                {"external_id": body.target},
+            )
         if body.kind in SOURCES:
             table, key, field, col = SOURCES[body.kind]
             source = conn.execute(
@@ -349,6 +368,12 @@ def detail(owner, rid, admin):
             result["team"] = conn.execute(
                 "SELECT kind,data->>'name' AS name FROM teams WHERE id=%s", (row["team_id"],)
             ).fetchone()
+        if row["target_kind"] == "external":
+            result["material"] = conn.execute(
+                "SELECT fields->>'title' AS title,employer,source,url "
+                "FROM external_vacancies WHERE id=%s",
+                (row["target"],),
+            ).fetchone()
         if row["kind"] == "report" and row["target_kind"] in SOURCES:
             # Evidence is scoped to the reported record.
             table, fields = {
@@ -432,7 +457,10 @@ def measure(owner, rid, body):
         row = getrow(conn, rid, owner, True, body.version)
         if row["kind"] != "report" or row["status"] != "confirmed":
             raise conflict()
-        lock_owner(conn, row["subject"], exclusive=True)
+        if row["target_kind"] == "external" and body.kind != "hide":
+            raise bad("Для внешней вакансии доступно только скрытие публикации.")
+        if row["subject"] is not None:
+            lock_owner(conn, row["subject"], exclusive=True)
         kind = body.kind
         target_kind, target = "account", None
         if kind in ("hide", "suspend_team"):
@@ -455,7 +483,9 @@ def measure(owner, rid, body):
                 if not team:
                     raise missing()
                 target_kind, target = "team", team["team_id"]
-            if target_kind not in SOURCES or (kind == "suspend_team" and target_kind != "team"):
+            if target_kind not in {*SOURCES, "external"} or (
+                kind == "suspend_team" and target_kind != "team"
+            ):
                 raise bad("Мера не относится к объекту обращения.")
         if (
             kind in ("publication", "applications", "invitations", "account") and not body.ends_at
@@ -478,6 +508,20 @@ def measure(owner, rid, body):
         if not result:
             raise conflict()
         row = update(conn, row, row["status"])
+        if target_kind == "external":
+            conn.execute(
+                """INSERT INTO external_limit_listings
+                SELECT %s,v.source,encode(sha256(convert_to(v.external_id,'UTF8')),'hex')
+                FROM external_vacancies v WHERE v.group_key=(SELECT group_key FROM
+external_vacancies WHERE id=%s)
+                ON CONFLICT DO NOTHING""",
+                (result["id"], target),
+            )
+            conn.execute(
+                "INSERT INTO external_limit_groups SELECT %s,group_key FROM "
+                "external_vacancies WHERE id=%s",
+                (result["id"], target),
+            )
         event(conn, owner, "measure", row, body.reason, result["id"])
         return result
 
@@ -493,7 +537,8 @@ def cancel_in(conn, owner, lid, reason, allow_cancelled=False):
         if allow_cancelled:
             return
         raise conflict()
-    lock_owner(conn, row["owner_id"], exclusive=True)
+    if row["owner_id"] is not None:
+        lock_owner(conn, row["owner_id"], exclusive=True)
     conn.execute("UPDATE trust_limits SET cancelled_at=clock_timestamp() WHERE id=%s", (lid,))
     event(conn, owner, "cancelled", {"id": row["request_id"], "status": None}, reason, lid)
 

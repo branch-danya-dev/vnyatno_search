@@ -13,7 +13,9 @@ def required_text(value):
     return value
 
 
-Type = Literal["offer", "resume", "team", "portfolio_case", "interaction", "participant"]
+Type = Literal[
+    "external", "offer", "resume", "team", "portfolio_case", "interaction", "participant"
+]
 Kind = Literal["report", "verification", "appeal"]
 Short = Annotated[
     str, StringConstraints(min_length=3, max_length=600), AfterValidator(required_text)
@@ -23,6 +25,7 @@ Explanation = Annotated[
 ]
 Common = {"inaccurate", "fraud", "spam", "abuse", "privacy", "other"}
 Categories = {
+    "external": Common | {"fake", "pay", "selection", "assignment", "rights"},
     "offer": Common | {"fake", "pay", "selection", "assignment", "rights"},
     "resume": Common | {"rights"},
     "portfolio_case": Common | {"rights"},

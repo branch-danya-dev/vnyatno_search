@@ -4,10 +4,10 @@ Telegram Mini App для поиска работы, специалистов и 
 
 ## Запуск через Docker Compose
 
-Требуются Git и Docker с Compose v2, поддерживающим `up --wait`. Для проверки M10 используйте ветку `feature/m10-trust-safety`.
+Требуются Git и Docker с Compose v2, поддерживающим `up --wait`. Для проверки M11 используйте ветку `feature/m11-vacancy-aggregation`.
 
 ```sh
-git clone --branch feature/m10-trust-safety https://github.com/branch-danya-dev/vnyatno_search.git
+git clone --branch feature/m11-vacancy-aggregation https://github.com/branch-danya-dev/vnyatno_search.git
 cd vnyatno_search
 cp .env.example .env
 ```
@@ -172,3 +172,7 @@ uv run --locked --env-file ../.env python -m vnyatno_bot
 | `docker-compose.yml`, `.env.example` | Локальная конфигурация |
 
 [Архитектура](docs/ARCHITECTURE.md) · [Этапы проекта](docs/ROADMAP.md) · [Дизайн и визуальная приёмка UI-01](docs/UI_01.md) · [Экран приветствия UI-02 и видео](docs/UI_02.md) · [Приёмка M2.1 и снимки UI-03](docs/UI_03.md) · [Резюме M3, API и приёмка](docs/M3_RESUMES.md) · [Журнал и результаты проверок](docs/IMPLEMENTATION_LOG.md)
+
+## Внешние вакансии
+
+В «Для тебя» и «Работа» доступны внутренние предложения и вакансии подключённых источников. Внешняя карточка показывает источник и ведёт на оригинальное объявление. Worker запускается вместе с Compose. Для первичного импорта администратор открывает «Источники вакансий» в пространстве модерации, активирует согласованный источник и запускает синхронизацию. [Устройство и ручная проверка](docs/AGGREGATION.md) · [Реестр и условия источников](docs/VACANCY_SOURCES.md).

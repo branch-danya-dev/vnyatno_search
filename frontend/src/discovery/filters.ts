@@ -37,6 +37,15 @@ export function fields(catalog: Catalog, tab: string, filters: Filters): Field[]
     { key: "location", label: "Местоположение" },
     { key: "no_experience", label: jobs ? "Можно без опыта" : "Без опыта работы", options: yesNo },
   ];
+  if (jobs && !projects)
+    list.push(
+      { key: "origin", label: "Источник вакансий" },
+      {
+        key: "include_unknown_pay",
+        label: "Показывать вакансии без указанной зарплаты",
+        options: yesNo,
+      },
+    );
   if (jobs)
     list.push(
       { key: "experience", label: "Требуемый опыт" },

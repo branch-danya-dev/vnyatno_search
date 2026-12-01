@@ -376,13 +376,19 @@ function CatalogPage({ catalog, storageKey }: { catalog: Catalog; storageKey: st
                 <Link
                   className="discovery-item"
                   state={{ favoriteMode: work ? "work" : "hire" }}
-                  to={`/${catalog}/${r.id}`}
+                  to={`/${"external_source" in r && r.external_source ? "external" : catalog}/${r.id}`}
                 >
                   {"kind" in r ? <OfferCard row={r} /> : <ResumeCard row={r} />}
                 </Link>
                 <Bookmark
                   mode={work ? "work" : "hire"}
-                  kind={work ? "offer" : "resume"}
+                  kind={
+                    "external_source" in r && r.external_source
+                      ? "external"
+                      : work
+                        ? "offer"
+                        : "resume"
+                  }
                   id={r.id}
                 />
               </div>

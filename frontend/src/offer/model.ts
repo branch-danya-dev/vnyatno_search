@@ -148,6 +148,9 @@ export function payRange(c: Cash) {
   return [value, c.currency, c.unit && `/ ${c.unit}`].filter(Boolean).join(" ");
 }
 export interface OfferHit extends Pick<Common, "title" | "work_format" | "employment" | "brief"> {
+  external_source?: string | null;
+  source_name?: string | null;
+  location?: string | null;
   response_pct?: number | null;
   id: string;
   published_at: string;

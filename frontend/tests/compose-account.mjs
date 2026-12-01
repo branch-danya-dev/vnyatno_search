@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright";
+import { exerciseAggregation } from "./aggregation-flow.mjs";
 import { exerciseDiscovery } from "./discovery-flow.mjs";
 import { exerciseFavorites, verifyFavorites } from "./favorites-flow.mjs";
 import { exerciseInteractions, verifyHistory } from "./interaction-flow.mjs";
@@ -131,6 +132,14 @@ try {
     signed(40, 0),
     signed(41, 0, 8824),
     signed(42, 0, 8825),
+  );
+  await exerciseAggregation(
+    browser,
+    viewer,
+    origin,
+    signed(60, 0, 8823),
+    signed(61, 0, 8825),
+    signed(62, 0, 8824),
   );
   await otherContext.close();
   await editor.close();

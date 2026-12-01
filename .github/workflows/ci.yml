@@ -142,6 +142,12 @@ jobs:
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
+          name: m11-screens
+          path: frontend/test-results/m11/*.png
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
           name: m10-trust-screens
           path: frontend/test-results/m10/*.png
           if-no-files-found: warn
@@ -189,3 +195,36 @@ jobs:
           if-no-files-found: error
       - if: always()
         run: docker compose --profile telegram down --remove-orphans
+
+  aggregation-measurements:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: profile_test
+          POSTGRES_PASSWORD: local-ci-only
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: postgres
+      PGPASSWORD: local-ci-only
+      PGDATABASE: profile_test
+      PROFILE_TEST_DATABASE: "1"
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          version: "0.13.9"
+      - working-directory: backend
+        run: PYTHONPATH=. uv run --locked python tests/aggregation_benchmark.py
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: m11-performance
+          path: backend/test-results/m11-performance.json
+          if-no-files-found: error

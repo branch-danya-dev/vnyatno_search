@@ -15,6 +15,8 @@ export const labels: Record<string, string> = {
   overturned: "Мера отменена",
   pending: "Заявка на рассмотрении",
   unverified: "Сведения пока не подтверждены",
+  external: "Внешняя вакансия",
+  external_removed: "Материал удалён по требованию правообладателя",
   offer: "Предложение",
   team: "Команда",
   resume: "Резюме",
@@ -114,6 +116,7 @@ export const categoryTitle = (kind: string, category: string) =>
 export const date = (s: string) => new Date(s).toLocaleString("ru-RU");
 const common = ["inaccurate", "fraud", "spam", "abuse", "privacy", "other"];
 export const categories: Record<string, string[]> = {
+  external: ["fake", "pay", "selection", "assignment", "rights", ...common],
   offer: ["fake", "pay", "selection", "assignment", "rights", ...common],
   resume: ["rights", ...common],
   team: ["fake", "rights", ...common],
