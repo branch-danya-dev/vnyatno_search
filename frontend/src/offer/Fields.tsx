@@ -1,4 +1,5 @@
 import { useId } from "react";
+import type { FieldPath } from "../ui/fieldErrors";
 import { TextField } from "../ui/TextField";
 
 export function Input({
@@ -7,12 +8,18 @@ export function Input({
   set,
   long = false,
   numeric = false,
+  path,
+  limit = numeric ? null : long ? 6000 : 250,
+  hint,
 }: {
   label: string;
   value: string | null;
   set: (v: string) => void;
   long?: boolean;
   numeric?: boolean;
+  path?: FieldPath;
+  limit?: number | null;
+  hint?: string;
 }) {
   return (
     <TextField
@@ -20,7 +27,9 @@ export function Input({
       value={value ?? ""}
       set={set}
       long={long}
-      limit={numeric ? null : long ? 6000 : 250}
+      path={path}
+      limit={limit}
+      hint={hint}
     />
   );
 }
