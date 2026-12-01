@@ -3,7 +3,17 @@ from psycopg.types.json import Jsonb
 from app.api.errors import ApiError
 from app.discovery.repository import snapshot
 from app.interaction.repository import authorized
-from app.portfolio.models import CaseData, Gallery, Measure, Movie, Picture, Stage, publishable
+from app.portfolio.models import (
+    MAX_DOCUMENT_CHARS,
+    CaseData,
+    Gallery,
+    Measure,
+    Movie,
+    Picture,
+    Stage,
+    indexable,
+    publishable,
+)
 from app.team.repository import BUMP, TRANSITIONS, transaction
 
 
@@ -100,6 +110,7 @@ def save(owner, cid, version, data):
     with transaction() as conn:
         row = owned(conn, owner, cid, version)
         editable(row)
+        indexable(data)
         if row["status"] == "published":
             publishable(data)
         assets = conn.execute(
@@ -241,7 +252,19 @@ def listing(owner, q, scope="public", key=None):
             ordering.append("l.position ASC NULLS LAST")
         if q.q.strip():
             args["q"] = q.q
-            where.append("discovery_vector(c.search_text) @@ discovery_query(%(q)s)")
+            match = "discovery_vector(c.search_text) @@ discovery_query(%(q)s)"
+            if scope == "mine":
+                # Drafts saved before the document limit may exceed tsvector capacity.
+                # Match all prefixes without truncating those drafts or their search text.
+                args["document_limit"] = MAX_DOCUMENT_CHARS
+                match = (
+                    "CASE WHEN char_length(c.search_text)>%(document_limit)s THEN "
+                    "cardinality(discovery_words(%(q)s))>0 AND NOT EXISTS ("
+                    "SELECT 1 FROM unnest(discovery_words(%(q)s)) AS term WHERE NOT EXISTS ("
+                    "SELECT 1 FROM unnest(discovery_words(c.search_text)) AS token "
+                    "WHERE starts_with(token,term))) ELSE " + match + " END"
+                )
+            where.append("(" + match + ")")
             if q.sort == "relevance":
                 ordering.append(
                     "(2*(discovery_vector(c.card->>'title') @@ discovery_query(%(q)s))::int + "
