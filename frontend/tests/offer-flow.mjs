@@ -57,9 +57,10 @@ export async function exerciseOffers(page, viewer, folder) {
     await section("Вознаграждение");
     if (project) await field("Фиксированная оплата").check();
     await field("Гарантированная сумма от").fill(project ? "30000" : "120000");
-    await field("Гарантированная сумма до").fill(project ? "30000" : "150000");
+    if (!project) await field("Гарантированная сумма до").fill("150000");
     await field("Валюта (RUB, USD…)").fill("RUB");
-    await field("Единица расчёта или период").fill(project ? "за прототип" : "месяц");
+    if (project) await field("Единица расчёта или период").fill("за прототип");
+    else await field("Период оплаты").selectOption("месяц");
     if (project) {
       await field("Доля будущей выручки").check();
       await field("Размер доли или механизм определения").fill(

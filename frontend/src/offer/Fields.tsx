@@ -64,7 +64,7 @@ export function Check({
   set: (v: boolean) => void;
 }) {
   return (
-    <label>
+    <label className="resume-check">
       <input type="checkbox" checked={value} onChange={(e) => set(e.target.checked)} /> {label}
     </label>
   );

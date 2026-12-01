@@ -91,7 +91,11 @@ def public_fields(errors):
         elif kind == "literal_error":
             message = "Выберите допустимое значение."
         elif kind == "string_pattern_mismatch" and path[-1:] in (
-            ["amount"], ["minimum"], ["maximum"], ["trial_min"], ["trial_max"],
+            ["amount"],
+            ["minimum"],
+            ["maximum"],
+            ["trial_min"],
+            ["trial_max"],
         ):
             message = "Укажите денежную сумму цифрами, до двух знаков после точки."
         elif kind == "string_pattern_mismatch":

@@ -12,7 +12,15 @@ import {
 const amount = (v: string) => v.trim().replace(",", ".") || null;
 const currency = (v: string) => v.toUpperCase().trim() || null;
 
-function CashFields({ value: c, set }: { value: Cash; set: (value: Cash) => void }) {
+function CashFields({
+  value: c,
+  set,
+  salary = false,
+}: {
+  value: Cash;
+  set: (value: Cash) => void;
+  salary?: boolean;
+}) {
   return (
     <>
       <Input
@@ -23,7 +31,7 @@ function CashFields({ value: c, set }: { value: Cash; set: (value: Cash) => void
       />
       <Input
         numeric
-        label="Гарантированная сумма до"
+        label={salary ? "Гарантированная сумма до" : "Верхняя граница, если указан диапазон"}
         value={c.maximum}
         set={(v) => set({ ...c, maximum: amount(v) })}
       />
@@ -32,11 +40,27 @@ function CashFields({ value: c, set }: { value: Cash; set: (value: Cash) => void
         value={c.currency}
         set={(v) => set({ ...c, currency: currency(v) })}
       />
-      <Input
-        label="Единица расчёта или период"
-        value={c.unit}
-        set={(v) => set({ ...c, unit: v })}
-      />
+      {salary ? (
+        <Choice
+          label="Период оплаты"
+          value={c.unit || null}
+          options={{
+            час: "Час",
+            смена: "Смена",
+            день: "День",
+            неделя: "Неделя",
+            месяц: "Месяц",
+            год: "Год",
+          }}
+          set={(v) => set({ ...c, unit: v ?? "" })}
+        />
+      ) : (
+        <Input
+          label="Единица расчёта или период"
+          value={c.unit}
+          set={(v) => set({ ...c, unit: v })}
+        />
+      )}
     </>
   );
 }
@@ -46,7 +70,7 @@ export function Finance({ data: d, set }: { data: Data; set: (data: Data) => voi
     const patch = (p: Partial<typeof s>) => set({ ...d, salary: { ...s, ...p } });
     return (
       <>
-        <CashFields value={s} set={patch} />
+        <CashFields salary value={s} set={patch} />
         <Choice
           label="Налоги"
           value={s.tax}

@@ -1,6 +1,6 @@
 import { type ReactNode, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { fieldErrors, problem } from "../api/private";
+import { problem } from "../api/private";
 import { useAccount } from "../api/session";
 import { useRememberDraft } from "../ui/drafts";
 import { useDraftGuard } from "../ui/useDraftGuard";
@@ -68,7 +68,7 @@ export function OfferEditor({ initial }: { initial: Offer }) {
         navigate(recordPath(row, "preview"));
       }
     } catch (e) {
-      fail([problem(e), ...fieldErrors(e).map((x) => x.label + " — " + x.message)].join(" "));
+      fail(problem(e));
     } finally {
       pending.current = false;
       working(false);
@@ -101,7 +101,7 @@ export function OfferEditor({ initial }: { initial: Offer }) {
   const a = d.assignment;
   return (
     <section className="record-workspace">
-      <Link className="button quiet" to="/hire/hiring">
+      <Link className="button quiet" to={`/hire/hiring?status=${row.status}`}>
         ← Найм
       </Link>
       <h1>Редактор предложения</h1>
