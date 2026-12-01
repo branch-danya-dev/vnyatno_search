@@ -466,12 +466,20 @@ def test_upgrade_preserves_m9_and_older_rows(schema):
         ]
         conn.execute("INSERT INTO favorites(owner_id,mode,resume_id) VALUES(101,'hire',%s)", (rid,))
 
+        tables = ("participant_accounts", "resumes", "favorites")
+        columns = {}
+        for table in tables:
+            description = conn.execute(
+                sql.SQL("SELECT * FROM {} LIMIT 0").format(sql.Identifier(table))
+            ).description
+            columns[table] = sql.SQL(",").join(sql.Identifier(c.name) for c in description)
+
         def snapshot():
             return [
                 conn.execute(
-                    sql.SQL("SELECT * FROM {} ORDER BY 1").format(sql.Identifier(t))
+                    sql.SQL("SELECT {} FROM {} ORDER BY 1").format(columns[t], sql.Identifier(t))
                 ).fetchall()
-                for t in ("participant_accounts", "resumes", "favorites")
+                for t in tables
             ]
 
         before = snapshot()

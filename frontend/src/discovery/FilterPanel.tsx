@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useRead } from "../interaction/model";
 import { useTelegramBack } from "../telegram/useTelegramBack";
 import { type Catalog, type Filters, fields, invalid, normalize } from "./filters";
 export function FilterPanel({
@@ -16,6 +17,9 @@ export function FilterPanel({
 }) {
   const [values, set] = useState(initial),
     [error, fail] = useState("");
+  const sources = useRead<{ code: string; name: string }[]>(
+    catalog === "offers" ? "/api/v1/vacancy-sources" : null,
+  );
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
@@ -42,6 +46,12 @@ export function FilterPanel({
         </div>
         <div className="discovery-filter-grid">
           {fields(catalog, tab, values).map(({ key, label, options, type }) => {
+            if (key === "origin")
+              options = {
+                internal: "Только во внятно",
+                external: "Внешние вакансии",
+                ...Object.fromEntries((sources.data || []).map((x) => [x.code, x.name])),
+              };
             const update = (v: string) => {
               set((prev) => ({ ...prev, [key]: key === "currency" ? v.toUpperCase() : v }));
               fail("");
@@ -56,7 +66,11 @@ export function FilterPanel({
                     value={values[key] || (key === "sort" ? "relevance" : "")}
                     onChange={(e) => update(e.target.value)}
                   >
-                    {key !== "sort" && <option value="">Любой вариант</option>}
+                    {key !== "sort" && (
+                      <option value="">
+                        {key === "origin" ? "Все предложения" : "Любой вариант"}
+                      </option>
+                    )}
                     {Object.entries(options).map(([v, name]) => (
                       <option key={v} value={v}>
                         {name}

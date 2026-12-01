@@ -15,7 +15,7 @@ import { lastPath } from "../navigation/history";
 import type { Mode } from "../navigation/sections";
 import { Icon } from "../ui/Icon";
 
-export type Kind = "offer" | "resume" | "portfolio_case";
+export type Kind = "external" | "offer" | "resume" | "portfolio_case";
 type Target = { kind: Kind; id: string };
 type Mark = { saved: boolean | null; busy: boolean; error: string };
 type Slot = {

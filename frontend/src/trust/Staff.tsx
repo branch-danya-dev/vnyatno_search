@@ -49,6 +49,7 @@ export function Staff() {
   const read = tab === "limits" ? limits : tab === "audit" ? audit : queue;
   return (
     <Frame heading="Пространство модерации">
+      {read.data && <Link to="/trust/staff/sources">Источники вакансий</Link>}
       <fieldset className="filter-tabs" aria-label="Раздел модерации">
         {(Object.keys(tabs) as (keyof typeof tabs)[]).map((k) => (
           <button
@@ -256,7 +257,7 @@ function Actions({ row, refresh }: { row?: Detail; refresh: () => void }) {
             await request?.(
               base + "/measures",
               json("POST", {
-                kind,
+                kind: row.target_kind === "external" ? "hide" : kind,
                 reason,
                 version: row.revision,
                 ends_at: end ? new Date(end).toISOString() : null,
@@ -267,16 +268,23 @@ function Actions({ row, refresh }: { row?: Detail; refresh: () => void }) {
         >
           <label>
             Мера
-            <select aria-label="Мера" value={kind} onChange={(e) => measure(e.target.value)}>
-              {[
-                "warning",
-                "hide",
-                "publication",
-                "applications",
-                "invitations",
-                "suspend_team",
-                "account",
-              ].map((k) => (
+            <select
+              aria-label="Мера"
+              value={row.target_kind === "external" ? "hide" : kind}
+              onChange={(e) => measure(e.target.value)}
+            >
+              {(row.target_kind === "external"
+                ? ["hide"]
+                : [
+                    "warning",
+                    "hide",
+                    "publication",
+                    "applications",
+                    "invitations",
+                    "suspend_team",
+                    "account",
+                  ]
+              ).map((k) => (
                 <option key={k} value={k}>
                   {title(k)}
                 </option>
@@ -295,6 +303,17 @@ function Actions({ row, refresh }: { row?: Detail; refresh: () => void }) {
           </label>
         </Write>
       )}
+      {row.target_kind === "external" &&
+        row.category === "rights" &&
+        row.status === "confirmed" && (
+          <Write
+            label="Удалить по требованию правообладателя"
+            run={async () => {
+              await request?.(base + "/remove-external", json("POST", { reason }));
+              after();
+            }}
+          />
+        )}
       {row.measures?.map((l) => (
         <LimitCard key={l.id} row={l}>
           {!l.cancelled_at && (

@@ -13,6 +13,7 @@ import { Icon } from "../ui/Icon";
 import { root, useFavorites } from "./store";
 
 type Saved = { id: string; saved_at: string } & (
+  | { kind: "external"; item: OfferHit | null }
   | { kind: "offer"; item: (OfferHit & { expires_at: string | null; can_apply: boolean }) | null }
   | { kind: "resume"; item: ResumeHit | null }
   | { kind: "portfolio_case"; item: Entry | null }
@@ -72,11 +73,13 @@ function Row({ row, mode }: { row: Saved; mode: Mode }) {
       </article>
     );
   if (row.kind === "portfolio_case") return <Card row={row.item} mode={mode} control={remove} />;
-  const path = (row.kind === "offer" ? "/offers/" : "/resumes/") + row.item.id;
+  const path =
+    (row.kind === "external" ? "/external/" : row.kind === "offer" ? "/offers/" : "/resumes/") +
+    row.item.id;
   return (
     <article className="record-card saved-card">
       <Link className="discovery-item" state={{ favoriteMode: mode }} to={path}>
-        {row.kind === "offer" ? <OfferCard row={row.item} /> : <ResumeCard row={row.item} />}
+        {row.kind !== "resume" ? <OfferCard row={row.item} /> : <ResumeCard row={row.item} />}
       </Link>
       {remove}
       {row.kind === "offer" && row.item.can_apply && (

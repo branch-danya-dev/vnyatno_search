@@ -30,7 +30,11 @@ def offer_conditions(q: OfferQuery):
     elif q.origin == "external":
         clauses.append("external_source IS NOT NULL")
     elif q.origin:
-        clauses.append("external_source=%(origin)s")
+        clauses.append(
+            "(external_source=%(origin)s OR (group_key IS NOT NULL AND EXISTS("
+            "SELECT 1 FROM available_external alt WHERE alt.group_key=catalog_offers.group_key "
+            "AND alt.source=%(origin)s)))"
+        )
     if q.q:
         # Either all words occur in the offer, or the team contributes at least one.
         clauses.append("""

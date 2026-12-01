@@ -510,6 +510,14 @@ def measure(owner, rid, body):
         row = update(conn, row, row["status"])
         if target_kind == "external":
             conn.execute(
+                """INSERT INTO external_limit_listings
+                SELECT %s,v.source,encode(sha256(convert_to(v.external_id,'UTF8')),'hex')
+                FROM external_vacancies v WHERE v.group_key=(SELECT group_key FROM
+external_vacancies WHERE id=%s)
+                ON CONFLICT DO NOTHING""",
+                (result["id"], target),
+            )
+            conn.execute(
                 "INSERT INTO external_limit_groups SELECT %s,group_key FROM "
                 "external_vacancies WHERE id=%s",
                 (result["id"], target),

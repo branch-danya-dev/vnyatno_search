@@ -1,3 +1,4 @@
+import { ExternalVacancy, SourcesAdmin } from "./aggregation/Views";
 import { FavoriteProvider } from "./favorites/store";
 import { TrustHome } from "./trust/Member";
 import { RequestDetail, Staff } from "./trust/Staff";
@@ -42,6 +43,8 @@ const router = createBrowserRouter([
             <Routes>
               <Route path="/trust" element={<TrustHome />} />
               <Route path="/trust/requests/:rid" element={<RequestDetail />} />
+              <Route path="/external/:vid" element={<ExternalVacancy />} />
+              <Route path="/trust/staff/sources" element={<SourcesAdmin />} />
               <Route path="/trust/staff" element={<Staff />} />
               <Route path="/trust/staff/:rid" element={<RequestDetail staff />} />
               {(["work", "hire"] as const).flatMap((mode) =>

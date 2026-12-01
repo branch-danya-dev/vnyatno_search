@@ -136,6 +136,8 @@ def takedown(rid: UUID, owner: Member, body: Reason):
             or case["status"] != "confirmed"
         ):
             raise service.conflict()
+        # Rare rights removals serialize with every source batch, including alias creation.
+        conn.execute("SELECT code FROM vacancy_sources ORDER BY code FOR UPDATE").fetchall()
         rows = conn.execute(
             "SELECT id,source,external_id FROM external_vacancies WHERE group_key="
             "(SELECT group_key FROM external_vacancies WHERE id=%s) ORDER BY id FOR UPDATE",

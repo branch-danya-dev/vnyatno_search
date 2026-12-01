@@ -27,13 +27,15 @@ CREATE INDEX vacancy_runs_history ON vacancy_runs(source,id DESC);
 CREATE TABLE external_vacancies (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), source text NOT NULL REFERENCES vacancy_sources,
  external_id text NOT NULL, employer text NOT NULL, fields jsonb NOT NULL, url text NOT NULL, apply_url text,
- group_key text NOT NULL, original boolean NOT NULL DEFAULT false, published_at timestamptz,
+ group_key text NOT NULL, has_peers boolean NOT NULL DEFAULT false, original boolean NOT NULL DEFAULT false, published_at timestamptz,
  first_seen timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
  checked_at timestamptz NOT NULL DEFAULT now(), valid_until timestamptz NOT NULL, deadline timestamptz,
  state text NOT NULL CHECK(state IN ('active','stale','expired','removed')),
  seen_run bigint REFERENCES vacancy_runs ON DELETE SET NULL, UNIQUE(source,external_id)
 );
+CREATE INDEX external_all_groups ON external_vacancies(group_key);
 CREATE INDEX external_group ON external_vacancies(group_key,original DESC,first_seen,id) WHERE state='active';
+CREATE INDEX external_sync_run ON external_vacancies(seen_run);
 CREATE INDEX external_recent ON external_vacancies(coalesce(published_at,first_seen) DESC,id DESC) WHERE state='active';
 CREATE INDEX external_source_state ON external_vacancies(source,state,valid_until);
 CREATE INDEX external_document ON external_vacancies USING gin ((offer_document(fields) || discovery_vector(employer))) WHERE state='active';
@@ -51,20 +53,26 @@ CREATE TABLE external_limit_groups (
  limit_id uuid REFERENCES trust_limits, group_key text NOT NULL, PRIMARY KEY(limit_id,group_key)
 );
 CREATE INDEX external_limit_key ON external_limit_groups(group_key);
+CREATE TABLE external_limit_listings (
+ limit_id uuid REFERENCES trust_limits,source text REFERENCES vacancy_sources,external_key text NOT NULL,
+ PRIMARY KEY(source,external_key,limit_id)
+);
 CREATE VIEW available_external AS SELECT v.* FROM external_vacancies v JOIN vacancy_sources s ON s.code=v.source
  WHERE s.permission='confirmed' AND s.status IN ('active','error') AND v.state='active'
  AND v.valid_until>statement_timestamp() AND (v.deadline IS NULL OR v.deadline>statement_timestamp())
  AND NOT EXISTS(SELECT 1 FROM trust_hidden h WHERE h.target_kind='external' AND h.target=v.id)
+ AND NOT EXISTS(SELECT 1 FROM external_limit_listings b JOIN trust_active_limits l ON l.id=b.limit_id
+                WHERE b.source=v.source AND b.external_key=encode(sha256(convert_to(v.external_id,'UTF8')),'hex'))
  AND NOT EXISTS(SELECT 1 FROM external_limit_groups g JOIN trust_active_limits l ON l.id=g.limit_id
                 WHERE g.group_key=v.group_key);
-CREATE VIEW external_catalog AS SELECT e.* FROM available_external e WHERE NOT EXISTS(
+CREATE VIEW external_catalog AS SELECT e.* FROM available_external e WHERE NOT e.has_peers OR NOT EXISTS(
  SELECT 1 FROM available_external d WHERE d.group_key=e.group_key AND d.id<>e.id
  AND ((NOT d.original),d.first_seen,d.id)<((NOT e.original),e.first_seen,e.id));
 CREATE VIEW catalog_offers AS
  SELECT a.id,a.team_id,a.team_name,a.kind,a.published_at,a.published_at AS sort_date,a.fields,a.search_doc,a.team_doc,
- NULL::text AS external_source,NULL::text AS source_name FROM active_offers a
+ NULL::text AS external_source,NULL::text AS source_name,NULL::text AS group_key FROM active_offers a
  UNION ALL SELECT e.id,NULL::uuid,e.employer,'job',e.published_at,coalesce(e.published_at,e.first_seen),e.fields,
- offer_document(e.fields),discovery_vector(e.employer),e.source,s.name FROM external_catalog e JOIN vacancy_sources s ON e.source=s.code;
+ offer_document(e.fields),discovery_vector(e.employer),e.source,s.name,e.group_key FROM external_catalog e JOIN vacancy_sources s ON e.source=s.code;
 ALTER TABLE favorites ADD COLUMN external_id uuid REFERENCES external_vacancies ON DELETE CASCADE,
  DROP CONSTRAINT favorites_check, DROP COLUMN entity_type, DROP COLUMN target_id;
 ALTER TABLE favorites ADD COLUMN entity_type text GENERATED ALWAYS AS

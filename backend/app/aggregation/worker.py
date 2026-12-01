@@ -54,6 +54,13 @@ def apply_page(conn, source, run, records):
     counts = conn.execute(
         UPSERT, dict(source=source["code"], ttl=source["ttl_hours"], run=run, batch=Jsonb(live))
     ).fetchone()
+    if live:
+        conn.execute(
+            """UPDATE external_vacancies SET has_peers=true
+            WHERE NOT has_peers AND group_key IN (SELECT group_key FROM external_vacancies
+            WHERE group_key=ANY(%s) AND state='active' GROUP BY group_key HAVING count(*)>1)""",
+            ([r["group"] for r in live],),
+        )
     counts["closed"] = conn.execute(
         "UPDATE external_vacancies SET "
         "state='removed',checked_at=now(),updated_at=now(),seen_run=%s "
