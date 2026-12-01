@@ -76,6 +76,15 @@ jobs:
           echo "PGPASSWORD=$password" >> "$GITHUB_ENV"
           echo "PROFILE_TEST_DATABASE=1" >> "$GITHUB_ENV"
       - run: uv sync --locked
+      - name: Measure discovery queries on an isolated PostgreSQL schema
+        if: matrix.component == 'backend'
+        run: PYTHONPATH=. uv run --locked python tests/discovery_benchmark.py
+      - uses: actions/upload-artifact@v7.0.2
+        if: matrix.component == 'backend'
+        with:
+          name: m6-discovery-plans
+          path: backend/test-results/discovery-plans.json
+          if-no-files-found: error
       - run: uv run --locked ruff format --diff .
       - run: uv run --locked ruff check .
       - run: uv run --locked pytest -q
