@@ -107,6 +107,10 @@ export async function exerciseInteractions(candidate, employer, origin, launch) 
   await link(candidate, "Дизайнер прототипа").waitFor();
   await shot(candidate, "05-candidate-inbox");
   await link(candidate, "Открыть взаимодействие").click();
+  await candidate.getByText("Условия на момент отправки", { exact: true }).click();
+  await heading(candidate, "Результат проекта").waitFor();
+  const terms = candidate.locator("details[open] .record-preview .record-fields strong");
+  assert.ok((await terms.innerText()).trim().length > 0);
   assert.equal(await button(candidate, "Принять приглашение").isEnabled(), false);
   await candidate.getByRole("checkbox", { name: /Передать эту версию/ }).check();
   await button(candidate, "Принять приглашение").click();

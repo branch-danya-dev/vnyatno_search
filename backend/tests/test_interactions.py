@@ -254,6 +254,43 @@ async def test_crossed_requests_and_lifecycle(client, actors):
 
 
 @pytest.mark.anyio
+async def test_multiple_resumes_invitations_and_team_scope(client, actors):
+    (candidate, employer, outsider), d = actors
+    result = await client.get(ROOT + "/options?offer_id=" + d["offer_id"], headers=candidate)
+    assert {r["id"] for r in result.json()["resumes"]} == {d["resume_id"], d["public"]}
+    result = await client.get(ROOT + "/options?resume_id=" + d["public"], headers=employer)
+    assert result.status_code == 200, result.text
+    assert {r["id"] for r in result.json()["offers"]} == {d["offer_id"], d["second"]}
+    first = await client.post(ROOT, json=creation(d, resume_id=d["public"]), headers=candidate)
+    second = await client.post(
+        ROOT,
+        json=creation(d, "invitation", team_id=d["other"], offer_id=d["second"]),
+        headers=employer,
+    )
+    one, two = first.json()["id"], second.json()["id"]
+    row = (await client.get(ROOT + "/" + one, headers=employer)).json()
+    assert row["resume"]["id"] == d["public"]
+    route = "/api/v1/me/teams/{}/offers/{}/interactions"
+    for tid, oid, iid in [(d["team_id"], d["offer_id"], one), (d["other"], d["second"], two)]:
+        rows = await client.get(route.format(tid, oid), headers=employer)
+        assert [x["id"] for x in rows.json()["items"]] == [iid]
+        assert (await client.get(route.format(tid, oid), headers=outsider)).status_code == 404
+    page = "/api/v1/me/interactions?size=1&page="
+    pages = [(await client.get(page + str(n), headers=candidate)).json() for n in (1, 2)]
+    assert all(p["total"] == 2 for p in pages)
+    assert {p["items"][0]["id"] for p in pages} == {one, two}
+    action = ROOT + "/" + two + "/actions"
+    assert (
+        await client.post(action, headers=candidate, json={"action": "decline", "version": 1})
+    ).status_code == 200
+    assert (
+        await client.post(action, headers=candidate, json={"action": "accept", "version": 2})
+    ).status_code == 409
+    row = (await client.get(ROOT + "/" + two, headers=employer)).json()
+    assert row["status"] == "declined" and row["resume"] is None and not row["contacts"]
+
+
+@pytest.mark.anyio
 async def test_deadline_decline_and_send_limit(client, actors):
     (c, e, _), d = actors
     with psycopg.connect() as conn:

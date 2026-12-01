@@ -191,6 +191,15 @@ export function Inbox({ team = false }: { team?: boolean }) {
                   {r.direction === "application" ? "Отклик" : "Приглашение"} · {date(r.created_at)}
                 </p>
                 <Status r={r} />
+                {!team && r.actions.length > 0 && (
+                  <p>
+                    {r.direction === "invitation" && r.status === "pending"
+                      ? "Ожидается ваш ответ"
+                      : "Доступные действия"}
+                    {" · "}
+                    {r.actions.map((a) => actionLabel(a, r)).join(" · ")}
+                  </p>
+                )}
                 {!!r.unread && <p>Новые события: {r.unread}</p>}
                 <div className="record-actions">
                   <Link className="button outline" to={`/interactions/${r.id}`}>
