@@ -53,6 +53,13 @@ def apply_page(conn, source, run, records):
     keyed = {r["key"]: r for r in records}
     closed = [r["key"] for r in keyed.values() if r["closed"]]
     live = [{k: json_date(v) for k, v in r.items()} for r in keyed.values() if not r["closed"]]
+    shared = sorted({r["group"] for r in live if r.get("shared")})
+    if shared:
+        conn.execute(
+            """SELECT pg_advisory_xact_lock(hashtextextended(g,1102))
+            FROM (SELECT unnest(%s::text[]) AS g ORDER BY g) ordered""",
+            (shared,),
+        ).fetchall()
     counts = conn.execute(
         UPSERT, dict(source=source["code"], ttl=source["ttl_hours"], run=run, batch=Jsonb(live))
     ).fetchone()
@@ -155,7 +162,14 @@ def sync(conn, code, mode):
             )
             if not isinstance(page.rows, list) or len(page.rows) > 1000 or cursor >= 100000:
                 raise SourceError("page_limit")
-            rows = [normalize(row, code, source["domains"]) for row in page.rows]
+            rows = []
+            for record in page.rows:
+                try:
+                    rows.append(normalize(record, code, source["domains"]))
+                except SourceError:
+                    continue
+            invalid = len(page.rows) - len(rows)
+            run["invalid"] += invalid
             with conn.transaction():
                 current = conn.execute(
                     "SELECT status,permission FROM vacancy_sources WHERE code=%s FOR UPDATE",
@@ -174,7 +188,7 @@ def sync(conn, code, mode):
                     )
                     return False
                 counts = apply_page(conn, source, run["id"], rows)
-                if not page.more and run["mode"] == "full":
+                if not page.more and run["mode"] == "full" and not run["invalid"]:
                     counts["closed"] += conn.execute(
                         "UPDATE external_vacancies SET state='stale',updated_at=now() "
                         "WHERE source=%s AND state='active' AND seen_run IS DISTINCT FROM %s",
@@ -184,9 +198,30 @@ def sync(conn, code, mode):
                     "UPDATE vacancy_runs SET "
                     "cursor=cursor+1,inserted=inserted+%(inserted)s,updated=updated+%(updated)s,"
                     "duplicates=duplicates+%(duplicates)s,closed=closed+%(closed)s,"
-                    "seen=seen+%(seen)s,page_cursor=%(token)s WHERE id=%(rid)s",
-                    counts | {"seen": len(rows), "rid": run["id"], "token": page.next_cursor},
+                    "seen=seen+%(seen)s,invalid=invalid+%(invalid)s,page_cursor=%(token)s "
+                    "WHERE id=%(rid)s",
+                    counts
+                    | {
+                        "seen": len(page.rows),
+                        "invalid": invalid,
+                        "rid": run["id"],
+                        "token": page.next_cursor,
+                    },
                 )
+                if not page.more and run["invalid"]:
+                    conn.execute(
+                        "UPDATE vacancy_runs SET "
+                        "state='failed',ended_at=now(),error='invalid_records' WHERE id=%s",
+                        (run["id"],),
+                    )
+                    conn.execute(
+                        "UPDATE vacancy_sources SET "
+                        "status='error',failure='invalid_records',"
+                        "retry_at=now()+interval '1 minute',next_due=now()+"
+                        "make_interval(hours=>interval_hours) WHERE code=%s",
+                        (code,),
+                    )
+                    return False
                 if not page.more:
                     conn.execute(
                         "UPDATE vacancy_runs SET state='ok',ended_at=now() WHERE id=%s",

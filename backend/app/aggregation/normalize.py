@@ -171,6 +171,7 @@ def normalize(row, source, hosts):
         "url": url,
         "apply": apply,
         "group": digest(identity),
+        "shared": identity[0] != "listing",
         "original": bool(row.get("original")),
         "published": timestamp(row.get("published")),
         "deadline": timestamp(row.get("deadline")),

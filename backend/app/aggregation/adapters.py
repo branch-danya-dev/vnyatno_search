@@ -38,16 +38,19 @@ def trudvsem(source, cursor, mode, watermark):
             raise ValueError()
         rows = []
         for item in vacancies:
-            v = item["vacancy"]
+            v = item.get("vacancy", {}) if isinstance(item, dict) else {}
+            if not isinstance(v, dict):
+                rows.append({})
+                continue
             # Import factual fields only. Drop contacts and third-party descriptions.
-            url = v["vac_url"]
+            url = v.get("vac_url") or ""
             if url.startswith("http://trudvsem.ru/"):
                 url = "https://" + url[7:]
             rows.append(
                 {
-                    "id": v["id"],
-                    "title": v["job-name"],
-                    "employer": v["company"]["name"],
+                    "id": v.get("id"),
+                    "title": v.get("job-name"),
+                    "employer": (v.get("company") or {}).get("name"),
                     "url": url,
                     "canonical": url,
                     "location": (v.get("region") or {}).get("name"),
@@ -100,14 +103,17 @@ def jobicy(source, cursor, mode, token):
             raise ValueError()
         rows = []
         for j in jobs:
+            if not isinstance(j, dict):
+                rows.append({})
+                continue
             types = j.get("jobTypeSlugs") or []
             rows.append(
                 {
-                    "id": j["id"],
-                    "title": j["jobTitle"],
-                    "employer": j["companyName"],
-                    "url": j["url"],
-                    "canonical": j["url"],
+                    "id": j.get("id"),
+                    "title": j.get("jobTitle"),
+                    "employer": j.get("companyName"),
+                    "url": j.get("url"),
+                    "canonical": j.get("url"),
                     "brief": j.get("jobExcerpt"),
                     "location": j.get("jobGeo"),
                     "direction": ", ".join(j.get("jobIndustry") or []),

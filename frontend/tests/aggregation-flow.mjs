@@ -76,9 +76,11 @@ export async function exerciseAggregation(browser, viewer, origin, ca, adminData
   await viewer.goto(origin + "/work/feed");
   await viewer.getByRole("button", { name: "Работа", exact: true }).click();
   const search = viewer.getByRole("searchbox").first();
-  await search.fill(title);
+  await search.fill("Аналитик");
+  await viewer.getByRole("heading", { name: "Аналитик смены", exact: true }).waitFor();
   await viewer.getByRole("heading", { name: title, exact: true }).waitFor();
-  await viewer.screenshot({ path: shots + "/01-feed.png" });
+  await viewer.screenshot({ path: shots + "/01-feed.png", fullPage: true });
+  await search.fill(title);
   await viewer.getByRole("heading", { name: title, exact: true }).click();
   await viewer.waitForURL("**/external/" + first.id);
   const outbound = viewer.getByRole("link", { name: "К вакансии", exact: true });

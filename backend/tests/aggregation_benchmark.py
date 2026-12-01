@@ -110,7 +110,9 @@ def measure(conn):
             for revision, label in enumerate(("import", "update")):
                 begin = time.perf_counter()
                 for lo in range(0, n, 500):
-                    apply_page(conn, source, run, list(records(lo, min(n, lo + 500), revision)))
+                    batch = list(records(lo, min(n, lo + 500), revision))
+                    with conn.transaction():
+                        apply_page(conn, source, run, batch)
                 seconds = time.perf_counter() - begin
                 result[label + "_s"] = round(seconds, 2)
                 result[label + "_per_s"] = round(n / seconds)

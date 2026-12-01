@@ -93,6 +93,7 @@ type Run = {
   duplicates: number;
   closed: number;
   seen: number;
+  invalid: number;
   error: string | null;
 };
 type Source = {
@@ -225,7 +226,8 @@ function Counts({ run: r }: { run: Run }) {
   return (
     <p>
       Запуск №{r.id} · {labels[r.state]}. Новых {r.inserted}, обновлено {r.updated}, дублей{" "}
-      {r.duplicates}, закрыто {r.closed}.{r.error && " " + r.error}
+      {r.duplicates}, закрыто {r.closed}.{r.invalid > 0 && " Пропущено строк: " + r.invalid + "."}{" "}
+      {r.error && " " + r.error}
     </p>
   );
 }

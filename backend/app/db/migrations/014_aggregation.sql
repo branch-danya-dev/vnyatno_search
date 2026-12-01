@@ -24,7 +24,7 @@ CREATE TABLE vacancy_runs (
  mode text NOT NULL DEFAULT 'full' CHECK(mode IN ('full','delta','sample')),
  cursor integer NOT NULL DEFAULT 0, watermark text, page_cursor text, started_at timestamptz DEFAULT now(), ended_at timestamptz,
  inserted integer DEFAULT 0, updated integer DEFAULT 0, duplicates integer DEFAULT 0, closed integer DEFAULT 0,
- seen integer DEFAULT 0, error text
+ seen integer DEFAULT 0, invalid integer NOT NULL DEFAULT 0, error text
 );
 CREATE UNIQUE INDEX vacancy_run_inflight ON vacancy_runs(source) WHERE state IN ('queued','running');
 CREATE INDEX vacancy_runs_history ON vacancy_runs(source,id DESC);

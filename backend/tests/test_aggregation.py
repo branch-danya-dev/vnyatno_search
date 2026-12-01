@@ -1,5 +1,7 @@
 import json
 import socket
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 
 import psycopg
 import pytest
@@ -8,7 +10,7 @@ from test_trust import schema as schema
 
 from app.account.models import TelegramUser
 from app.account.repository import start_session
-from app.aggregation import network
+from app.aggregation import adapters, network
 from app.aggregation.normalize import normalize
 from app.aggregation.partner import Feed, parse
 from app.aggregation.worker import maintain, process
@@ -73,6 +75,71 @@ def test_normalization_and_reviewed_formats(monkeypatch):
         network.fetch(URL, [HOST])
 
 
+def test_api_adapters_use_reviewed_schemas_and_opaque_tokens(monkeypatch):
+    visits = []
+
+    def page(url, hosts):
+        visits.append(url)
+        if hosts == ["opendata.trudvsem.ru"]:
+            return {
+                "status": "200",
+                "meta": {"total": 150},
+                "results": {
+                    "vacancies": [
+                        {
+                            "vacancy": {
+                                "id": "a",
+                                "job-name": "Специалист",
+                                "company": {"name": "Организация"},
+                                "vac_url": "https://trudvsem.ru/v/a",
+                                "salary_min": 0,
+                                "salary_max": 0,
+                                "contact_list": [{"unused": "private"}],
+                            }
+                        }
+                    ]
+                },
+            }
+        return {
+            "success": True,
+            "jobs": [
+                {
+                    "id": 123,
+                    "jobTitle": "Role",
+                    "companyName": "Company",
+                    "url": "https://jobicy.com/jobs/123",
+                    "jobGeo": "Only Canada",
+                    "jobTypeSlugs": ["full-time"],
+                    "salaryMin": 100,
+                    "salaryPeriod": "yearly",
+                    "pubDate": "2026-01-03T08:00:00Z",
+                }
+            ],
+            "jobCount": 1,
+            "hasMore": True,
+            "nextCursor": "next token",
+        }
+
+    monkeypatch.setattr(adapters, "fetch", page)
+    russian = adapters.trudvsem("trudvsem", 0, "full", None)
+    assert (
+        russian.more
+        and "contact_list" not in russian.rows[0]
+        and russian.rows[0]["minimum"] is None
+    )
+    international = adapters.jobicy("jobicy", 1, "full", "previous token")
+    assert (
+        international.more
+        and international.next_cursor == "next token"
+        and "cursor=previous+token" in visits[-1]
+    )
+    result = normalize(international.rows[0], "jobicy", ["jobicy.com"])
+    assert (
+        result["fields"]["location"] == "Only Canada"
+        and result["fields"]["salary"]["unit"] == "год"
+    )
+
+
 @pytest.fixture
 def feed_db(schema, monkeypatch, tmp_path):
     migrate()
@@ -92,6 +159,24 @@ def feed_db(schema, monkeypatch, tmp_path):
                 (code, code, URL, [HOST]),
             )
         yield conn, write
+
+
+def test_parallel_publishers_converge_on_one_preferred_copy(feed_db):
+    conn, write = feed_db
+    gate = Barrier(2)
+    for code in ("fixture-a", "fixture-b"):
+        write(code, [[raw(code, canonical=URL + "original", original=code == "fixture-b")]])
+
+    def load(code):
+        with psycopg.connect(autocommit=True, row_factory=dict_row) as worker:
+            gate.wait(timeout=10)
+            return process(worker, code, "full")
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert all(pool.map(load, ("fixture-a", "fixture-b")))
+    assert conn.execute("SELECT source FROM external_catalog").fetchall() == [
+        {"source": "fixture-b"}
+    ]
 
 
 def test_partial_delta_expiry_lock_and_restart(feed_db):
