@@ -1,5 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from uuid import uuid4
 
 import psycopg
@@ -277,3 +278,46 @@ def test_trust_distinguishes_read_response_and_formal_decision(people):
     with psycopg.connect(row_factory=dict_row) as conn:
         stats = employer(conn, d["team_id"])
         assert stats["missed_pct"] == stats["decision_pct"] == stats["processed_pct"] == 100
+
+
+def test_migration_preserves_over_capacity_legacy_work(schema):
+    migrations = Path(__file__).parents[1] / "app" / "db" / "migrations"
+    with psycopg.connect() as conn:
+        conn.execute("CREATE TABLE schema_migrations(version text PRIMARY KEY)")
+        for script in sorted(migrations.glob("*.sql")):
+            if script.name >= "019_":
+                break
+            conn.execute(script.read_text(encoding="utf-8"))
+            conn.execute("INSERT INTO schema_migrations VALUES(%s)", (script.stem,))
+    _, d = seed.__wrapped__([9201, 9202])
+    with psycopg.connect() as conn:
+        conn.execute(
+            "WITH legacy_offers AS (INSERT INTO offers(team_id,kind,status,data) "
+            "SELECT %s,'job','draft','{}' FROM generate_series(1,11) RETURNING id) "
+            "INSERT INTO interactions(candidate_id,employer_id,resume_id,offer_id,team_id,"
+            "direction,offer_snapshot,resume_snapshot,resume_title,created_at) "
+            "SELECT 9201,9202,%s,id,%s,'application',jsonb_build_object('offer',id),"
+            "jsonb_build_object('revision',1),'Историческое резюме',now()-interval '8 days' "
+            "FROM legacy_offers",
+            (d["team_id"], d["resume_id"], d["team_id"]),
+        )
+        snapshot = (
+            "SELECT id,version,status,offer_snapshot,resume_snapshot FROM interactions ORDER BY id"
+        )
+        before = conn.execute(snapshot).fetchall()
+    migrate()
+    migrate()
+    with psycopg.connect() as conn:
+        assert len(before) == 11 and conn.execute(snapshot).fetchall() == before
+        key = "t:" + d["team_id"]
+        hidden = "SELECT count(*) FROM communication_unavailable WHERE scope=%s"
+        assert conn.execute(hidden, (key,)).fetchone()[0] == 1
+        assert conn.execute("SELECT count(*) FROM communication_occupied").fetchone()[0] == 11
+        assert conn.execute("SELECT count(*) FROM conversations").fetchone()[0] == 0
+        missed = conn.execute("SELECT count(*) FROM professional_work WHERE m7_missed IS NOT NULL")
+        assert missed.fetchone()[0] == 11
+        for index, row in enumerate(before[:2]):
+            conn.execute(
+                "UPDATE interactions SET status='declined',ended_at=now() WHERE id=%s", (row[0],)
+            )
+            assert conn.execute(hidden, (key,)).fetchone()[0] == int(index == 0)
