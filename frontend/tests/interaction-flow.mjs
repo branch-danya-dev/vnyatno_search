@@ -92,7 +92,10 @@ export async function exerciseInteractions(candidate, employer, origin, launch) 
   await link(employer, "Пригласить").click();
   const response = await choices;
   assert.equal(response.status(), 200, await response.text());
-  assert.ok((await response.json()).offers.some((o) => o.data.title === "Дизайнер прототипа"));
+  const available = await response.json();
+  assert.ok(available.offers.some((o) => o.data.title === "Дизайнер прототипа"));
+  const teamSelect = employer.getByRole("combobox", { name: "Команда", exact: true });
+  assert.equal(await teamSelect.inputValue(), available.active_team);
   await employer
     .getByLabel("Предложение", { exact: true })
     .selectOption({ label: "Дизайнер прототипа" });

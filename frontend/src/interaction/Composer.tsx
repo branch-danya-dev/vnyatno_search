@@ -23,6 +23,7 @@ type Options = {
   offer?: Snapshot;
   resumes?: Choice[];
   offers?: Snapshot[];
+  teams?: { id: string; name: string | null }[];
   active_team?: string | null;
   resume_revision?: number;
 };
@@ -79,12 +80,12 @@ export function Composer({ apply }: { apply: boolean }) {
     [showPreview, preview] = useState(false);
   const send = useSubmit(),
     key = useRef({ payload: "", id: "" });
-  const teams = new Map((data?.offers ?? []).map((o) => [o.team_id, o.team_name]));
+  const teams = new Map((data?.teams ?? []).map((t) => [t.id, t.name || "Команда без названия"]));
   const tid = teams.has(team)
     ? team
     : teams.has(data?.active_team ?? "")
       ? data?.active_team
-      : [...teams.keys()][0];
+      : (data?.offers?.[0]?.team_id ?? [...teams.keys()][0]);
   const options = (data?.offers ?? []).filter((o) => o.team_id === tid);
   const chosen = apply ? data?.offer : (options.find((o) => o.id === offer) ?? options[0]);
   const cv = data?.resumes?.find((r) => r.id === resume) ?? data?.resumes?.[0];
@@ -132,6 +133,25 @@ export function Composer({ apply }: { apply: boolean }) {
           <p>Это ваша публикация.</p>
         ) : (
           <>
+            {!apply && teams.size > 0 && (
+              <label className="record-field">
+                Команда
+                <select
+                  aria-label="Команда"
+                  value={tid ?? ""}
+                  onChange={(e) => {
+                    setTeam(e.target.value);
+                    setOffer("");
+                  }}
+                >
+                  {[...teams].map(([id, name]) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             {apply && !cv ? (
               <>
                 <p>Для отклика заполните хотя бы одно резюме.</p>
@@ -149,7 +169,10 @@ export function Composer({ apply }: { apply: boolean }) {
               </>
             ) : !chosen ? (
               <>
-                <p>Для приглашения опубликуйте предложение от имени своей команды.</p>
+                <p>
+                  Для приглашения выберите команду с действующим предложением или опубликуйте
+                  предложение в «Найме».
+                </p>
                 <Link to="/hire/hiring">Открыть найм</Link>
               </>
             ) : (
@@ -196,23 +219,6 @@ export function Composer({ apply }: { apply: boolean }) {
                   </>
                 ) : (
                   <>
-                    <label className="record-field">
-                      Команда
-                      <select
-                        aria-label="Команда"
-                        value={tid ?? ""}
-                        onChange={(e) => {
-                          setTeam(e.target.value);
-                          setOffer("");
-                        }}
-                      >
-                        {[...teams].map(([id, name]) => (
-                          <option key={id} value={id}>
-                            {name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
                     <label className="record-field">
                       Предложение
                       <select

@@ -288,6 +288,19 @@ async def test_multiple_resumes_invitations_and_team_scope(client, actors):
     ).status_code == 409
     row = (await client.get(ROOT + "/" + two, headers=employer)).json()
     assert row["status"] == "declined" and row["resume"] is None and not row["contacts"]
+    with psycopg.connect() as conn:
+        conn.execute(
+            "INSERT INTO account_team_selection(owner_id,team_id) "
+            "SELECT owner_id,id FROM teams WHERE id=%s",
+            (d["other"],),
+        )
+        conn.execute("UPDATE offers SET status='paused' WHERE id=%s", (d["second"],))
+    options = (
+        await client.get(ROOT + "/options?resume_id=" + d["public"], headers=employer)
+    ).json()
+    assert options["active_team"] == d["other"]
+    assert {t["id"] for t in options["teams"]} == {d["team_id"], d["other"]}
+    assert {o["team_id"] for o in options["offers"]} == {d["team_id"]}
 
 
 @pytest.mark.anyio

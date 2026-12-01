@@ -92,14 +92,19 @@ def options(owner, oid=None, rid=None, availability_only=False):
         rows = conn.execute(
             OFFER + " AND t.owner_id=%s ORDER BY team_name,o.published_at DESC,o.id", (owner,)
         ).fetchall()
-        active = conn.execute(
-            "SELECT team_id FROM account_team_selection WHERE owner_id=%s", (owner,)
-        ).fetchone()
+        teams = conn.execute(
+            "SELECT t.id,t.data->>'name' AS name,s.team_id IS NOT NULL AS selected "
+            "FROM teams t LEFT JOIN account_team_selection s ON s.owner_id=t.owner_id "
+            "AND s.team_id=t.id WHERE t.owner_id=%s AND (t.status='published' "
+            "OR s.team_id IS NOT NULL) ORDER BY name,t.id",
+            (owner,),
+        ).fetchall()
         return {
             "own": False,
             "resume_revision": target["revision"],
             "offers": [offer_version(r) for r in rows],
-            "active_team": active and active["team_id"],
+            "teams": teams,
+            "active_team": next((t["id"] for t in teams if t["selected"]), None),
         }
 
 
