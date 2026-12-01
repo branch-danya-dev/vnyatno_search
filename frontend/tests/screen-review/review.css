@@ -98,3 +98,19 @@
     min-height: 40px;
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .sc-detail {
+    animation: sc-detail-in 160ms ease-out;
+  }
+  @keyframes sc-detail-in {
+    from {
+      opacity: 0.6;
+      transform: translateY(3px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}

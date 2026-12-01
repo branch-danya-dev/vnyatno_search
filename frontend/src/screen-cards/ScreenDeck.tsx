@@ -18,11 +18,13 @@ export function ScreenDeck({
   source,
   initial,
   remember,
+  href,
   open,
 }: {
   source: Source;
   initial: Position;
   remember: (p: Position) => void;
+  href: (r: ScreenRecord) => string;
   open: (r: ScreenRecord) => void;
 }) {
   const view = useRef<HTMLElement>(null),
@@ -308,6 +310,7 @@ export function ScreenDeck({
                   {r ? (
                     <ScreenCard
                       row={r}
+                      href={href(r)}
                       active={i === index}
                       busy={busy.has(r.id)}
                       open={() => open(r)}

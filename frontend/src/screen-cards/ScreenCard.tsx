@@ -80,6 +80,7 @@ export function CaseMedia({ media }: { media: NonNullable<ScreenRecord["media"]>
 }
 export function ScreenCard({
   row: r,
+  href,
   active,
   busy,
   mark,
@@ -87,6 +88,7 @@ export function ScreenCard({
   enter,
 }: {
   row: ScreenRecord;
+  href: string;
   active: boolean;
   busy: boolean;
   mark: () => void;
@@ -110,7 +112,7 @@ export function ScreenCard({
     <article className="sc-card" data-variant={variant} aria-labelledby={title}>
       <a
         className="sc-link"
-        href={"#" + detailPath(r)}
+        href={href}
         aria-labelledby={title}
         tabIndex={active ? 0 : -1}
         onClick={(e) => {

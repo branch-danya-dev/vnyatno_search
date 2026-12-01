@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium, expect } from "@playwright/test";
@@ -27,6 +27,22 @@ const ctx = await browser.newContext({
 });
 const page = await ctx.newPage(),
   cdp = await ctx.newCDPSession(page);
+await page.addInitScript(() => {
+  const webApp = {
+    initData: "",
+    platform: "android",
+    colorScheme: "light",
+    isVerticalSwipesEnabled: true,
+    isVersionAtLeast: () => true,
+    disableVerticalSwipes() {
+      this.isVerticalSwipesEnabled = false;
+    },
+    enableVerticalSwipes() {
+      this.isVerticalSwipesEnabled = true;
+    },
+  };
+  window.Telegram = { WebApp: webApp };
+});
 const problems = [],
   reads = [],
   writes = [];
@@ -99,6 +115,9 @@ async function capture(type, theme) {
 try {
   await page.goto(origin);
   await current("job");
+  await expect
+    .poll(() => page.evaluate(() => window.Telegram.WebApp.isVerticalSwipesEnabled))
+    .toBe(false);
   for (const theme of ["light", "dark"]) {
     if (theme === "dark") {
       await btn("Тёмная тема").click();
@@ -135,6 +154,9 @@ try {
   assert.equal(page.url(), start);
   await active.locator(".sc-arrow").click();
   await expect(page).toHaveURL(/#\/offers\/project$/);
+  await expect
+    .poll(() => page.evaluate(() => window.Telegram.WebApp.isVerticalSwipesEnabled))
+    .toBe(true);
   await btn("← Назад").click();
   await current("project");
   await expect(mark).toHaveAttribute("aria-pressed", "true");
@@ -214,6 +236,20 @@ try {
   await expect
     .poll(() => page.locator(".sc-app").evaluate((e) => e.getBoundingClientRect().height))
     .toBe(560);
+  const portrait = await active.locator(".sc-media img").evaluate(async (img) => {
+    const before = img.closest("article").getBoundingClientRect().height,
+      original = img.src;
+    img.src =
+      'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="160" height="800"><rect width="160" height="800" fill="gray"/></svg>';
+    await img.decode();
+    const after = img.closest("article").getBoundingClientRect().height;
+    const fit = getComputedStyle(img).objectFit;
+    img.src = original;
+    await img.decode();
+    return { before, after, fit };
+  });
+  assert.equal(portrait.before, portrait.after);
+  assert.equal(portrait.fit, "contain");
   if (fixture) {
     await active.getByRole("link").click();
     await expect(page).toHaveURL(/#\/portfolio\/visual$/);

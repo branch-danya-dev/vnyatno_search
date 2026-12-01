@@ -173,6 +173,7 @@ function CatalogView({ mode, catalog }: { mode: Mode; catalog: Catalog }) {
         source={source}
         initial={stored(posKey, { index: 0 })}
         remember={remember}
+        href={(r) => "#" + detailPath(r)}
         open={show}
       />
       <nav className="sc-nav" aria-label="Разделы приложения">
