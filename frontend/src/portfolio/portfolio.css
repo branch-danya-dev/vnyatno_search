@@ -1,0 +1,90 @@
+.portfolio-card,
+.portfolio-case,
+.case-block-editor,
+.case-blocks,
+.case-collection {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.portfolio-card {
+  margin-block: 12px;
+}
+.portfolio-card h2,
+.case-stage h3,
+.case-blocks p,
+.case-metric p {
+  margin: 0;
+}
+.case-text {
+  white-space: pre-wrap;
+}
+.case-picture {
+  display: block;
+  min-height: 1px;
+}
+.case-image-button {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+.case-picture img,
+.portfolio-case video {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  max-height: 360px;
+  object-fit: contain;
+  border-radius: 12px;
+}
+.case-gallery {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.case-gallery .case-picture {
+  max-width: min(100%, 360px);
+}
+.case-blocks figure {
+  margin: 0;
+}
+.case-stage {
+  border-inline-start: 2px solid currentColor;
+  padding-inline-start: 16px;
+  display: grid;
+  gap: 8px;
+}
+.case-metric {
+  display: grid;
+  gap: 4px;
+  padding-block: 6px;
+}
+.case-metric strong {
+  font-size: 1.55rem;
+}
+.case-viewer {
+  max-width: 94vw;
+  max-height: 90dvh;
+  border: 0;
+  border-radius: 12px;
+  padding: 12px;
+  background: var(--surface, #fff);
+  color: var(--ink, #222);
+}
+.case-viewer img {
+  max-width: 86vw;
+  max-height: 72dvh;
+}
+.case-viewer::backdrop {
+  background: rgb(0 0 0 / 65%);
+}
+.case-edit-block {
+  min-width: 0;
+}
+.portfolio-card small,
+.case-metric small {
+  line-height: 1.5;
+}

@@ -71,7 +71,7 @@ export async function exerciseDiscovery(page, ownerPage, origin, signed, directo
     .click();
   await title("Сервис-менеджер").waitFor();
   assert.equal(await search.inputValue(), "");
-  assert.equal(await button("Кейсы").count(), 0);
+  await button("Кейсы").waitFor();
   await button("Резюме").click();
   await search.fill("SQL");
   await page.getByText("Найдено: 1", { exact: true }).waitFor();

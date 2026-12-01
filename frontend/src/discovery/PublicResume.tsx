@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { problem, usePrivateRequest } from "../api/private";
 import { StartLink } from "../interaction/Composer";
+import { Collection } from "../portfolio/Views";
 import { Preview, type ResumePage } from "../resume/Preview";
 import { useTelegramBack } from "../telegram/useTelegramBack";
 export function PublicResume() {
@@ -11,6 +12,7 @@ export function PublicResume() {
   const [row, set] = useState<ResumePage | null>(null),
     [error, fail] = useState(""),
     [attempt, retry] = useState(0);
+  const [portfolio, showPortfolio] = useState(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: Explicit retry rechecks visibility.
   useEffect(() => {
     if (!request || !rid) return;
@@ -59,7 +61,29 @@ export function PublicResume() {
           </div>
         ) : row ? (
           <>
-            <Preview row={row} published />
+            <div className="record-actions">
+              <button
+                type="button"
+                className="button outline"
+                aria-pressed={!portfolio}
+                onClick={() => showPortfolio(false)}
+              >
+                Резюме
+              </button>
+              <button
+                type="button"
+                className="button outline"
+                aria-pressed={portfolio}
+                onClick={() => showPortfolio(true)}
+              >
+                Портфолио
+              </button>
+            </div>
+            {portfolio ? (
+              <Collection key={rid} path={`/api/v1/resumes/${rid}/portfolio`} />
+            ) : (
+              <Preview row={row} published />
+            )}
             {rid && <StartLink id={rid} apply={false} />}
           </>
         ) : (

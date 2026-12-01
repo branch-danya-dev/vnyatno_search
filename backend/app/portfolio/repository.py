@@ -147,6 +147,7 @@ def act(owner, cid, version, action, confirmed):
 
 def remove(owner, cid, version, confirm):
     with transaction() as conn:
+        conn.execute("SELECT pg_advisory_xact_lock(803,hashtext(%s))", (str(owner),))
         owned(conn, owner, cid, version)
         if not confirm:
             raise ApiError(422, "confirm_delete", "Подтвердите удаление кейса.")
@@ -161,6 +162,10 @@ def remove(owner, cid, version, confirm):
 
 def links(owner, rid, body=None):
     with transaction() as conn:
+        if body:
+            conn.execute("SELECT pg_advisory_xact_lock(803,hashtext(%s))", (str(owner),))
+        else:
+            conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
         row = conn.execute(
             "SELECT id FROM resumes WHERE id=%s AND telegram_id=%s AND listed"
             + (" FOR UPDATE" if body else ""),
