@@ -14,11 +14,15 @@ VALUES ('trudvsem','Работа России','api','https://trudvsem.ru/openda
  ARRAY['opendata.trudvsem.ru','trudvsem.ru'],'https://data.gov.ru/information-usage',
  'Структурированные сведения о вакансии с указанием источника. Без контактов и исходных документов.','confirmed');
 
+INSERT INTO vacancy_sources(code,name,kind,official_url,adapter,domains,terms_url,material_scope,permission)
+VALUES ('jobicy','Jobicy','api','https://jobicy.com/api/jobs','jobicy',ARRAY['jobicy.com'],
+ 'https://jobicy.com/jobs-rss-feed','Условия, краткое описание и ссылка на вакансию с явным указанием Jobicy.','confirmed');
+
 CREATE TABLE vacancy_runs (
  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, source text NOT NULL REFERENCES vacancy_sources,
  state text NOT NULL DEFAULT 'queued' CHECK(state IN ('queued','running','ok','failed','cancelled')),
  mode text NOT NULL DEFAULT 'full' CHECK(mode IN ('full','delta','sample')),
- cursor integer NOT NULL DEFAULT 0, watermark text, started_at timestamptz DEFAULT now(), ended_at timestamptz,
+ cursor integer NOT NULL DEFAULT 0, watermark text, page_cursor text, started_at timestamptz DEFAULT now(), ended_at timestamptz,
  inserted integer DEFAULT 0, updated integer DEFAULT 0, duplicates integer DEFAULT 0, closed integer DEFAULT 0,
  seen integer DEFAULT 0, error text
 );

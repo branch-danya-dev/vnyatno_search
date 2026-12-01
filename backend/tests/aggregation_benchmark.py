@@ -55,14 +55,18 @@ def main():
             migrate()
             with psycopg.connect(row_factory=dict_row, autocommit=True) as conn:
                 report = measure(conn)
-                # Log counts only for the regulated source.
-                conn.execute("UPDATE vacancy_sources SET status='active' WHERE code='trudvsem'")
-                ok = process(conn, "trudvsem", "sample")
-                report["live"] = conn.execute(
-                    "SELECT state,inserted,seen,error FROM vacancy_runs WHERE "
-                    "source='trudvsem' ORDER BY id DESC LIMIT 1"
-                ).fetchone()
-                print("M11 LIVE", ok, json.dumps(report["live"]), flush=True)
+                report["live"] = {}
+                for code in ("trudvsem", "jobicy"):
+                    conn.execute(
+                        "UPDATE vacancy_sources SET status='active' WHERE code=%s", (code,)
+                    )
+                    ok = process(conn, code, "sample")
+                    report["live"][code] = conn.execute(
+                        "SELECT state,inserted,seen,error FROM vacancy_runs WHERE source=%s "
+                        "ORDER BY id DESC LIMIT 1",
+                        (code,),
+                    ).fetchone()
+                    print("M11 LIVE", code, ok, json.dumps(report["live"][code]), flush=True)
                 out = Path("test-results/m11-performance.json")
                 out.parent.mkdir(exist_ok=True)
                 out.write_text(json.dumps(report, ensure_ascii=False), encoding="utf-8")

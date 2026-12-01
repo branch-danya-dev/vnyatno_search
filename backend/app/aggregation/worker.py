@@ -1,6 +1,7 @@
 """Run with python -m app.aggregation.worker. Each committed page is a restart checkpoint."""
 
 import argparse
+import os
 import time
 from datetime import datetime
 
@@ -129,7 +130,12 @@ def sync(conn, code, mode):
     try:
         adapter = ADAPTERS[source["adapter"]]
         while True:
-            page = adapter(code, cursor, run["mode"], run["watermark"])
+            page = adapter(
+                code,
+                cursor,
+                run["mode"],
+                run["page_cursor"] if source["adapter"] == "jobicy" else run["watermark"],
+            )
             if not isinstance(page.rows, list) or len(page.rows) > 1000 or cursor >= 100000:
                 raise SourceError("page_limit")
             rows = [normalize(row, code, source["domains"]) for row in page.rows]
@@ -141,6 +147,9 @@ def sync(conn, code, mode):
                 if (
                     current["status"] not in ("active", "error")
                     or current["permission"] != "confirmed"
+                    or not conn.execute(
+                        "SELECT 1 FROM vacancy_runs WHERE id=%s AND state='running'", (run["id"],)
+                    ).fetchone()
                 ):
                     conn.execute(
                         "UPDATE vacancy_runs SET state='cancelled',ended_at=now() WHERE id=%s",
@@ -158,8 +167,8 @@ def sync(conn, code, mode):
                     "UPDATE vacancy_runs SET "
                     "cursor=cursor+1,inserted=inserted+%(inserted)s,updated=updated+%(updated)s,"
                     "duplicates=duplicates+%(duplicates)s,closed=closed+%(closed)s,"
-                    "seen=seen+%(seen)s WHERE id=%(rid)s",
-                    counts | {"seen": len(rows), "rid": run["id"]},
+                    "seen=seen+%(seen)s,page_cursor=%(token)s WHERE id=%(rid)s",
+                    counts | {"seen": len(rows), "rid": run["id"], "token": page.next_cursor},
                 )
                 if not page.more:
                     conn.execute(
@@ -174,6 +183,7 @@ def sync(conn, code, mode):
                         (page.watermark, code),
                     )
                     return True
+            run["page_cursor"] = page.next_cursor
             cursor += 1
             time.sleep(source["gap_seconds"])
     except (SourceError, OSError, ValueError, TypeError, KeyError, IndexError) as error:
@@ -205,7 +215,8 @@ def tick(conn):
         "status IN ('active','error') "
         "AND (next_due<=now() OR EXISTS(SELECT 1 FROM vacancy_runs WHERE "
         "source=code AND state IN ('queued','running'))) "
-        "ORDER BY next_due,code"
+        "AND (adapter<>'fixture' OR %s) ORDER BY next_due,code",
+        (os.getenv("AGGREGATION_FIXTURES") == "1",),
     ).fetchall()
     for row in candidates:
         process(conn, row["code"])

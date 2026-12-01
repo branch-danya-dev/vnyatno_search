@@ -50,7 +50,9 @@ export function FilterPanel({
               options = {
                 internal: "Только во внятно",
                 external: "Внешние вакансии",
-                ...Object.fromEntries((sources.data || []).map((x) => [x.code, x.name])),
+                ...Object.fromEntries(
+                  (Array.isArray(sources.data) ? sources.data : []).map((x) => [x.code, x.name]),
+                ),
               };
             const update = (v: string) => {
               set((prev) => ({ ...prev, [key]: key === "currency" ? v.toUpperCase() : v }));
