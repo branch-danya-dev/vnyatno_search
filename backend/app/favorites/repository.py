@@ -1,0 +1,155 @@
+from app.api.errors import ApiError
+from app.discovery.repository import snapshot
+from app.discovery.search import OFFER_FIELDS, RESUME_FIELDS
+from app.favorites.models import check_mode
+from app.team.repository import transaction
+
+COLUMNS = {"offer": "offer_id", "resume": "resume_id", "portfolio_case": "case_id"}
+SCOPE = "owner_id=%s AND mode=%s AND entity_type=%s AND target_id=%s"
+
+
+def visible_target(conn, kind, tid):
+    if kind == "offer":
+        locked = conn.execute(
+            "SELECT o.id FROM offers o JOIN teams t ON t.id=o.team_id "
+            "WHERE o.id=%s FOR SHARE OF t",
+            (tid,),
+        ).fetchone()
+        if locked:
+            locked = conn.execute("SELECT id FROM offers WHERE id=%s FOR SHARE", (tid,)).fetchone()
+        public = "SELECT id FROM active_offers WHERE id=%s"
+    elif kind == "resume":
+        locked = conn.execute("SELECT id FROM resumes WHERE id=%s FOR SHARE", (tid,)).fetchone()
+        public = "SELECT id FROM published_resumes WHERE id=%s"
+    else:
+        locked = conn.execute(
+            "SELECT id FROM portfolio_cases WHERE id=%s FOR SHARE", (tid,)
+        ).fetchone()
+        public = "SELECT id FROM portfolio_cases WHERE id=%s AND status='published'"
+    if not locked or not conn.execute(public, (tid,)).fetchone():
+        raise ApiError(404, "favorite_unavailable", "Материал больше недоступен.")
+
+
+def change(owner, mode, kind, tid, save):
+    check_mode(mode, kind)
+    with transaction() as conn:
+        key = (owner, mode, kind, tid)
+        conn.execute(
+            "SELECT pg_advisory_xact_lock(904,hashtext(%s))", (f"{owner}/{mode}/{kind}/{tid}",)
+        )
+        if save:
+            visible_target(conn, kind, tid)
+            conn.execute(
+                "INSERT INTO favorites(owner_id,mode," + COLUMNS[kind] + ") VALUES(%s,%s,%s) "
+                "ON CONFLICT(owner_id,mode,entity_type,target_id) DO NOTHING",
+                (owner, mode, tid),
+            )
+        else:
+            conn.execute("DELETE FROM favorites WHERE " + SCOPE, key)
+        return {"saved": save}
+
+
+def remove_entry(owner, mode, fid):
+    with transaction() as conn:
+        conn.execute(
+            "DELETE FROM favorites WHERE owner_id=%s AND mode=%s AND id=%s", (owner, mode, fid)
+        )
+
+
+def states(owner, mode, targets):
+    for t in targets:
+        check_mode(mode, t.kind)
+    if not targets:
+        return {"items": []}
+    with snapshot() as conn:
+        rows = conn.execute(
+            "SELECT entity_type,target_id FROM favorites WHERE owner_id=%s AND mode=%s "
+            "AND (entity_type,target_id) IN (SELECT * FROM unnest(%s::text[],%s::uuid[]))",
+            (owner, mode, [t.kind for t in targets], [t.id for t in targets]),
+        ).fetchall()
+        found = {(r["entity_type"], r["target_id"]) for r in rows}
+        return {
+            "items": [
+                {"kind": t.kind, "id": t.id, "saved": (t.kind, t.id) in found} for t in targets
+            ]
+        }
+
+
+def page_cards(conn, rows, owner):
+    ids = {kind: [] for kind in COLUMNS}
+    for r in rows:
+        ids[r["entity_type"]].append(r["target_id"])
+    # Only hydrate the bounded page, always through the current public projection.
+    cards = {}
+    if ids["offer"]:
+        for r in conn.execute(
+            "SELECT " + OFFER_FIELDS + ",expires_at,EXISTS(SELECT 1 FROM teams t WHERE "
+            "t.id=a.team_id AND t.owner_id<>%s) AS can_apply FROM active_offers a WHERE id=ANY(%s)",
+            (owner, ids["offer"]),
+        ):
+            cards["offer", r["id"]] = r
+    if ids["resume"]:
+        for r in conn.execute(
+            "SELECT " + RESUME_FIELDS + " FROM published_resumes WHERE id=ANY(%s)", (ids["resume"],)
+        ):
+            cards["resume", r["id"]] = r
+    if ids["portfolio_case"]:
+        for r in conn.execute(
+            "SELECT id,status,revision,published_at,updated_at,card,owner_id=%s AS own "
+            "FROM portfolio_cases WHERE status='published' AND id=ANY(%s)",
+            (owner, ids["portfolio_case"]),
+        ):
+            cards["portfolio_case", r["id"]] = r
+    return [
+        {
+            "id": r["id"],
+            "kind": r["entity_type"],
+            "saved_at": r["saved_at"],
+            "item": cards.get((r["entity_type"], r["target_id"])),
+        }
+        for r in rows
+    ]
+
+
+def listing(owner, mode, q):
+    check_mode(mode, q.category)
+    args = dict(
+        owner=owner,
+        mode=mode,
+        category=q.category,
+        q=q.q,
+        size=q.size,
+        offset=(q.page - 1) * q.size,
+    )
+    joins = []
+    clauses = ["f.owner_id=%(owner)s", "f.mode=%(mode)s"]
+    if q.category in ("job", "project"):
+        # Offer kind is fixed by M5; a hidden card needs no private fields to stay in its tab.
+        joins.append("JOIN offers kind_source ON kind_source.id=f.offer_id")
+        clauses.append("kind_source.kind=%(category)s")
+    elif q.category != "all":
+        clauses.append("f.entity_type=%(category)s")
+    if q.q:
+        joins.extend(
+            [
+                "LEFT JOIN active_offers o ON o.id=f.offer_id",
+                "LEFT JOIN published_resumes r ON r.id=f.resume_id",
+                "LEFT JOIN portfolio_cases c ON c.id=f.case_id AND c.status='published'",
+            ]
+        )
+        clauses.append("""((o.search_doc || o.team_doc) @@ discovery_query(%(q)s)
+            OR (r.search_doc || discovery_vector(concat_ws(' ',r.data->>'first_name',
+                r.data->>'last_name'))) @@ discovery_query(%(q)s)
+            OR CASE WHEN c.status='published' THEN discovery_vector(c.search_text)
+                @@ discovery_query(%(q)s) ELSE false END)""")
+    scope = " FROM favorites f " + " ".join(joins) + " WHERE " + " AND ".join(clauses)
+    order = "DESC" if q.sort == "new" else "ASC"
+    with snapshot() as conn:
+        total = conn.execute("SELECT count(*) AS n" + scope, args).fetchone()["n"]
+        rows = conn.execute(
+            "SELECT f.id,f.entity_type,f.target_id,f.saved_at"
+            + scope
+            + f" ORDER BY f.saved_at {order},f.id {order} LIMIT %(size)s OFFSET %(offset)s",
+            args,
+        ).fetchall()
+        return dict(total=total, page=q.page, size=q.size, items=page_cards(conn, rows, owner))
