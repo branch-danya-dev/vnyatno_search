@@ -7,6 +7,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from app.api.errors import ApiError
+from app.billing import ledger
 from app.resume.models import Action, Resume, ResumeData, ensure_publishable, experience_months
 from app.trust.guards import allow
 
@@ -73,8 +74,73 @@ def list_own(owner):
         ).fetchall()
 
 
+def require_slot(conn, owner, *, legacy=False, source=None):
+    # All writers that can make a new resume visible use the same per-owner lock.
+    ledger.lock(conn, owner)
+    if source is not None:
+        find(conn, owner, *source)
+    if (
+        legacy
+        and conn.execute(
+            "SELECT 1 FROM resumes WHERE telegram_id=%s AND legacy AND listed", (owner,)
+        ).fetchone()
+    ):
+        return
+    if conn.execute(
+        "SELECT 1 FROM resumes WHERE telegram_id=%s AND listed LIMIT 1", (owner,)
+    ).fetchone() and not ledger.entitled_subscription(conn, owner):
+        raise ApiError(403, "resume_subscription", "Дополнительное резюме доступно по подписке.")
+
+
+def collection(owner):
+    with transaction() as conn:
+        conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        rows = conn.execute(
+            "SELECT " + DETAIL + ", (SELECT count(*) FROM resume_cases l WHERE "
+            "l.resume_id=r.id) AS attached FROM resumes r WHERE telegram_id=%s AND listed "
+            "ORDER BY updated_at DESC,id",
+            (owner,),
+        ).fetchall()
+        cards = []
+        fields = {
+            "first_name",
+            "last_name",
+            "position",
+            "specialization",
+            "about",
+            "city",
+            "salary",
+            "salary_period",
+            "currency",
+            "tax",
+            "formats",
+            "skills",
+            "no_experience",
+        }
+        for row in rows:
+            attached = row.pop("attached")
+            resume = full(row)
+            cards.append(
+                resume.model_dump(exclude={"data"})
+                | {
+                    "data": resume.data.model_dump(include=fields),
+                    "attached": attached,
+                }
+            )
+        cases = conn.execute(
+            "SELECT id FROM portfolio_cases WHERE owner_id=%s ORDER BY updated_at DESC,id DESC",
+            (owner,),
+        ).fetchall()
+        return {
+            "resumes": cards,
+            "case_ids": [c["id"] for c in cases],
+            "additional": bool(ledger.entitled_subscription(conn, owner)),
+        }
+
+
 def create(owner, name):
     with transaction() as conn:
+        require_slot(conn, owner)
         return full(
             conn.execute(
                 "INSERT INTO resumes (telegram_id, data) VALUES (%s,%s) RETURNING " + DETAIL,
@@ -104,8 +170,8 @@ def save(owner, rid: UUID, revision: int, data: ResumeData):
 
 def transition(owner, rid, revision, action: Action):
     with transaction() as conn:
-        row = find(conn, owner, rid, revision)
         if action == "duplicate":
+            require_slot(conn, owner, source=(rid, revision))
             return full(
                 conn.execute(
                     "INSERT INTO resumes (telegram_id, data, photo) "
@@ -114,6 +180,7 @@ def transition(owner, rid, revision, action: Action):
                     (rid,),
                 ).fetchone()
             )
+        row = find(conn, owner, rid, revision)
         target = TRANSITIONS.get((row["status"], action))
         if target is None:
             raise ApiError(409, "invalid_transition", "Действие недоступно в этом статусе.")

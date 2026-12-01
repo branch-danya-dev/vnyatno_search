@@ -34,15 +34,18 @@ test("current launch beats the restored SDK payload and navigation never reauthe
     return r.fulfill({ json: { display_name: "Ира" } });
   });
   await page.goto("/work/profile#tgWebAppData=current");
-  await expect(page.getByText(loginFixture.participant.display_name)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Настройки аккаунта" })).toBeVisible();
   await expect(page.locator("main img,.account img")).toHaveCount(0);
+  await page.getByRole("button", { name: "Настройки аккаунта" }).click();
   await page.getByRole("button", { name: "Изменить имя" }).click();
   await page.getByLabel("Отображаемое имя").fill("Ира");
   await page.getByRole("button", { name: "Сохранить" }).click();
   await expect(page.getByText("Ира", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Закрыть" }).click();
   await page.getByRole("navigation").getByRole("link", { name: "Лента" }).click();
   await page.getByRole("button", { name: "Ищу специалистов" }).click();
   await page.getByRole("link", { name: "Открыть личный профиль" }).click();
+  await page.getByRole("button", { name: "Настройки аккаунта" }).click();
   await expect(page.getByText("Ира", { exact: true })).toBeVisible();
   expect([logins, privateReads, saves]).toEqual([1, 0, 1]);
 });
@@ -65,6 +68,7 @@ test("first request reads the SDK after ready, then an expired edit returns to w
   });
   await page.route("**/api/v1/me", (r) => r.fulfill({ status: 401 }));
   await page.goto("/work/profile");
+  await page.getByRole("button", { name: "Настройки аккаунта" }).click();
   await page.getByRole("button", { name: "Изменить имя" }).click();
   await page.getByLabel("Отображаемое имя").fill("Новое");
   await page.getByRole("button", { name: "Сохранить" }).click();

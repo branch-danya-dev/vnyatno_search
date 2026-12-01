@@ -6,6 +6,7 @@ import hmac
 import json
 import os
 import struct
+import subprocess
 import sys
 import time
 import zlib
@@ -65,6 +66,16 @@ def main(operation: str) -> None:
             return result.read()
 
     if operation == "create":
+        subprocess.run(
+            [
+                "node",
+                "--input-type=module",
+                "-e",
+                "import {grantReviewPeriod} from './frontend/tests/profile-fixture.mjs';"
+                "grantReviewPeriod(8821)",
+            ],
+            check=True,
+        )
         row = json.loads(call(resumes, "POST", b""))
         target = resumes + "/" + row["id"]
         data = {

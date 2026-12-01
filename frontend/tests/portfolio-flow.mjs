@@ -22,6 +22,7 @@ async function apiFor(origin, launch) {
 }
 async function basic(page, origin, title, direction) {
   await page.goto(origin + "/work/profile");
+  await page.getByRole("button", { name: /^Кейсы/ }).click();
   await btn(page, "Добавить кейс").click();
   await field(page, "Название кейса").fill(title);
   await field(page, "Публичное имя автора").fill("Анна Ли");
@@ -115,7 +116,7 @@ export async function exercisePortfolio(candidate, employer, origin, ca, em) {
   await btn(candidate, "Снять с публикации").waitFor();
   await candidate.goto(origin + "/work/profile");
   const cvCard = candidate.locator("article.resume-card").filter({ hasText: "Опубликовано" });
-  await cvCard.getByRole("link", { name: "Работы в резюме" }).click();
+  await cvCard.getByRole("link", { name: /Прикреплено кейсов/ }).click();
   await btn(candidate, "Прикрепить · Сроки решения заявок").click();
   await btn(candidate, "Сохранить подборку").click();
   await candidate.getByText("Связи сохранены.", { exact: true }).waitFor();

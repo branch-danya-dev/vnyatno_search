@@ -39,7 +39,8 @@ def png():
     return raw.getvalue()
 
 
-async def test_lifecycle_privacy_and_concurrency(client, auths):
+async def test_lifecycle_privacy_and_concurrency(client, auths, monkeypatch):
+    monkeypatch.setattr("app.billing.ledger.entitled_subscription", lambda conn, owner: {"id": 1})
     mine, other = auths
     a = status(await client.post(URL, headers=mine), 201)
     b = status(await client.post(URL, headers=mine), 201)
@@ -133,7 +134,8 @@ async def test_lifecycle_privacy_and_concurrency(client, auths):
     status(await client.get(path, headers=mine), 404)
 
 
-async def test_photo_and_independent_copy(client, auths):
+async def test_photo_and_independent_copy(client, auths, monkeypatch):
+    monkeypatch.setattr("app.billing.ledger.entitled_subscription", lambda conn, owner: {"id": 1})
     mine, other = auths
     a = status(await client.post(URL, headers=mine), 201)
     path = URL + "/" + a["id"]

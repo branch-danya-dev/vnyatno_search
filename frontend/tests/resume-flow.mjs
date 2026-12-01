@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 
-export async function exerciseResume(page, directory) {
+import { grantReviewPeriod } from "./profile-fixture.mjs";
+
+export async function exerciseResume(page, directory, owner) {
   const button = (name) => page.getByRole("button", { name, exact: true });
   const field = (name) => page.getByLabel(name, { exact: true });
   const open = async (name) => {
@@ -11,6 +13,7 @@ export async function exerciseResume(page, directory) {
   };
   await mkdir(directory, { recursive: true });
   await page.getByText("У вас пока нет резюме.").waitFor();
+  grantReviewPeriod(owner);
   await button("Создать резюме").click();
   await field("Имя").fill("Анна");
   await field("Фамилия").fill("Соколова");
@@ -71,9 +74,8 @@ export async function exerciseResume(page, directory) {
   await page.getByRole("link", { name: "← Мои резюме" }).click();
   const card = page.locator(".resume-card").first();
   const act = async (name) => {
-    const menu = card.locator("details");
-    if (!(await menu.evaluate((el) => el.open))) await menu.locator("summary").click();
-    await card.getByRole("button", { name, exact: true }).click();
+    await card.getByRole("button", { name: "Управление резюме" }).click();
+    await page.getByRole("dialog").getByRole("button", { name, exact: true }).click();
   };
   await act("Опубликовать");
   await card.getByText("Опубликовано", { exact: true }).waitFor();
@@ -84,10 +86,12 @@ export async function exerciseResume(page, directory) {
   await act("Восстановить");
   await card.getByText("Черновик", { exact: true }).waitFor();
   await act("Дублировать");
-  await page.locator(".resume-card").nth(1).waitFor();
+  await page.getByRole("heading", { name: "Редактор резюме" }).waitFor();
+  await page.getByRole("link", { name: "← Мои резюме" }).click();
+  await page.getByRole("button", { name: "Список резюме" }).waitFor();
   page.once("dialog", (d) => d.accept());
   await act("Удалить");
-  await page.locator(".resume-card").nth(1).waitFor({ state: "detached" });
+  await page.getByRole("button", { name: "Список резюме" }).waitFor({ state: "detached" });
   console.log(
     "M3: eight sections, guarded navigation, reopened draft, private preview and lifecycle through the production UI",
   );

@@ -6,6 +6,7 @@ from psycopg.types.json import Jsonb
 
 from app.api.errors import ApiError
 from app.profile.models import LIMITS, Profile, ProfileDraft
+from app.resume.repository import require_slot
 
 
 def fetch_profile(owner_id: int) -> ProfileDraft | None:
@@ -35,7 +36,8 @@ def save_profile(owner_id: int, profile: Profile) -> None:
         skills=profile.skills,
         city=profile.city,
     )
-    with psycopg.connect(connect_timeout=5) as conn:
+    with psycopg.connect(connect_timeout=5, row_factory=dict_row) as conn:
+        require_slot(conn, owner_id, legacy=True)
         row = conn.execute(
             "INSERT INTO resumes (telegram_id, data, legacy) VALUES (%s, %s, true) "
             "ON CONFLICT (telegram_id) WHERE legacy DO UPDATE "
