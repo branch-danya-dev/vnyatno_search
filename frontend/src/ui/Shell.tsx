@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Discovery } from "../discovery/Discovery";
 import { lastPath, remember } from "../navigation/history";
 import { type Mode, modes, pathFor, type Section, sections } from "../navigation/sections";
 import { OfferRecord } from "../offer/OfferRecord";
@@ -228,6 +229,8 @@ export function Shell({
                 <ResumeScreen profile={profilePath} preview={resumeView === "preview"} />
               ) : isProfile ? (
                 <ProfilePage title={title} />
+              ) : section.slug === "feed" || section.slug === "specialists" ? (
+                <Discovery catalog={mode === "work" ? "offers" : "resumes"} />
               ) : (
                 <>
                   <CatalogControls slug={section.slug} hiring={mode === "hire"} />

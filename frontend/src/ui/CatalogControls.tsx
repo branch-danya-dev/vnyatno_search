@@ -1,9 +1,7 @@
 import { Icon } from "./Icon";
 
 const catalogs = {
-  feed: { search: "Должность, компания или навык", tabs: ["Для тебя", "Работа", "Проекты"] },
   portfolio: { search: "Кейсы, люди, направления", tabs: ["Для тебя", "Дизайн", "Аналитика"] },
-  specialists: { search: "Имя, специализация или навык", tabs: ["Для тебя", "Резюме", "Кейсы"] },
 };
 
 export function CatalogControls({ slug, hiring }: { slug: string; hiring: boolean }) {

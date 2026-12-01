@@ -1,0 +1,67 @@
+import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { problem, usePrivateRequest } from "../api/private";
+import { Preview, type ResumePage } from "../resume/Preview";
+import { useTelegramBack } from "../telegram/useTelegramBack";
+export function PublicResume() {
+  const { rid } = useParams(),
+    navigate = useNavigate(),
+    request = usePrivateRequest();
+  const [row, set] = useState<ResumePage | null>(null),
+    [error, fail] = useState(""),
+    [attempt, retry] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Explicit retry rechecks visibility.
+  useEffect(() => {
+    if (!request || !rid) return;
+    let c = new AbortController();
+    function read() {
+      c.abort();
+      set(null);
+      fail("");
+      if (document.hidden) return;
+      const next = new AbortController();
+      c = next;
+      request?.(`/api/v1/resumes/${rid}`, { signal: c.signal })
+        .then((v) => {
+          if (!next.signal.aborted) set(v);
+        })
+        .catch((e) => {
+          if (!next.signal.aborted) fail(problem(e));
+        });
+    }
+    read();
+    document.addEventListener("visibilitychange", read);
+    return () => {
+      c.abort();
+      document.removeEventListener("visibilitychange", read);
+    };
+  }, [request, rid, attempt]);
+  const back = () => {
+    if ((window.history.state?.idx ?? 0) > 0) navigate(-1);
+    else navigate("/hire/specialists", { replace: true });
+  };
+  useTelegramBack(back, 3, true);
+  return (
+    <div className="scroll-area">
+      <main className="team-public">
+        <button className="button quiet" type="button" onClick={back}>
+          ← Назад
+        </button>
+        {!request ? (
+          <p>Откройте резюме через Telegram.</p>
+        ) : error ? (
+          <div role="alert">
+            {error}{" "}
+            <button type="button" className="button quiet" onClick={() => retry((x) => x + 1)}>
+              Обновить
+            </button>
+          </div>
+        ) : row ? (
+          <Preview row={row} published />
+        ) : (
+          <p role="status">Загрузка резюме…</p>
+        )}
+      </main>
+    </div>
+  );
+}

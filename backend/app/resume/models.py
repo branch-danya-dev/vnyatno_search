@@ -61,6 +61,7 @@ class ResumeData(Fields):
     level: Text = ""
     skills: list[Text] = Field(default_factory=list, max_length=50)
     salary: int | None = Field(default=None, ge=0, le=10**12)
+    salary_period: Literal["час", "смена", "день", "неделя", "месяц", "год"] | None = None
     currency: str = Field(default="RUB", pattern="^[A-Z]{3}$")
     tax: Literal["gross", "net"] = "net"
     employment: list[Employment] = Field(default_factory=list, max_length=5)

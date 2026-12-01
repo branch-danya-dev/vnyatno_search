@@ -1,8 +1,18 @@
 import { Link } from "react-router-dom";
-import { day, employment, formats, kinds, type Page, payRange, remuneration, tests } from "./model";
+import {
+  day,
+  employment,
+  formats,
+  kinds,
+  type OfferHit,
+  type Page,
+  payRange,
+  remuneration,
+  tests,
+} from "./model";
 
-export function OfferCard({ row }: { row: Page }) {
-  const d = row.data,
+export function OfferCard({ row }: { row: Page | OfferHit }) {
+  const d = "data" in row ? row.data : row,
     a = d.assignment;
   return (
     <div className="record-fields">
@@ -18,10 +28,11 @@ export function OfferCard({ row }: { row: Page }) {
       </p>
       {d.brief && <p>{d.brief}</p>}
       <p>
-        Этапов отбора: {d.steps.length}
+        Этапов отбора: {"steps" in d ? d.steps.length : d.step_count}
         {a.kind && ` · ${tests[a.kind]}`}
         {a.kind === "paid" && ` · ${a.amount ?? "—"} ${a.currency ?? ""}`}
       </p>
+      {!("data" in row) && <small>Опубликовано {day(row.published_at)}</small>}
     </div>
   );
 }

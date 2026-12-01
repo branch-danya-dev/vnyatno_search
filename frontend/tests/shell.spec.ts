@@ -90,6 +90,12 @@ test("Telegram SDK theme, safe area, stable viewport and authentication retry", 
     }),
   );
   let requests = 0;
+  await page.route("**/api/v1/discovery/sources", (route) =>
+    route.fulfill({ json: { resumes: [], offers: [] } }),
+  );
+  await page.route("**/api/v1/discovery/offers?*", (route) =>
+    route.fulfill({ json: { items: [], total: 0, page: 1, size: 20 } }),
+  );
   await page.route("**/api/v1/auth/telegram", async (route) => {
     expect(route.request().postDataJSON()).toEqual({ init_data: "signed-fixture" });
     requests++;

@@ -76,6 +76,15 @@ jobs:
           echo "PGPASSWORD=$password" >> "$GITHUB_ENV"
           echo "PROFILE_TEST_DATABASE=1" >> "$GITHUB_ENV"
       - run: uv sync --locked
+      - name: Measure discovery queries on an isolated PostgreSQL schema
+        if: matrix.component == 'backend'
+        run: PYTHONPATH=. uv run --locked python tests/discovery_benchmark.py
+      - uses: actions/upload-artifact@v7.0.2
+        if: matrix.component == 'backend'
+        with:
+          name: m6-discovery-plans
+          path: backend/test-results/discovery-plans.json
+          if-no-files-found: error
       - run: uv run --locked ruff format --diff .
       - run: uv run --locked ruff check .
       - run: uv run --locked pytest -q
@@ -139,6 +148,11 @@ jobs:
         with:
           name: m5-offer-screens
           path: frontend/test-results/m5/*.png
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: m6-discovery-screens
+          path: frontend/test-results/m6/*.png
           if-no-files-found: error
       - if: always()
         run: docker compose --profile telegram down --remove-orphans
