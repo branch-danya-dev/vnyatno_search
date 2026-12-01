@@ -222,6 +222,7 @@ try {
   const ticket = (await user(B + "/support"))[0];
   await mod(A + "/support/" + ticket.id + "/refund", "POST", { reason: "Проверено" }, 403);
   await admin.reload();
+  await admin.getByText(/Платёж refund-me · 35 Stars/).waitFor();
   await admin.getByLabel("Ответ или основание").fill("Согласован тестовый возврат");
   await admin.getByRole("button", { name: "Подтвердить возврат" }).click();
   await admin.getByText("Возврат подтверждён Telegram.").waitFor();

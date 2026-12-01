@@ -144,18 +144,17 @@ WHERE billing_refunds.state='declined' RETURNING charge""",
     with transaction() as conn:
         if state == "confirmed":
             ledger.confirm_refund(conn, row["charge"])
-            conn.execute(
-                "UPDATE billing_support SET status='answered',reply='Возврат подтверждён "
-                "Telegram.' WHERE id=%s",
-                (ticket,),
-            )
         else:
             conn.execute(
                 "UPDATE billing_refunds SET state=%s,updated_at=now() WHERE charge=%s AND "
                 "state='sending'",
                 (state, row["charge"]),
             )
-            policy.issue(conn, "refund_" + state, row["charge"])
+            state = conn.execute(
+                "SELECT state FROM billing_refunds WHERE charge=%s", (row["charge"],)
+            ).fetchone()["state"]
+            if state != "confirmed":
+                policy.issue(conn, "refund_" + state, row["charge"])
         policy.audit(conn, admin, "refund_result_" + state, ticket)
     return {"state": state}
 

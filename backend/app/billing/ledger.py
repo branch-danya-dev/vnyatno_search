@@ -246,6 +246,16 @@ def confirm_refund(conn, charge):
     ).fetchone()
     if updated:
         policy.audit(conn, None, "refund_confirmed", charge)
+        conn.execute(
+            "UPDATE billing_support SET status='answered',reply='Возврат подтверждён Telegram.' "
+            "WHERE charge=%s AND topic='refund' AND status='open'",
+            (charge,),
+        )
+        conn.execute(
+            "DELETE FROM billing_discrepancies WHERE reference=%s AND "
+            "code IN ('refund_uncertain','refund_interrupted','refund_declined')",
+            (charge,),
+        )
         sub = conn.execute(
             "SELECT s.id,s.cancellation FROM billing_subscriptions s JOIN billing_payments "
             "p ON p.order_id=s.id WHERE p.charge=%s",

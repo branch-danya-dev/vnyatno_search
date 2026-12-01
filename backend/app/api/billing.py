@@ -228,7 +228,9 @@ def financial(member: Member, page: Page = 1):
                 "r.charge=p.charge"
             ).fetchone(),
             "tickets": conn.execute(
-                "SELECT * FROM billing_support ORDER BY created_at DESC,id LIMIT 30 OFFSET %s",
+                "SELECT t.*,p.amount,p.paid_at,r.state AS refund FROM billing_support t "
+                "LEFT JOIN billing_payments p ON p.charge=t.charge LEFT JOIN billing_refunds r "
+                "ON r.charge=t.charge ORDER BY t.created_at DESC,t.id LIMIT 30 OFFSET %s",
                 offset,
             ).fetchall(),
             "payments": conn.execute(

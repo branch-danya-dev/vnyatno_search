@@ -82,6 +82,31 @@ def emit(e):
         return ledger.process(c, e)
 
 
+def test_invoice_retry_and_checkout_use_the_original_order(actors, monkeypatch):
+    _, buyer, other, cmd = actors
+    order_id = buyer.post(B + "/orders", json=cmd).json()["id"]
+    path = B + "/orders/" + order_id + "/invoice"
+    calls = []
+
+    def create_link(method, params):
+        assert method == "createInvoiceLink"
+        assert params["payload"] == order_id and params["prices"][0]["amount"] == 50
+        calls.append(method)
+        if len(calls) == 1:
+            raise provider.ProviderError("connection")
+        return "https://t.me/$test"
+
+    monkeypatch.setattr(provider, "call", create_link)
+    assert other.post(path).status_code == 404
+    assert buyer.post(path).status_code == 503
+    assert buyer.get(B + "/orders/" + order_id).json()["state"] == "pending"
+    assert buyer.post(path).json() == buyer.post(path).json() == {"url": "https://t.me/$test"}
+    assert len(calls) == 2
+    assert not emit(event(order_id, "checkout").model_copy(update={"currency": "USD"}))["ok"]
+    assert buyer.get(B).json()["plan"] == "free"
+    assert buyer.get(B + "/payments").json() == []
+
+
 def test_lifecycle_and_boundaries(actors, monkeypatch):
     admin, a, b, cmd = actors
     assert b.get(A).status_code == 403
@@ -242,6 +267,8 @@ def test_refund_before_charge_reconciliation_and_ambiguity(actors, monkeypatch):
     monkeypatch.setattr(provider, "call", statement)
     assert admin.post(A + "/reconcile").json()["state"] == "ok"
     assert a.get(B).json()["plan"] == "free"
+    assert a.get(B + "/support").json()[0]["reply"] == "Возврат подтверждён Telegram."
+    assert not any(i["code"] == "refund_uncertain" for i in admin.get(A).json()["issues"])
     assert any(i["code"] == "unmatched_payment" for i in admin.get(A).json()["issues"])
     assert len(a.get(B + "/payments").json()) == 2
     with db() as c:

@@ -17,11 +17,23 @@ interface Data {
   config: Config;
   version: Version | null;
   metrics: Record<string, number>;
-  tickets: Ticket[];
+  tickets: (Ticket & {
+    owner_id: number;
+    amount: number | null;
+    paid_at: string | null;
+    refund: string | null;
+  })[];
   payments: Payment[];
   subscriptions: { id: string; until_at: string | null; cancellation: string }[];
   issues: { code: string; reference: string }[];
-  audit: { id: number; action: string; at_time: string }[];
+  audit: {
+    id: number;
+    action: string;
+    at_time: string;
+    actor: number | null;
+    reference: string;
+    reason: string;
+  }[];
 }
 export function Finance() {
   const [page, set] = useState(1),
@@ -119,6 +131,14 @@ export function Finance() {
           <h2>Обращения</h2>
           {d.tickets.map((t) => (
             <article key={t.id} className="record-card">
+              <strong>
+                {t.topic === "refund" ? "Запрос возврата" : "Вопрос об оплате"} · {t.owner_id}
+              </strong>
+              {t.charge && t.paid_at && (
+                <p>
+                  Платёж {t.charge} · {t.amount} Stars · {date(t.paid_at)}
+                </p>
+              )}
               <p>{t.body}</p>
               {t.status === "open" ? (
                 <>
@@ -129,7 +149,10 @@ export function Finance() {
                       onChange={(e) => edit({ ...reasons, [t.id]: e.target.value })}
                     />
                   </label>
-                  {(t.topic === "refund" ? ["refund", "reply"] : ["reply"]).map((action) => (
+                  {(t.topic === "refund" && (!t.refund || t.refund === "declined")
+                    ? ["refund", "reply"]
+                    : ["reply"]
+                  ).map((action) => (
                     <button
                       type="button"
                       disabled={op.busy || (reasons[t.id]?.length ?? 0) < 3}
@@ -181,6 +204,9 @@ export function Finance() {
           {d.audit.map((a) => (
             <p key={a.id}>
               {date(a.at_time)} · {a.action}
+              {a.actor && ` · Участник ${a.actor}`}
+              {a.reference && ` · ${a.reference}`}
+              {a.reason && ` · ${a.reason}`}
             </p>
           ))}
           <Pages
