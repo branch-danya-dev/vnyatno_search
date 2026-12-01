@@ -40,8 +40,9 @@ def own_team(conn, owner, tid, lock=False):
 
 
 def record(conn, owner, tid, oid):
-    row = conn.execute(DETAIL + " WHERE t.owner_id=%s AND t.id=%s AND o.id=%s",
-                       (owner, tid, oid)).fetchone()
+    row = conn.execute(
+        DETAIL + " WHERE t.owner_id=%s AND t.id=%s AND o.id=%s", (owner, tid, oid)
+    ).fetchone()
     if not row:
         raise missing()
     return Offer.model_validate(row)
@@ -58,8 +59,10 @@ def checked(conn, owner, tid, oid, version):
 def listing(owner, tid):
     with transaction() as conn:
         own_team(conn, owner, tid)
-        return conn.execute(DETAIL + " WHERE t.owner_id=%s AND t.id=%s ORDER BY o.updated_at DESC, o.id",
-                            (owner, tid)).fetchall()
+        return conn.execute(
+            DETAIL + " WHERE t.owner_id=%s AND t.id=%s ORDER BY o.updated_at DESC, o.id",
+            (owner, tid),
+        ).fetchall()
 
 
 def read(owner, tid, oid):
@@ -70,8 +73,9 @@ def read(owner, tid, oid):
 def create(owner, tid, kind):
     with transaction() as conn:
         own_team(conn, owner, tid, True)
-        oid = conn.execute("INSERT INTO offers(team_id,kind) VALUES (%s,%s) RETURNING id",
-                           (tid, kind)).fetchone()["id"]
+        oid = conn.execute(
+            "INSERT INTO offers(team_id,kind) VALUES (%s,%s) RETURNING id", (tid, kind)
+        ).fetchone()["id"]
         return record(conn, owner, tid, oid)
 
 
@@ -79,13 +83,20 @@ def save(owner, tid, oid, version, data: OfferData):
     with transaction() as conn:
         row = checked(conn, owner, tid, oid, version)
         if row.status in {"closed", "archived"}:
-            raise ApiError(409, "offer_readonly", "Для редактирования создайте копию или восстановите черновик.")
+            raise ApiError(
+                409,
+                "offer_readonly",
+                "Для редактирования создайте копию или восстановите черновик.",
+            )
         if data.kind != row.data.kind:
             raise ApiError(422, "offer_kind", "Тип предложения изменить нельзя.")
         if row.status == "published":
             validate_publication(data)
-        conn.execute("UPDATE offers SET data=%s, revision=revision+1, updated_at=clock_timestamp() WHERE id=%s",
-                     (Jsonb(data.model_dump(exclude={"kind"})), oid))
+        conn.execute(
+            "UPDATE offers SET data=%s, revision=revision+1, updated_at=clock_timestamp() "
+            "WHERE id=%s",
+            (Jsonb(data.model_dump(exclude={"kind"})), oid),
+        )
         return record(conn, owner, tid, oid)
 
 
@@ -95,7 +106,9 @@ def act(owner, tid, oid, version, action):
         if action == "duplicate":
             copy = conn.execute(
                 "INSERT INTO offers(team_id,kind,data) SELECT team_id,kind,data FROM offers "
-                "WHERE id=%s RETURNING id", (oid,)).fetchone()["id"]
+                "WHERE id=%s RETURNING id",
+                (oid,),
+            ).fetchone()["id"]
             return record(conn, owner, tid, copy)
         allowed, target = TARGETS[action]
         if row.status not in allowed:
@@ -110,8 +123,14 @@ def act(owner, tid, oid, version, action):
                expires_at=CASE WHEN %s THEN now()+interval '30 days' ELSE expires_at END,
                closed_at=CASE WHEN %s THEN now() WHEN %s THEN NULL ELSE closed_at END
                WHERE id=%s""",
-            (target, action == "publish", target == "published", action == "close",
-             target == "draft", oid),
+            (
+                target,
+                action == "publish",
+                target == "published",
+                action == "close",
+                target == "draft",
+                oid,
+            ),
         )
         return record(conn, owner, tid, oid)
 
@@ -129,8 +148,11 @@ def remove(owner, tid, oid, version, confirm):
 
 def public(oid):
     with transaction() as conn:
-        row = conn.execute("SELECT team_id, team_name, published_at, expires_at, data "
-                           "FROM active_offers WHERE id=%s", (oid,)).fetchone()
+        row = conn.execute(
+            "SELECT team_id, team_name, published_at, expires_at, data "
+            "FROM active_offers WHERE id=%s",
+            (oid,),
+        ).fetchone()
         if not row:
             raise missing()
         return row

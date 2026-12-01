@@ -10,7 +10,9 @@ from app.core.fields import Fields
 
 Kind = Literal["job", "project"]
 Status = Literal["draft", "published", "paused", "closed", "archived"]
-Action = Literal["publish", "unpublish", "pause", "resume", "close", "archive", "restore", "renew", "duplicate"]
+Action = Literal[
+    "publish", "unpublish", "pause", "resume", "close", "archive", "restore", "renew", "duplicate"
+]
 Short = Annotated[str, StringConstraints(max_length=250)]
 Text = Annotated[str, StringConstraints(max_length=6000)]
 Amount = Annotated[str, StringConstraints(pattern=r"^(0|[1-9][0-9]{0,13})(\.[0-9]{1,2})?$")]
@@ -136,42 +138,64 @@ def validate_publication(data: OfferData):
         if not value:
             raise ApiError(422, "incomplete_offer", message)
 
-    require(data.title and data.direction and (data.brief or data.description),
-            "Укажите название, направление и описание предложения.")
+    require(
+        data.title and data.direction and (data.brief or data.description),
+        "Укажите название, направление и описание предложения.",
+    )
     require(data.employment and data.work_format, "Выберите занятость и формат работы.")
     if data.work_format in {"office", "hybrid"}:
         require(data.location, "Укажите местоположение для работы в офисе.")
     if isinstance(data, Job):
         salary = data.salary
-        require(valid_cash(salary) and salary.tax,
-                "Укажите гарантированную зарплату от и до, валюту, период и налоги.")
+        require(
+            valid_cash(salary) and salary.tax,
+            "Укажите гарантированную зарплату от и до, валюту, период и налоги.",
+        )
         require(salary.trial, "Укажите условия испытательного срока.")
         if salary.trial == "other":
-            require(valid_range(salary.trial_min, salary.trial_max),
-                    "Укажите гарантированную вилку на испытательном сроке.")
+            require(
+                valid_range(salary.trial_min, salary.trial_max),
+                "Укажите гарантированную вилку на испытательном сроке.",
+            )
     else:
         require(data.deliverable, "Опишите конкретный результат проекта.")
         kinds = {p.kind for p in data.payments}
-        require(kinds and len(kinds) == len(data.payments), "Раскройте разные компоненты вознаграждения.")
-        require("unpaid" not in kinds or len(kinds) == 1, "Участие без оплаты указывается отдельно.")
+        require(
+            kinds and len(kinds) == len(data.payments),
+            "Раскройте разные компоненты вознаграждения.",
+        )
+        require(
+            "unpaid" not in kinds or len(kinds) == 1, "Участие без оплаты указывается отдельно."
+        )
         for p in data.payments:
             if p.kind in {"equity", "revenue"}:
-                require(p.terms and p.cash is None, "Раскройте размер доли или механизм её определения.")
+                require(
+                    p.terms and p.cash is None, "Раскройте размер доли или механизм её определения."
+                )
             elif p.kind == "unpaid":
-                require(p.no_guarantee and p.cash is None, "Подтвердите отсутствие гарантированной оплаты.")
+                require(
+                    p.no_guarantee and p.cash is None,
+                    "Подтвердите отсутствие гарантированной оплаты.",
+                )
             else:
                 require(valid_cash(p.cash), "Укажите сумму или вилку, валюту и единицу расчёта.")
         if kinds <= {"equity", "revenue", "unpaid"}:
-            require(data.employment in {"contract", "project"},
-                    "Для штатной занятости нужна гарантированная оплата.")
+            require(
+                data.employment in {"contract", "project"},
+                "Для штатной занятости нужна гарантированная оплата.",
+            )
     require(data.reply_time, "Укажите срок первого ответа.")
-    require(data.steps and all(s.name and s.purpose and s.duration and s.format for s in data.steps),
-            "Опишите название, цель, длительность и формат каждого этапа отбора.")
+    require(
+        data.steps and all(s.name and s.purpose and s.duration and s.format for s in data.steps),
+        "Опишите название, цель, длительность и формат каждого этапа отбора.",
+    )
     test = data.assignment
     require(test.kind, "Укажите, предусмотрено ли тестовое задание.")
     if test.kind != "none":
-        require(test.purpose and test.duration and test.description and test.terms,
-                "Раскройте цель, длительность, описание и условия оплаты задания.")
+        require(
+            test.purpose and test.duration and test.description and test.terms,
+            "Раскройте цель, длительность, описание и условия оплаты задания.",
+        )
     if test.kind == "paid":
         require(positive(test.amount) and test.currency, "Укажите сумму и валюту оплаты задания.")
     elif test.amount is not None or test.currency is not None:
