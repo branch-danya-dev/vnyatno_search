@@ -1,0 +1,9 @@
+services:
+  stars-emulator:
+    build: ./backend
+    command: ["python", "/app/tests/m13_stars_emulator.py"]
+    volumes:
+      - ./backend/tests/m13_stars_emulator.py:/app/tests/m13_stars_emulator.py:ro
+  bot:
+    volumes:
+      - ./bot/tests/billing_update.py:/app/m13_update.py:ro

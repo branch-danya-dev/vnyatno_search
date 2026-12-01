@@ -267,3 +267,40 @@ jobs:
           name: m11-performance
           path: backend/test-results/m11-performance.json
           if-no-files-found: error
+
+  billing-acceptance:
+    runs-on: ubuntu-latest
+    env:
+      COMPOSE_PROJECT_NAME: m13acceptance
+      COMPOSE_FILE: docker-compose.yml:backend/tests/m13-compose.yml
+      POSTGRES_DB: stars_ci
+      POSTGRES_PASSWORD: local-ci-only
+      WEB_PORT: 8081
+      BILLING_ENV: emulator
+      BILLING_TEST_DATABASE: stars_ci
+      BILLING_FINANCE_ADMINS: "7001"
+      BILLING_BRIDGE_KEY: ci-private-emulator-key-at-least-32-characters
+      BOT_TOKEN: ci-billing-fixture
+      MINI_APP_URL: https://mini.example
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+      - run: docker compose --profile telegram build
+      - run: docker compose up -d --wait --wait-timeout 120 db backend frontend stars-emulator
+      - working-directory: frontend
+        run: |
+          npm ci
+          npx --no-install playwright install --with-deps chromium
+          node tests/billing-flow.mjs
+      - if: failure()
+        run: docker compose logs --tail 60 backend stars-emulator
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: m13-screens
+          path: frontend/test-results/m13/*.png
+          if-no-files-found: warn
+      - if: always()
+        run: docker compose --profile telegram down --remove-orphans
