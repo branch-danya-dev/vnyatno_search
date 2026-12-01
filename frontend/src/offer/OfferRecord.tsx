@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { problem } from "../api/private";
+import { WriteLink } from "../communication/Inbox";
 import { Bookmark, useFavoriteMode } from "../favorites/store";
 import { StartLink } from "../interaction/Composer";
 import { lastPath } from "../navigation/history";
@@ -95,6 +96,7 @@ export function OfferRecord({ view }: { view: "edit" | "preview" | "public" }) {
           <TeamTrust id={row.team_id} compact />
         </>
       )}
+      {!privateView && oid && <WriteLink kind="offer" id={oid} mode={mode} />}
       {!privateView && oid && <StartLink id={oid} apply />}
       {owner && !["archived", "closed"].includes(owner.status) && (
         <Link className="button outline" to={recordPath(owner, "edit")}>

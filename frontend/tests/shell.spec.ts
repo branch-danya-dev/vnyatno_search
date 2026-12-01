@@ -18,7 +18,7 @@ test("all eight routes and bottom navigation in both modes", async ({ page }) =>
       [
         ["Лента", "/work/feed"],
         ["Портфолио", "/work/portfolio"],
-        ["Моё", "/work/my"],
+        ["Чаты", "/work/chats"],
         ["Профиль", "/work/profile"],
       ],
     ],
@@ -27,7 +27,7 @@ test("all eight routes and bottom navigation in both modes", async ({ page }) =>
       [
         ["Специалисты", "/hire/specialists"],
         ["Найм", "/hire/hiring"],
-        ["Моё", "/hire/my"],
+        ["Чаты", "/hire/chats"],
         ["Команда", "/hire/team"],
       ],
     ],
@@ -140,7 +140,7 @@ test("ordinary browser follows system theme and keeps navigation available at 32
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/hire/my");
   await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Моё");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Сохранённое");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   await expect(page.getByRole("navigation")).toBeInViewport();
   await expect(page.locator(".app")).toHaveCSS("background-color", "rgb(17, 17, 17)");

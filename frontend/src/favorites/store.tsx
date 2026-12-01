@@ -153,6 +153,11 @@ class Marks {
       else if (s.pendingRefresh) this.enqueue(s);
     }
   }
+  async undo(mode: Mode, id: string) {
+    await this.request(root + mode + "/entries/" + id + "/undo", { method: "POST" });
+    this.invalidate(mode);
+    this.channel?.postMessage(mode);
+  }
   async remove(mode: Mode, id: string) {
     await this.request(root + mode + "/entries/" + id, { method: "DELETE" });
     this.invalidate(mode);

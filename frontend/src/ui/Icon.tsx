@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 export type IconName =
+  | "chat"
   | "search"
   | "settings"
   | "filter"
@@ -16,6 +17,7 @@ export type IconName =
   | "team";
 export function Icon({ name, className = "" }: { name: IconName; className?: string }) {
   const paths: Record<IconName, ReactNode> = {
+    chat: <path d="M20 15a3 3 0 0 1-3 3H9l-5 3V6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3z" />,
     settings: (
       <>
         <path d="M4 7h5m4 0h7M4 17h9m4 0h3" />

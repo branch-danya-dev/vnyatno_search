@@ -89,25 +89,30 @@ export const json = (method: string, body: unknown) => ({
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify(body),
 });
-export function useRead<T>(url: string | null) {
+export function useRead<T>(url: string | null, retainOnRefresh = false) {
   const request = usePrivateRequest();
   const [tick, setTick] = useState(0);
   const refresh = useCallback(() => setTick((x) => x + 1), []);
-  const [result, set] = useState<{ url: string; data?: T; error?: string } | null>(null);
+  const [result, set] = useState<{
+    url: string;
+    source: typeof request;
+    data?: T;
+    error?: string;
+  } | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: Retry the same URL on explicit refresh.
   useEffect(() => {
     if (!request || !url) return;
     const c = new AbortController();
-    set(null);
+    if (!retainOnRefresh) set(null);
     request(url, { signal: c.signal })
       .then((data: T) => {
-        if (!c.signal.aborted) set({ url, data });
+        if (!c.signal.aborted) set({ url, source: request, data });
       })
       .catch((e) => {
-        if (!c.signal.aborted) set({ url, error: problem(e) });
+        if (!c.signal.aborted) set({ url, source: request, error: problem(e) });
       });
     return () => c.abort();
-  }, [request, url, tick]);
+  }, [request, url, tick, retainOnRefresh]);
   useEffect(() => {
     const focus = () => {
       if (!document.hidden) refresh();
@@ -116,8 +121,8 @@ export function useRead<T>(url: string | null) {
     return () => document.removeEventListener("visibilitychange", focus);
   }, [refresh]);
   return {
-    data: result?.url === url ? result.data : undefined,
-    error: result?.url === url ? result.error : undefined,
+    data: result?.url === url && result.source === request ? result.data : undefined,
+    error: result?.url === url && result.source === request ? result.error : undefined,
     refresh,
     request,
   };

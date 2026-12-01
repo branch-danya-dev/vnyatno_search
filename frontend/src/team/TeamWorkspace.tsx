@@ -79,6 +79,9 @@ export function TeamWorkspace({ hiring = false }: { hiring?: boolean }) {
   if (!api) return <p>Откройте приложение через Telegram, чтобы управлять командами.</p>;
   return (
     <section className="record-workspace">
+      {hiring && current && (
+        <Link to="/hire/chats?bucket=requests&direction=in">Входящие обращения и лимит</Link>
+      )}
       {error && (
         <p role="alert">
           {error}{" "}

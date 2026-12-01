@@ -172,6 +172,16 @@ export type Detail = RequestRow & {
   };
 };
 export type TeamInfo = {
+  communication?: {
+    days: number;
+    total: number;
+    decision_pct: number;
+    processed_pct: number;
+    missed_pct: number;
+    median_hours: number | null;
+    agreement_pct: number | null;
+    agreements: number;
+  } | null;
   limits: Limit[];
   verification: { id?: string; status: string; scope?: string };
   own: boolean;

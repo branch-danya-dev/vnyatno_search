@@ -1,6 +1,7 @@
 from psycopg.errors import ForeignKeyViolation
 
 from app.api.errors import ApiError
+from app.communication.statistics import employer
 from app.interaction.repository import authorized
 from app.team.repository import transaction
 from app.trust.guards import lock_owner
@@ -649,4 +650,5 @@ def team_info(owner, tid):
             "verification": public,
             "own": team["own"],
             "metrics": for_teams(conn, [tid]).get(tid, EMPTY),
+            "communication": employer(conn, tid),
         }

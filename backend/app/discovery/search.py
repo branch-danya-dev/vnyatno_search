@@ -214,6 +214,16 @@ discovery_query(%(q)s)
                   @@ discovery_query(%(q)s))
             UNION ALL SELECT * FROM catalog_external WHERE search_doc @@ discovery_query(%(q)s)
         ) AS catalog_offers"""
+    if offers:
+        clauses.append(
+            "(team_id IS NULL OR 't:'||team_id NOT IN (SELECT scope FROM "
+            "communication_unavailable))"
+        )
+    else:
+        clauses.append(
+            "id NOT IN (SELECT r.id FROM communication_unavailable u JOIN resumes r ON "
+            "u.scope='p:'||r.telegram_id)"
+        )
     clauses.extend(extra)
     scope = " FROM " + table + (" WHERE " + " AND ".join(clauses) if clauses else "")
     return scope

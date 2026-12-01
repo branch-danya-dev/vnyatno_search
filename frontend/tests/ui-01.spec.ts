@@ -121,5 +121,5 @@ test("Telegram BackButton cancels editing before leaving the nested profile", as
   await page.evaluate(() => window.dispatchEvent(new Event("test-telegram-back")));
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new Event("test-telegram-back")));
-  await expect(page).toHaveURL(/\/hire\/my$/);
+  await expect(page).toHaveURL(/\/hire\/saved$/);
 });

@@ -3,6 +3,7 @@ from hashlib import sha256
 from psycopg.types.json import Jsonb
 
 from app.api.errors import ApiError
+from app.communication import capacity
 from app.interaction.models import ACTIVE, actions, deadline
 from app.resume.models import ResumeData, ensure_publishable, experience_months
 from app.team.repository import transaction
@@ -182,6 +183,15 @@ def create(owner, body):
         if prior:
             iid = prior["id"]
         else:
+            linked = capacity.m7_reserve(
+                conn,
+                candidate,
+                team["owner_id"],
+                body.team_id,
+                body.offer_id,
+                body.resume_id,
+                candidate_sends,
+            )
             now = conn.execute("SELECT clock_timestamp() AS ts").fetchone()["ts"]
             if offer["expires_at"] <= now:
                 raise missing()
@@ -206,6 +216,7 @@ def create(owner, body):
                     now,
                 ),
             ).fetchone()["id"]
+            capacity.attach_m7(conn, linked, iid)
             event(conn, iid, side, "sent", "pending")
         conn.execute(
             "INSERT INTO interaction_requests(actor_id,request_id,signature,"
@@ -235,6 +246,7 @@ def transition(owner, iid, body):
             raise changed()
         if action not in actions(row, side):
             raise ApiError(409, "invalid_transition", "Действие недоступно в текущем статусе.")
+        capacity.m7_transition(conn, row, action)
         targets = {
             "review": "reviewing",
             "accept": "discussion",

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Formal } from "../communication/Inbox";
 import { remuneration, statusLabel } from "../offer/model";
 import { OfferPage } from "../offer/OfferPage";
 import { Collection } from "../portfolio/Views";
@@ -295,6 +296,7 @@ export function Interaction() {
                 и текущий статус.
               </p>
             )}
+            <Formal id={r.id} />
             <DetailBody key={r.id} r={r} refresh={refresh} />
           </>
         ) : error ? (

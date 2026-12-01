@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { problem, usePrivateRequest } from "../api/private";
+import { WriteLink } from "../communication/Inbox";
 import { Bookmark, useFavoriteMode } from "../favorites/store";
 import { useRead } from "../interaction/model";
 import type { Mode } from "../navigation/sections";
@@ -365,6 +366,7 @@ export function CasePage() {
             {error || (request ? "Загрузка кейса…" : "Откройте кейс через Telegram.")}
           </p>
         )}
+        {cid && data && !data.own && <WriteLink kind="case" id={cid} mode={mode} />}
         {cid && <ReportMenu kind="portfolio_case" id={cid} available={!!data && !data.own} />}
       </main>
     </div>

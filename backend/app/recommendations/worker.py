@@ -274,7 +274,10 @@ def maintain(conn):
 
 
 def tick(conn, sender=None):
+    from app.communication.deadlines import sweep
     from app.recommendations.delivery import deliver
+
+    sweep(conn)
 
     if conn.execute("SELECT paused FROM recommendation_runtime").fetchone()["paused"]:
         return

@@ -8,6 +8,7 @@ from starlette.concurrency import run_in_threadpool
 from app.api.aggregation import router as aggregation_router
 from app.api.billing import internal as billing_bridge
 from app.api.billing import router as billing_router
+from app.api.communication import router as communication_router
 from app.api.discovery import router as discovery_router
 from app.api.errors import install_error_handlers
 from app.api.favorites import router as favorites_router
@@ -54,3 +55,5 @@ app.include_router(aggregation_router)
 app.include_router(recommendations_router)
 app.include_router(billing_router)
 app.include_router(billing_bridge)
+
+app.include_router(communication_router)

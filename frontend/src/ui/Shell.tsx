@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Inbox } from "../communication/Inbox";
+import { root as commRoot, usePolling } from "../communication/model";
 import { Discovery } from "../discovery/Discovery";
 import { FavoritesList } from "../favorites/Shelf";
+import { useRead } from "../interaction/model";
 import { lastPath, remember } from "../navigation/history";
 import { type Mode, modes, pathFor, type Section, sections } from "../navigation/sections";
 import { OfferRecord } from "../offer/OfferRecord";
@@ -32,7 +35,15 @@ function ModeSwitch({ mode, choose }: { mode: Mode; choose: (mode: Mode) => void
   );
 }
 
-function SectionNav({ mode, layout }: { mode: Mode; layout: "side" | "bottom" }) {
+function SectionNav({
+  mode,
+  layout,
+  badge,
+}: {
+  mode: Mode;
+  layout: "side" | "bottom";
+  badge: number;
+}) {
   return (
     <nav className={`section-nav ${layout}-nav`} aria-label="Разделы приложения">
       {sections[mode].map((section) => (
@@ -48,6 +59,11 @@ function SectionNav({ mode, layout }: { mode: Mode; layout: "side" | "bottom" })
         >
           <Icon name={section.icon} />
           <span>{section.title}</span>
+          {section.slug === "chats" && badge > 0 && (
+            <small role="status" className="comm-count" aria-label={"Новых: " + badge}>
+              {badge > 99 ? "99+" : badge}
+            </small>
+          )}
         </NavLink>
       ))}
     </nav>
@@ -71,6 +87,9 @@ export function Shell({
 }) {
   const { tid } = useParams();
   const teamSection = mode === "hire" && (section.slug === "team" || section.slug === "hiring");
+  const counts = useRead<{ badge: number }>(commRoot + "/badge/" + mode);
+  usePolling(counts.refresh, 15000);
+  const badge = counts.data?.badge || 0;
   const title = personalProfile ? "Мой профиль" : section.title;
   const isProfile = personalProfile || (mode === "work" && section.slug === "profile");
   const [dialog, setDialog] = useState("");
@@ -84,7 +103,7 @@ export function Shell({
   const navigate = useNavigate();
   const first = pathFor(mode, sections[mode][0]);
   const profilePath = mode === "work" ? "/work/profile" : "/hire/my/profile";
-  const isSaved = section.slug === "my" && !personalProfile;
+  const isSaved = section.slug === "saved" && !personalProfile;
   const choose = (next: Mode) => {
     setDialog("");
     if (next !== mode) navigate(lastPath(next));
@@ -92,8 +111,8 @@ export function Shell({
   const hasHistory = (window.history.state?.idx ?? 0) > 0;
   useTelegramBack(
     () => {
-      if (personalProfile) navigate("/hire/my", { replace: true });
-      else if (hasHistory) navigate(-1);
+      if (hasHistory) navigate(-1);
+      else if (personalProfile) navigate("/hire/saved", { replace: true });
       else navigate(first, { replace: true });
     },
     1,
@@ -119,6 +138,9 @@ export function Shell({
                   <Icon name="user" />
                 </Link>
               )}
+              <Link className="header-icon" aria-label="Сохранённое" to={"/" + mode + "/saved"}>
+                <Icon name="bookmark" />
+              </Link>
               <NoticeBell />
             </div>
           </div>
@@ -126,7 +148,7 @@ export function Shell({
         <div className="layout">
           <aside className="left-rail">
             <div className="rail-inner">
-              <SectionNav mode={mode} layout="side" />
+              <SectionNav badge={badge} mode={mode} layout="side" />
               <button
                 type="button"
                 className="button quiet about-link"
@@ -148,8 +170,8 @@ export function Shell({
           >
             <div className="section-content" key={pathname}>
               {personalProfile && !resumeView && (
-                <Link className="button quiet return-link" to="/hire/my">
-                  ← Моё
+                <Link className="button quiet return-link" to="/hire/saved">
+                  ← Сохранённое
                 </Link>
               )}
               {!resumeView && !teamView && !offerView && !isProfile && (
@@ -167,6 +189,8 @@ export function Shell({
                 <ResumeScreen profile={profilePath} preview={resumeView === "preview"} />
               ) : isProfile ? (
                 <ProfilePage title={title} />
+              ) : section.slug === "chats" ? (
+                <Inbox mode={mode} />
               ) : section.slug === "portfolio" ? (
                 <Feed />
               ) : section.slug === "specialists" &&
@@ -188,7 +212,7 @@ export function Shell({
           </main>
         </div>
       </div>
-      <SectionNav mode={mode} layout="bottom" />
+      <SectionNav badge={badge} mode={mode} layout="bottom" />
       {dialog && (
         <AboutDialog
           trigger={dialogTrigger.current}
