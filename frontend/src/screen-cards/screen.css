@@ -11,6 +11,7 @@
   overflow-y: auto;
   overflow-x: clip;
   scroll-snap-type: y mandatory;
+  touch-action: pan-x pinch-zoom;
   overscroll-behavior-y: contain;
   scrollbar-width: none;
   container: deck / size;
@@ -18,7 +19,11 @@
 .sc-viewport::-webkit-scrollbar {
   display: none;
 }
+.sc-viewport[data-dragging="true"] {
+  scroll-snap-type: none;
+}
 .sc-viewport[data-flow="true"] {
+  touch-action: auto;
   scroll-snap-type: none;
   scrollbar-width: thin;
 }
