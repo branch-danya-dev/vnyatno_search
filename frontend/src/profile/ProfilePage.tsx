@@ -86,7 +86,18 @@ function Workspace({ owner, name, title }: { owner: string; name: string; title:
     setError("");
     request("/api/v1/me/resumes/collection", { signal: ctl.signal })
       .then((d) => {
-        if (!ctl.signal.aborted) setData(d);
+        if (!ctl.signal.aborted) {
+          setData(d);
+          setPos((current) => {
+            const resume = d.resumes.some((r: { id: string }) => r.id === current.resume)
+              ? current.resume
+              : (d.resumes[0]?.id ?? "");
+            const work = d.case_ids.includes(current.work) ? current.work : (d.case_ids[0] ?? "");
+            return resume === current.resume && work === current.work
+              ? current
+              : { ...current, resume, work };
+          });
+        }
       })
       .catch((e) => {
         if (!ctl.signal.aborted) setError(problem(e));
