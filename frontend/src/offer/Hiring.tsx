@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { problem } from "../api/private";
+import { type Counts, useRead } from "../interaction/model";
+import { CandidateLink } from "../interaction/Workspace";
 import type { TeamSummary } from "../team/model";
 import { useOffers } from "./api";
 import { Choice } from "./Fields";
@@ -21,6 +23,7 @@ import {
 import { OfferCard } from "./OfferPage";
 
 export function Hiring({ team }: { team: TeamSummary }) {
+  const counts = useRead<Counts>(`/api/v1/me/interactions/counts?team_id=${team.id}`);
   const api = useOffers(),
     navigate = useNavigate();
   const [params, setParams] = useSearchParams(),
@@ -177,6 +180,12 @@ export function Hiring({ team }: { team: TeamSummary }) {
       {filtered?.map((r) => (
         <article key={r.id} className="record-card">
           <OfferCard row={r} />
+          <CandidateLink tid={team.id} oid={r.id} counts={counts.data} />
+          {counts.error && (
+            <button type="button" className="button quiet" onClick={counts.refresh}>
+              Обновить показатели
+            </button>
+          )}
           <p>
             {expired(r) ? "Срок истёк" : statusLabel[r.status]} · Публикация: {day(r.published_at)}{" "}
             · Актуально до: {day(r.expires_at)}

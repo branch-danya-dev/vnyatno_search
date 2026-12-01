@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { problem } from "../api/private";
+import { StartLink } from "../interaction/Composer";
 import { lastPath } from "../navigation/history";
 import { useTelegramBack } from "../telegram/useTelegramBack";
 import { useOffers } from "./api";
@@ -85,6 +86,7 @@ export function OfferRecord({ view }: { view: "edit" | "preview" | "public" }) {
         </Link>
       )}
       <OfferPage row={row} teamPublished={!privateView || owner?.team_status === "published"} />
+      {!privateView && oid && <StartLink id={oid} apply />}
       {owner && !["archived", "closed"].includes(owner.status) && (
         <Link className="button outline" to={recordPath(owner, "edit")}>
           Редактировать

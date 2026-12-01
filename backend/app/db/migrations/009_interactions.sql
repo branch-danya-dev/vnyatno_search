@@ -10,6 +10,7 @@ CREATE TABLE interactions (
     version integer NOT NULL DEFAULT 1,
     offer_snapshot jsonb NOT NULL,
     resume_snapshot jsonb,
+    resume_title text NOT NULL,
     message text NOT NULL DEFAULT '' CHECK (length(message)<=1000),
     created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
     updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
@@ -64,9 +65,9 @@ CREATE TABLE interaction_contacts (
 CREATE FUNCTION protect_interaction_snapshot() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
  IF ROW(NEW.candidate_id,NEW.resume_id,NEW.offer_id,NEW.team_id,NEW.direction,NEW.offer_snapshot,
-        NEW.message,NEW.created_at,NEW.due_at)
+        NEW.message,NEW.created_at,NEW.due_at,NEW.resume_title)
     IS DISTINCT FROM ROW(OLD.candidate_id,OLD.resume_id,OLD.offer_id,OLD.team_id,OLD.direction,
-        OLD.offer_snapshot,OLD.message,OLD.created_at,OLD.due_at)
+        OLD.offer_snapshot,OLD.message,OLD.created_at,OLD.due_at,OLD.resume_title)
  OR (NEW.resume_snapshot IS DISTINCT FROM OLD.resume_snapshot AND NOT
     (OLD.resume_snapshot IS NULL AND OLD.direction='invitation' AND OLD.status='pending'
      AND NEW.status='discussion' AND NEW.resume_snapshot IS NOT NULL))

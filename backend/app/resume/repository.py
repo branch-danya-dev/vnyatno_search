@@ -139,7 +139,9 @@ def remove(owner, rid, revision, confirm):
             conn.execute("DELETE FROM resumes WHERE id=%s", (rid,))
         except (psycopg.errors.ForeignKeyViolation, psycopg.errors.RestrictViolation):
             raise ApiError(
-                409, "resume_in_use", "Резюме связано с откликом или приглашением. Его можно архивировать."
+                409,
+                "resume_in_use",
+                "Резюме связано с откликом или приглашением. Его можно архивировать.",
             ) from None
 
 

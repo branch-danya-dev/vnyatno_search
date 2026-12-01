@@ -157,7 +157,7 @@ export interface OfferHit extends Pick<Common, "title" | "work_format" | "employ
   step_count: number;
   assignment: Pick<Assignment, "kind" | "amount" | "currency">;
 }
-export function remuneration(d: Data | OfferHit): string {
+export function remuneration(d: Data | Pick<OfferHit, "kind" | "salary" | "payments">): string {
   if (d.kind === "job" && d.salary)
     return [
       payRange(d.salary),

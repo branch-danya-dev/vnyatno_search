@@ -1,6 +1,8 @@
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, Navigate, Route, RouterProvider, Routes } from "react-router-dom";
 import { PublicResume } from "./discovery/PublicResume";
+import { Composer } from "./interaction/Composer";
+import { Inbox, Interaction } from "./interaction/Workspace";
 import { lastPath } from "./navigation/history";
 import { hireMy, hireOffers, hireTeam, pathFor, sections } from "./navigation/sections";
 import { OfferRecord } from "./offer/OfferRecord";
@@ -64,6 +66,11 @@ const router = createBrowserRouter([
               }),
             )}
             <Route path="/resumes/:rid" element={<PublicResume />} />
+            <Route path="/offers/:oid/apply" element={<Composer apply />} />
+            <Route path="/resumes/:rid/invite" element={<Composer apply={false} />} />
+            <Route path="/interactions/:iid" element={<Interaction />} />
+            <Route path="/work/profile/interactions" element={<Inbox />} />
+            <Route path="/hire/hiring/:tid/:oid/candidates" element={<Inbox team />} />
             <Route path="/offers/:oid" element={<OfferRecord view="public" />} />
             {(["edit", "preview"] as const).map((view) => (
               <Route

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { problem, usePrivateRequest } from "../api/private";
+import { StartLink } from "../interaction/Composer";
 import { Preview, type ResumePage } from "../resume/Preview";
 import { useTelegramBack } from "../telegram/useTelegramBack";
 export function PublicResume() {
@@ -57,7 +58,10 @@ export function PublicResume() {
             </button>
           </div>
         ) : row ? (
-          <Preview row={row} published />
+          <>
+            <Preview row={row} published />
+            {rid && <StartLink id={rid} apply={false} />}
+          </>
         ) : (
           <p role="status">Загрузка резюме…</p>
         )}
