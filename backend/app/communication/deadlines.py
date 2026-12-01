@@ -84,11 +84,14 @@ def sweep(conn):
         if not conn.execute("SELECT pg_try_advisory_xact_lock(140003) AS ok").fetchone()["ok"]:
             return
         conn.execute("DELETE FROM favorite_undo WHERE until_at<=now()")
-        conn.execute("""DELETE FROM communication_messages m USING conversations c,communication_policy p
+        conn.execute("""DELETE FROM communication_messages m USING conversations c,
+            communication_policy p
             WHERE m.room=c.id AND c.ended<now()-make_interval(days=>p.history_days)""")
-        conn.execute("""DELETE FROM communication_agreements a USING conversations c,communication_policy p
+        conn.execute("""DELETE FROM communication_agreements a USING conversations c,
+            communication_policy p
             WHERE a.room=c.id AND c.ended<now()-make_interval(days=>p.history_days)""")
-        rooms = conn.execute("""SELECT c.*,now()>=due AS late FROM conversations c,communication_policy p
+        rooms = conn.execute("""SELECT c.*,now()>=due AS late FROM conversations c,
+           communication_policy p
            WHERE state='pending' AND ((due<=now() AND missed IS NULL) OR
            (now()<due AND due<=now()+make_interval(hours=>reminder_hours) AND reminded IS NULL))
            ORDER BY due LIMIT 100 FOR UPDATE OF c SKIP LOCKED""").fetchall()
@@ -100,7 +103,8 @@ def sweep(conn):
             notice(conn, r["recipient"], r["id"], event)
             if r["late"]:
                 notice(conn, r["sender"], r["id"], event)
-        rows = conn.execute("""SELECT w.id,i.id AS iid,i.candidate_id,i.employer_id,i.direction,w.m7_due<=now() AS late
+        rows = conn.execute("""SELECT w.id,i.id AS iid,i.candidate_id,i.employer_id,i.direction,
+         w.m7_due<=now() AS late
          FROM professional_work w JOIN interactions i ON i.id=w.m7_id CROSS JOIN
          communication_policy p WHERE i.ended_at IS NULL
          AND NOT w.safety_closed AND w.m7_decision IS NULL AND ((w.m7_due<=now() AND
@@ -117,7 +121,9 @@ def sweep(conn):
                 else (r["employer_id"] if r["direction"] == "application" else r["candidate_id"],)
             ):
                 formal_notice(conn, person, r["iid"], "expired" if r["late"] else "reminder")
-        steps = conn.execute("""SELECT a.id,a.room,c.sender,c.recipient FROM communication_agreements a JOIN conversations c ON c.id=a.room
+        steps = conn.execute("""SELECT a.id,a.room,c.sender,c.recipient
+          FROM communication_agreements a
+          JOIN conversations c ON c.id=a.room
           CROSS JOIN communication_policy p WHERE c.state='active' AND a.state='confirmed'
           AND a.reminded IS NULL AND a.due>now()
           AND a.due<=now()+make_interval(hours=>p.reminder_hours) LIMIT 100 FOR UPDATE OF a

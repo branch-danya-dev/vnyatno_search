@@ -87,7 +87,7 @@ export function Shell({
 }) {
   const { tid } = useParams();
   const teamSection = mode === "hire" && (section.slug === "team" || section.slug === "hiring");
-  const counts = useRead<{badge:number}>(commRoot + "/badge/" + mode);
+  const counts = useRead<{ badge: number }>(commRoot + "/badge/" + mode);
   usePolling(counts.refresh, 15000);
   const badge = counts.data?.badge || 0;
   const title = personalProfile ? "Мой профиль" : section.title;

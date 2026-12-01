@@ -107,20 +107,26 @@ def mark(owner, rid, mid):
         )
 
 
-def badge(owner,mode):
+def badge(owner, mode):
     with transaction() as conn:
-        key,team=work_scope(conn,owner,mode)
+        key, team = work_scope(conn, owner, mode)
         if not key:
-            return {"badge":0}
-        return conn.execute("""
+            return {"badge": 0}
+        return conn.execute(
+            """
             WITH rooms AS (
               SELECT c.id,c.state,c.recipient=%(owner)s AS incoming,coalesce(r.last_read,0) last
-              FROM conversations c LEFT JOIN communication_reads r ON r.room=c.id AND
+                ,(w.recipient_scope=%(key)s AND NOT w.safety_closed AND i.id IS NOT NULL
+                  AND i.ended_at IS NULL AND w.m7_decision IS NULL) AS formal_waiting
+              FROM conversations c JOIN professional_work w USING(id)
+              LEFT JOIN interactions i ON i.id=w.m7_id
+              LEFT JOIN communication_reads r ON r.room=c.id AND
               r.owner_id=%(owner)s
               WHERE (c.sender=%(owner)s AND c.sender_team IS NOT DISTINCT FROM %(team)s::uuid)
                  OR (c.recipient=%(owner)s AND c.recipient_team IS NOT DISTINCT FROM %(team)s::uuid)
             ), counts AS (
-              SELECT greatest((incoming AND state IN ('pending','reconfirm'))::int,
+              SELECT greatest(((incoming AND state='pending') OR
+                (NOT incoming AND state='reconfirm') OR formal_waiting)::int,
                 (SELECT count(*) FROM communication_messages m WHERE m.room=rooms.id
                   AND m.author<>%(owner)s AND m.id>rooms.last)) AS n FROM rooms
               UNION ALL SELECT count(*) FROM professional_work w JOIN interactions i ON i.id=w.m7_id
@@ -128,7 +134,9 @@ def badge(owner,mode):
                 AND w.m7_decision IS NULL AND NOT EXISTS(SELECT 1 FROM conversations c WHERE
                 c.id=w.id)
             ) SELECT coalesce(sum(n),0)::bigint AS badge FROM counts
-            """,{"owner":owner,"team":team["id"] if team else None,"key":key}).fetchone()
+            """,
+            {"owner": owner, "team": team["id"] if team else None, "key": key},
+        ).fetchone()
 
 
 def listing(owner, mode, bucket, direction, query, page):
@@ -142,6 +150,7 @@ def listing(owner, mode, bucket, direction, query, page):
             "bucket": bucket,
             "direction": direction,
             "q": query,
+            "key": key,
             "off": (page - 1) * 25,
         }
         # Search only public titles. The participant can still open existing history after
@@ -150,11 +159,17 @@ def listing(owner, mode, bucket, direction, query, page):
             """WITH personal AS (
         SELECT c.id,c.state,c.due,c.updated,c.recipient=%(owner)s AS incoming,false AS formal,
         w.m7_id AS interaction,
+          (NOT w.safety_closed AND i.id IS NOT NULL AND i.ended_at IS NULL
+           AND w.m7_decision IS NULL) AS formal_pending,
+          (NOT w.safety_closed AND i.id IS NOT NULL AND i.ended_at IS NULL
+           AND w.m7_decision IS NOT NULL) AS formal_active,
+          (w.recipient_scope=%(key)s) AS formal_incoming,
           coalesce(t.data->>'name',a.display_name) AS peer, a.display_name AS representative,
           coalesce(o.fields->>'title',r.data->>'position',k.card->>'title',org.data->>'name',
           'Материал недоступен') AS title,
           msg.body AS last_message, coalesce(unread.n,0) AS unread
         FROM conversations c JOIN professional_work w USING(id)
+        LEFT JOIN interactions i ON i.id=w.m7_id
         JOIN participant_accounts a ON a.telegram_id=CASE WHEN c.sender=%(owner)s THEN
         c.recipient ELSE c.sender END
         LEFT JOIN teams t ON t.id=CASE WHEN c.sender=%(owner)s THEN c.recipient_team ELSE
@@ -171,9 +186,11 @@ def listing(owner, mode, bucket, direction, query, page):
         WHERE (c.sender=%(owner)s AND c.sender_team IS NOT DISTINCT FROM %(team)s::uuid) OR
               (c.recipient=%(owner)s AND c.recipient_team IS NOT DISTINCT FROM %(team)s::uuid)
         UNION ALL
-        SELECT w.id,CASE WHEN i.ended_at IS NOT NULL THEN 'closed' WHEN w.m7_decision IS NULL
+        SELECT w.id,CASE WHEN i.ended_at IS NOT NULL OR w.safety_closed THEN 'closed'
+          WHEN w.m7_decision IS NULL
         THEN 'pending' ELSE 'active' END,
           w.m7_due,i.updated_at,(i.direction='application')=(i.employer_id=%(owner)s),true,i.id,
+          false,false,(w.recipient_scope=%(key)s),
           CASE WHEN i.candidate_id=%(owner)s THEN i.offer_snapshot->>'team_name' ELSE
           a.display_name END,a.display_name,
           coalesce(i.offer_snapshot#>>'{data,title}',i.resume_title),i.message,0
@@ -182,13 +199,15 @@ def listing(owner, mode, bucket, direction, query, page):
         WHERE NOT EXISTS(SELECT 1 FROM conversations c WHERE c.id=w.id)
         AND ((i.candidate_id=%(owner)s AND %(team)s::uuid IS NULL) OR
         (i.employer_id=%(owner)s AND i.team_id=%(team)s))
-        ), flags AS (SELECT *,state IN ('pending','reconfirm') AS pending,state='active' AS
-        active FROM personal)
+        ), flags AS (SELECT *,state IN ('pending','reconfirm') AS chat_pending,
+          state IN ('pending','reconfirm') OR formal_pending AS pending,
+          state='active' OR formal_active AS active FROM personal)
         SELECT *
         FROM flags WHERE (%(bucket)s='all' OR (%(bucket)s='requests' AND pending) OR
         (%(bucket)s='active' AND active)
         OR (%(bucket)s='closed' AND NOT pending AND NOT active))
-        AND (%(direction)s='all' OR incoming=(%(direction)s='in'))
+        AND (%(direction)s='all' OR (chat_pending AND incoming=(%(direction)s='in'))
+          OR (formal_pending AND formal_incoming=(%(direction)s='in')))
         AND (position(lower(%(q)s) IN lower(concat_ws(' ',peer,representative,title)))>0 OR
         %(q)s='')
         ORDER BY updated DESC,id DESC LIMIT 26 OFFSET %(off)s""",

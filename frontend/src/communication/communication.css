@@ -270,10 +270,11 @@
   max-height: 6rem;
   flex: 1;
 }
-.comm-pill,
+.comm-screen .comm-pill,
+.comm-form .comm-pill,
 .comm-compose .comm-send {
-  background: var(--cm-accent, #283e31) !important;
-  color: var(--cm-bg, #fff) !important;
+  background: var(--cm-accent, #283e31);
+  color: var(--cm-bg, #fff);
   border-radius: 24px;
   padding: 9px 16px;
 }

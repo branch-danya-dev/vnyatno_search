@@ -163,6 +163,15 @@ def test_m7_shared_capacity_and_personal_scope(people):
     post(team, "/rooms/" + room + "/actions", {"action": "close"})
     assert load(worker, "work")["used"] == 1
     assert team.get(M7 + "/" + iid).json()["status"] == "pending"
+    inbox = worker.get(API + "/rooms?mode=work&bucket=requests&direction=in").json()["items"]
+    assert inbox[0]["id"] == room and inbox[0]["formal_pending"]
+    assert worker.get(API + "/badge/work").json()["badge"] >= 1
+    renewed = start(d, kind="resume", target=d["public"], mode="hire", interaction=iid)
+    assert post(team, "/rooms", renewed, 201)["id"] == room
+    assert post(team, "/rooms", renewed, 201)["id"] == room
+    post(team, "/rooms/" + room + "/messages", {"text": "Рано", "key": str(uuid4())}, 409)
+    post(worker, "/rooms/" + room + "/actions", {"action": "accept"})
+    post(worker, "/rooms/" + room + "/actions", {"action": "close"})
     assert third.get(API + "/interactions/" + iid).status_code == 404
     assert worker.post(
         M7 + "/" + iid + "/actions", json={"version": 1, "action": "decline"}
@@ -197,3 +206,27 @@ def test_report_block_pause_and_redaction(people):
     post(worker, "/rooms", start(d, kind="team", target=d["other"]), 409)
     team.put(API + "/capacity/hire", json={"slots": 1, "paused": True})
     post(third, "/rooms", start(d, kind="team", target=d["team_id"]), 409)
+
+
+def test_late_formal_consent_and_outgoing_limits(people):
+    (worker, team, third), d = people
+    iid = worker.post(M7, json=creation(d)).json()["id"]
+    path = "/interactions/" + iid
+    with psycopg.connect() as conn:
+        conn.execute(
+            "UPDATE professional_work SET m7_due=now()-interval '1 minute' WHERE m7_id=%s", (iid,)
+        )
+        conn.execute("UPDATE communication_policy SET outbound_pending=1")
+    post(worker, "/rooms", start(d, kind="team", target=d["team_id"]), 429)
+    action = {"version": 1, "action": "accept"}
+    assert team.post(M7 + "/" + iid + "/actions", json=action).status_code == 409
+    post(worker, path, {"action": "resume"}, 409)
+    post(team, path, {"action": "resume"})
+    post(team, path, {"action": "agree"}, 409)
+    post(worker, path, {"action": "agree"})
+    accepted = team.post(M7 + "/" + iid + "/actions", json=action)
+    assert accepted.is_success, accepted.text
+    with psycopg.connect() as conn:
+        conn.execute("UPDATE communication_policy SET outbound_hourly=1")
+    post(worker, "/rooms", start(d, kind="team", target=d["team_id"]), 429)
+    assert not third.get(API + path).is_success

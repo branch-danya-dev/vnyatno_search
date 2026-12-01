@@ -52,14 +52,17 @@ def metrics(conn, key):
         coalesce((SELECT paused FROM communication_capacity WHERE scope=%(key)s),false) AS paused,
         min_slots,max_slots,
         (SELECT count(*) FROM professional_work w LEFT JOIN conversations c ON c.id=w.id
-         LEFT JOIN interactions i ON i.id=w.m7_id WHERE recipient_scope=%(key)s AND
+         LEFT JOIN interactions i ON i.id=w.m7_id WHERE recipient_scope=%(key)s
+         AND NOT w.safety_closed AND
          (c.state IN ('pending','reconfirm') OR (i.ended_at IS NULL AND i.id IS NOT NULL AND
          w.m7_decision IS NULL))) AS pending,
         (SELECT count(*) FROM professional_work w LEFT JOIN conversations c ON c.id=w.id
-         LEFT JOIN interactions i ON i.id=w.m7_id WHERE recipient_scope=%(key)s AND
+         LEFT JOIN interactions i ON i.id=w.m7_id WHERE recipient_scope=%(key)s
+         AND NOT w.safety_closed AND
          (c.state='active' OR (i.ended_at IS NULL AND w.m7_decision IS NOT NULL))) AS active,
         (SELECT count(*) FROM professional_work w LEFT JOIN conversations c ON c.id=w.id
-         LEFT JOIN interactions i ON i.id=w.m7_id WHERE recipient_scope=%(key)s AND
+         LEFT JOIN interactions i ON i.id=w.m7_id WHERE recipient_scope=%(key)s
+         AND NOT w.safety_closed AND
          ((c.state IN ('pending','reconfirm') AND c.due<now()) OR (i.id IS NOT NULL AND
          i.ended_at IS NULL AND w.m7_decision IS NULL AND w.m7_due<now()))) AS overdue
         FROM communication_policy""",
@@ -67,22 +70,31 @@ def metrics(conn, key):
     ).fetchone()
 
 
-def outbound(conn,owner):
-    rows = conn.execute("""
+def outbound(conn, owner):
+    rows = conn.execute(
+        """
         WITH outgoing AS (
-          SELECT opened AS started,state IN ('pending','reconfirm') AS pending
-          FROM conversations WHERE sender=%(owner)s
-          UNION ALL
-          SELECT i.created_at,w.m7_decision IS NULL AND i.ended_at IS NULL
-          FROM professional_work w JOIN interactions i ON i.id=w.m7_id
-          WHERE NOT w.safety_closed AND NOT EXISTS(SELECT 1 FROM conversations c WHERE c.id=w.id)
-          AND ((i.direction='application' AND i.candidate_id=%(owner)s)
+          SELECT w.id,least(c.opened,i.created_at) AS started,
+            ((c.sender=%(owner)s AND c.state IN ('pending','reconfirm')) OR
+             (w.m7_decision IS NULL AND i.ended_at IS NULL AND
+              ((i.direction='application' AND i.candidate_id=%(owner)s) OR
+               (i.direction='invitation' AND i.employer_id=%(owner)s)))) AS pending
+          FROM professional_work w LEFT JOIN conversations c ON c.id=w.id
+          LEFT JOIN interactions i ON i.id=w.m7_id WHERE NOT w.safety_closed AND
+           (c.sender=%(owner)s OR (i.direction='application' AND i.candidate_id=%(owner)s)
             OR (i.direction='invitation' AND i.employer_id=%(owner)s))
-        ) SELECT count(*) FILTER(WHERE started>now()-interval '1 hour') AS recent,
-          count(*) FILTER(WHERE pending) AS pending FROM outgoing""", {"owner":owner}).fetchone()
-    policy=conn.execute("SELECT outbound_hourly,outbound_pending FROM communication_policy").fetchone()
+        ) SELECT count(*) FILTER(WHERE started>now()-interval '1 hour') +
+          (SELECT count(*) FROM communication_starts s JOIN conversations c ON c.id=s.room
+           WHERE s.sender=%(owner)s AND s.request_key<>c.request_key
+             AND s.created>now()-interval '1 hour') AS recent,
+          count(*) FILTER(WHERE pending) AS pending FROM outgoing""",
+        {"owner": owner},
+    ).fetchone()
+    policy = conn.execute(
+        "SELECT outbound_hourly,outbound_pending FROM communication_policy"
+    ).fetchone()
     if rows["recent"] >= policy["outbound_hourly"] or rows["pending"] >= policy["outbound_pending"]:
-        raise ApiError(429,"outbound_limit","Достигнут лимит исходящих обращений.")
+        raise ApiError(429, "outbound_limit", "Достигнут лимит исходящих обращений.")
 
 
 def m7_reserve(conn, candidate, employer, team, offer, resume, candidate_sends):
@@ -102,7 +114,7 @@ def m7_reserve(conn, candidate, employer, team, offer, resume, candidate_sends):
         (key, candidate, employer, employer, candidate, offer, resume, team),
     ).fetchone()
     if not previous:
-        outbound(conn,candidate if candidate_sends else employer)
+        outbound(conn, candidate if candidate_sends else employer)
         reserve(conn, key)
     return previous
 
@@ -126,7 +138,7 @@ def m7_transition(conn, row, action):
     ).fetchone()
     if not w:
         return
-    if w["safety_closed"] and action in ("accept","review","complete"):
+    if w["safety_closed"] and action in ("accept", "review", "complete"):
         raise conflict()
     recipient = row["side"] == ("employer" if row["direction"] == "application" else "candidate")
     if w["m7_decision"] is None and w["m7_due"] < w["at"]:

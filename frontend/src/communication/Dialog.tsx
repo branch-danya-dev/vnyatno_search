@@ -315,6 +315,11 @@ function Thread({ id }: { id: string }) {
                   </button>
                 </>
               )}
+              {!incoming && d.state === "closed" && d.context.path && (
+                <Link to={`/chats/new/${d.context.kind}/${d.context.id}?mode=${d.mode}`}>
+                  Предложить продолжить общение
+                </Link>
+              )}
               {!incoming && d.state === "reconfirm" && (
                 <button type="button" onClick={() => act("accept")}>
                   Подтвердить общение

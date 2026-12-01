@@ -167,6 +167,7 @@ def formal(iid: UUID, owner: Member):
 def formal_action(iid: UUID, body: Action, owner: Member):
     return deadlines.formal(owner.telegram_id, iid, body)
 
+
 @router.get("/badge/{mode}")
-def badge(mode:Mode,owner:Member):
-    return views.badge(owner.telegram_id,mode)
+def badge(mode: Mode, owner: Member):
+    return views.badge(owner.telegram_id, mode)

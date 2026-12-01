@@ -282,6 +282,8 @@ export function Inbox({ mode }: { mode: Mode }) {
                 ? "Ожидает вашего ответа"
                 : "Ответ не получен"
               : labels[i.state]}
+            {!i.formal && i.formal_pending && " · Связанное обращение ожидает решения"}
+            {!i.formal && i.formal_active && " · Связанное обращение в работе"}
             {i.unread > 0 && " · Новых: " + i.unread}
           </small>
         </Link>

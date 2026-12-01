@@ -5,6 +5,7 @@ export type Origin = "offer" | "resume" | "case" | "team";
 export const origins = { offer: "Предложение", resume: "Резюме", case: "Кейс", team: "Команда" };
 export const labels: Record<string, string> = {
   pending: "Ожидает ответа",
+  renewed: "Предложено возобновить общение",
   reconfirm: "Нужно подтверждение отправителя",
   active: "Запрос принят",
   answered: "Дан разовый ответ",
@@ -27,6 +28,7 @@ export const labels: Record<string, string> = {
   cancelled: "Отменена",
 };
 export type Source = {
+  id: string;
   kind: Origin;
   title: string;
   summary: string;
@@ -40,6 +42,8 @@ export type Row = {
   updated: string;
   incoming: boolean;
   formal: boolean;
+  formal_pending: boolean;
+  formal_active: boolean;
   interaction: string | null;
   peer: string;
   representative: string;

@@ -176,6 +176,7 @@ export type TeamInfo = {
     days: number;
     total: number;
     decision_pct: number;
+    processed_pct: number;
     missed_pct: number;
     median_hours: number | null;
     agreement_pct: number | null;

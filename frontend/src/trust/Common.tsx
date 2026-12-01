@@ -209,6 +209,7 @@ function TeamTrustView({ id, manage = false, compact = false }: TeamTrustProps) 
             За {data.communication.days} дней · {data.communication.total} обращений
           </p>
           <p>Получили решение · {data.communication.decision_pct}%</p>
+          <p>Завершены · {data.communication.processed_pct}%</p>
           <p>Без ответа в срок · {data.communication.missed_pct}%</p>
           {data.communication.median_hours != null && (
             <p>Медиана первого ответа · {data.communication.median_hours.toFixed(1)} ч</p>

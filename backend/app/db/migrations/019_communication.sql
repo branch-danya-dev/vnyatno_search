@@ -47,6 +47,12 @@ CREATE TABLE conversations (
  first_answer timestamptz, ended timestamptz, missed timestamptz, reminded timestamptz,
  extended boolean NOT NULL DEFAULT false, CHECK(sender<>recipient), UNIQUE(sender,request_key)
 );
+CREATE TABLE communication_starts (
+ sender bigint NOT NULL REFERENCES participant_accounts(telegram_id), request_key uuid NOT NULL,
+ room uuid NOT NULL REFERENCES conversations ON DELETE CASCADE, signature text NOT NULL,
+ created timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(sender,request_key)
+);
+CREATE INDEX communication_starts_recent ON communication_starts(sender,created);
 CREATE INDEX communication_parties ON conversations(sender,recipient,opened DESC);
 CREATE INDEX communication_recipient ON conversations(recipient,updated DESC);
 CREATE INDEX communication_deadlines ON conversations(due) WHERE state='pending';

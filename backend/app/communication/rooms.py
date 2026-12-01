@@ -52,7 +52,8 @@ def start(owner, b):
     with transaction() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(701,hashtext(%s))", (str(owner),))
         old = conn.execute(
-            "SELECT id,signature FROM conversations WHERE sender=%s AND request_key=%s",
+            "SELECT room AS id,signature FROM communication_starts "
+            "WHERE sender=%s AND request_key=%s",
             (owner, b.key),
         ).fetchone()
         if old:
@@ -110,7 +111,9 @@ def start(owner, b):
             ).fetchone()
         prior = conn.execute(
             """SELECT id,state FROM conversations WHERE ((sender=%s AND recipient=%s) OR
-            (sender=%s AND recipient=%s)) AND ((kind=%s AND target=%s) OR id=%s OR (sender=%s
+            (sender=%s AND recipient=%s)) AND (((kind=%s AND target=%s)
+             AND (CASE WHEN sender=%s THEN sender_team ELSE recipient_team END)
+             IS NOT DISTINCT FROM %s::uuid) OR id=%s OR (sender=%s
             AND state IN ('declined','reported','blocked')))
             AND (state IN ('active','pending','reconfirm') OR
             (state IN ('declined','answered','reported','blocked','withdrawn') AND sender=%s
@@ -123,6 +126,8 @@ def start(owner, b):
                 owner,
                 b.kind,
                 b.target,
+                owner,
+                sender_team,
                 linked["id"] if linked else None,
                 owner,
                 owner,
@@ -132,22 +137,45 @@ def start(owner, b):
             if prior["state"] in ("pending", "active", "reconfirm"):
                 return {"id": prior["id"]}
             raise cap.conflict("Повторное обращение сейчас недоступно.")
-        if not linked:
-            cap.outbound(conn,owner)
+        previous = None
         if linked:
             rid = linked["id"]
-            if conn.execute("SELECT 1 FROM conversations WHERE id=%s", (rid,)).fetchone():
-                raise cap.conflict("Обсуждение этого обращения уже завершено.")
+            previous = conn.execute(
+                "SELECT * FROM conversations WHERE id=%s FOR UPDATE", (rid,)
+            ).fetchone()
         else:
             cap.reserve(conn, key)
             rid = uuid4()
             conn.execute(
                 "INSERT INTO professional_work(id,recipient_scope) VALUES(%s,%s)", (rid, key)
             )
+        if previous:
+            if (
+                previous["state"] != "closed"
+                or previous["sender"] != owner
+                or previous["sender_team"] != sender_team
+                or previous["recipient_team"] != source["team"]
+            ):
+                raise cap.conflict("Обсуждение этого обращения уже завершено.")
+            cap.outbound(conn, owner)
+            conn.execute(
+                "UPDATE conversations SET state='pending',due=communication_due(now()), "
+                "first_answer=NULL,extended=false,ended=NULL,reminded=NULL,missed=NULL "
+                "WHERE id=%s",
+                (rid,),
+            )
+            append(conn, rid, "renewed")
+        else:
+            if not linked:
+                cap.outbound(conn, owner)
+            conn.execute(
+                "INSERT INTO conversations(id,sender,recipient,sender_team,recipient_team,kind,"
+                "target,request_key,signature) VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                (rid, owner, peer, sender_team, source["team"], b.kind, b.target, b.key, signature),
+            )
         conn.execute(
-            "INSERT INTO conversations(id,sender,recipient,sender_team,recipient_team,kind,"
-            "target,request_key,signature) VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s)",
-            (rid, owner, peer, sender_team, source["team"], b.kind, b.target, b.key, signature),
+            "INSERT INTO communication_starts(sender,request_key,room,signature) "
+            "VALUES(%s,%s,%s,%s)", (owner, b.key, rid, signature),
         )
         append(conn, rid, "message", owner, b.text, b.key)
         notice(conn, peer, rid, "request")

@@ -53,12 +53,13 @@ def public(conn, kind, target):
     return (
         {
             "kind": kind,
+            "id": target,
             "title": r["title"],
             "summary": r["summary"],
             "path": f"/{PATHS[kind]}/{target}",
         }
         if r
-        else {"kind": kind, "title": "Материал недоступен", "summary": "", "path": None}
+        else dict(kind=kind, id=target, title="Материал недоступен", summary="", path=None)
     )
 
 
@@ -68,7 +69,8 @@ def party(conn, owner, room, lock=False):
         "WHERE c.id=%s AND %s IN (c.sender,c.recipient) "
         "AND (c.sender_team IS NULL OR EXISTS(SELECT 1 FROM teams t WHERE t.id=c.sender_team "
         "AND t.owner_id=c.sender)) AND (c.recipient_team IS NULL OR EXISTS(SELECT 1 FROM teams t "
-        "WHERE t.id=c.recipient_team AND t.owner_id=c.recipient)) " + ("FOR UPDATE OF c" if lock else ""),
+        "WHERE t.id=c.recipient_team AND t.owner_id=c.recipient)) "
+        + ("FOR UPDATE OF c" if lock else ""),
         (room, owner),
     ).fetchone()
     if not row:
