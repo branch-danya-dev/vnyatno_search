@@ -8,6 +8,7 @@ permissions:
 jobs:
   compare:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     strategy:
       matrix:
         screen: [feed, portfolio, filters]
@@ -38,7 +39,6 @@ jobs:
           import base64, hashlib, io, json
           source = Path("screens")
           font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 22)
-          labels = {"feed": "Лента", "portfolio": "Портфолио", "filters": "Фильтры"}
           for key in ["${{ matrix.screen }}"]:
               canvas = Image.new("RGB", (4*390+5*12, 844+62), "#ebeef0")
               draw = ImageDraw.Draw(canvas)
