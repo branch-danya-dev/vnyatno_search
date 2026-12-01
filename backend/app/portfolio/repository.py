@@ -236,6 +236,8 @@ def listing(owner, q, scope="public", key=None):
             if scope == "mine"
             else "c.id IN (SELECT id FROM trust_public_cases)"
         ]
+        if scope in ("public", "author"):
+            where.append("'p:'||c.owner_id NOT IN (SELECT scope FROM communication_unavailable)")
         ordering = []
         if scope == "author":
             author = conn.execute(

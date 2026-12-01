@@ -5,6 +5,17 @@ from app.recommendations.telegram import send
 from app.recommendations.worker import available_items
 
 LABELS = {
+    "chat_request":"Новый запрос на общение", "chat_message":"Новое сообщение в рабочем чате",
+    "chat_active":"Запрос принят", "chat_answered":"Получен разовый ответ",
+    "chat_reconfirm":"Собеседник готов продолжить", "chat_later":"Предложен новый срок",
+    "chat_declined":"Запрос завершён", "chat_closed":"Рабочий чат завершён", "chat_withdrawn":"Запрос отозван",
+    "chat_expired":"Срок рассмотрения истёк", "chat_reminder":"Приближается срок рассмотрения",
+    "chat_agreement_proposed":"Предложена договорённость", "chat_agreement_confirm":"Договорённость подтверждена",
+    "chat_agreement_reminder":"Приближается срок договорённости",
+    "chat_agreement_reschedule":"Предложен перенос договорённости", "chat_agreement_done":"Договорённость выполнена",
+    "chat_agreement_cancel":"Договорённость отменена", "review_later":"Предложен новый срок",
+    "review_expired":"Ответ не получен в срок", "review_reminder":"Приближается срок рассмотрения",
+    "review_resume":"Собеседник хочет продолжить", "review_agree":"Получено согласие продолжить",
     "application_sent": "Получен новый отклик.",
     "invitation_sent": "Получено приглашение.",
     "application_accept": "Команда ответила на ваш отклик.",
@@ -37,6 +48,9 @@ def title(note):
 
 
 def detail(conn, note, *, delivery=False):
+    if note["kind"].startswith("chat_"):
+        permitted=conn.execute("SELECT 1 FROM conversations c LEFT JOIN communication_reads r ON r.room=c.id AND r.owner_id=%s WHERE c.id=%s AND %s IN (sender,recipient) AND (NOT %s OR NOT coalesce(r.muted,false))",(note["owner_id"],note["target"],note["owner_id"],delivery)).fetchone()
+        return [{"path":"/chats/"+str(note["target"]),"title":"Открыть чат"}] if permitted else []
     if note["kind"] == "digest":
         items = available_items(
             conn,
@@ -134,7 +148,10 @@ def deliver(conn, sender=None):
                         + " в подборке.\n"
                         + "\n".join(obj["title"][:90] for obj in objects[:3])
                     )
-                state, error, value = (sender or send)(note["owner_id"], note["id"], msg)
+                if not sender and note["kind"].startswith("chat_"):
+                    state,error,value=send(note["owner_id"],note["id"],msg,room=note["target"])
+                else:
+                    state, error, value = (sender or send)(note["owner_id"], note["id"], msg)
         tries = job["attempts"] + int(state != "cancelled")
         delay = 0
         if state == "blocked":

@@ -4,7 +4,7 @@ import os
 from urllib.parse import urlsplit
 
 
-def send(owner, nid, message):
+def send(owner, nid, message, *, room=None):
     realm = os.getenv("BILLING_ENV", "production")
     if realm == "emulator":
         return "failed", "configuration", None
@@ -25,9 +25,9 @@ def send(owner, nid, message):
                 "inline_keyboard": [
                     [
                         {
-                            "text": "Открыть внятно",
+                            "text": "Открыть чат" if room else "Открыть внятно",
                             "web_app": {
-                                "url": base + "/notifications" + ("/" + str(nid) if nid else "")
+                                "url": base + ("/chats/"+str(room) if room else "/notifications" + ("/" + str(nid) if nid else ""))
                             },
                         }
                     ]
