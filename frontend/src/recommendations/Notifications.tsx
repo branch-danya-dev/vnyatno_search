@@ -228,8 +228,8 @@ function SettingsForm({ initial }: { initial: Pref & { reachable: boolean } }) {
             onChange={(e) => change({ [k]: e.target.value === "" ? null : Number(e.target.value) })}
           >
             <option value="">Не заданы</option>
-            {Array.from({ length: 24 }, (_, h) => (
-              <option value={h} key={h}>
+            {Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, "0")).map((h) => (
+              <option value={Number(h)} key={h}>
                 {String(h).padStart(2, "0")}:00
               </option>
             ))}

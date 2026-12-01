@@ -107,6 +107,10 @@ BEGIN
  i.direction||'_'||NEW.kind,i.id,NEW.id); RETURN NEW;
 END $$;
 CREATE TRIGGER interaction_notified AFTER INSERT ON interaction_events FOR EACH ROW EXECUTE FUNCTION interaction_notification();
+INSERT INTO notifications(owner_id,category,kind,target,event_id,created_at)
+SELECT CASE WHEN e.actor='candidate' THEN i.employer_id ELSE i.candidate_id END,
+ CASE WHEN e.kind='sent' THEN 'incoming' ELSE 'changes' END,i.direction||'_'||e.kind,i.id,e.id,e.created_at
+FROM interaction_events e JOIN interactions i ON i.id=e.interaction_id WHERE e.seen_at IS NULL;
 CREATE FUNCTION interaction_notification_read() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN UPDATE notifications SET read_at=NEW.seen_at WHERE event_id=NEW.id AND read_at IS NULL; RETURN NEW; END $$;
 CREATE TRIGGER interaction_marked AFTER UPDATE OF seen_at ON interaction_events FOR EACH ROW WHEN(NEW.seen_at IS NOT NULL AND OLD.seen_at IS NULL) EXECUTE FUNCTION interaction_notification_read();

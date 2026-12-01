@@ -47,14 +47,18 @@ def match_batch(conn, limit=500):
                 )
             ].append(s)
         new_count = 0
+        backlog = []
+        windows = {}
         for (mode, encoded, basis, cursor), members in groups.items():
-            events = conn.execute(
-                (
-                    "SELECT serial,kind,target,occurred_at FROM discovery_changes WHERE "
-                    "serial>%s ORDER BY serial LIMIT 256"
-                ),
-                (cursor,),
-            ).fetchall()
+            if cursor not in windows:
+                windows[cursor] = conn.execute(
+                    "SELECT serial,kind,target,occurred_at FROM discovery_changes "
+                    "WHERE serial>%s ORDER BY serial LIMIT 256",
+                    (cursor,),
+                ).fetchall()
+            events = windows[cursor]
+            if len(events) == 256:
+                backlog.extend(s["id"] for s in members)
             if not events:
                 continue
             targets = {
@@ -117,6 +121,8 @@ def match_batch(conn, limit=500):
             ),
             (interval(), ids),
         )
+        if backlog:
+            conn.execute("UPDATE saved_searches SET next_due=now() WHERE id=ANY(%s)", (backlog,))
         conn.execute(
             (
                 "UPDATE recommendation_runtime SET "

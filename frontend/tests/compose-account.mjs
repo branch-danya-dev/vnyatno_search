@@ -9,6 +9,7 @@ import { exerciseFavorites, verifyFavorites } from "./favorites-flow.mjs";
 import { exerciseInteractions, verifyHistory } from "./interaction-flow.mjs";
 import { exerciseOffers } from "./offer-flow.mjs";
 import { exercisePortfolio, verifyPortfolio } from "./portfolio-flow.mjs";
+import { exerciseRecommendations } from "./recommendation-flow.mjs";
 import { exerciseResume } from "./resume-flow.mjs";
 import { exerciseTeams } from "./team-flow.mjs";
 import { exerciseTrust, verifyTrust } from "./trust-flow.mjs";
@@ -141,6 +142,7 @@ try {
     signed(61, 0, 8825),
     signed(62, 0, 8824),
   );
+  await exerciseRecommendations(viewer, editor, origin, signed(65, 0, 8823), signed(66, 0));
   await otherContext.close();
   await editor.close();
   console.log(
