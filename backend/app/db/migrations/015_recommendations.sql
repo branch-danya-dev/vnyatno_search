@@ -47,6 +47,33 @@ CREATE TRIGGER discover_resume_publish AFTER UPDATE OF status,listed,published_a
 CREATE TRIGGER discover_external_insert AFTER INSERT ON external_vacancies FOR EACH ROW WHEN(NEW.state='active') EXECUTE FUNCTION record_discovery_change('external');
 CREATE TRIGGER discover_external_restore AFTER UPDATE OF state ON external_vacancies FOR EACH ROW WHEN(NEW.state='active' AND OLD.state<>'active') EXECUTE FUNCTION record_discovery_change('external');
 
+-- Re-evaluate conditions when a published object's searchable data changes.
+CREATE TRIGGER discover_offer_edit AFTER UPDATE OF data ON offers FOR EACH ROW
+ WHEN(OLD.status='published' AND NEW.status='published' AND OLD.data IS DISTINCT FROM NEW.data)
+ EXECUTE FUNCTION record_discovery_change('offer');
+CREATE TRIGGER discover_resume_edit AFTER UPDATE OF data ON resumes FOR EACH ROW
+ WHEN(OLD.status='published' AND NEW.status='published' AND NEW.listed AND OLD.data IS DISTINCT FROM NEW.data)
+ EXECUTE FUNCTION record_discovery_change('resume');
+CREATE TRIGGER discover_external_edit AFTER UPDATE OF fields,employer ON external_vacancies FOR EACH ROW
+ WHEN(OLD.state='active' AND NEW.state='active' AND (OLD.fields,OLD.employer) IS DISTINCT FROM (NEW.fields,NEW.employer))
+ EXECUTE FUNCTION record_discovery_change('external');
+
+CREATE FUNCTION discover_linked_resume() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ IF TG_TABLE_NAME='resume_cases' THEN
+   INSERT INTO discovery_changes(kind,target) SELECT 'resume',r.id FROM published_resumes r
+   JOIN trust_public_cases c ON c.id=NEW.case_id WHERE r.id=NEW.resume_id;
+ ELSE
+   INSERT INTO discovery_changes(kind,target) SELECT 'resume',r.id FROM resume_cases l
+   JOIN published_resumes r ON r.id=l.resume_id WHERE l.case_id=NEW.id;
+ END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER discover_case_link AFTER INSERT ON resume_cases FOR EACH ROW EXECUTE FUNCTION discover_linked_resume();
+CREATE TRIGGER discover_case_edited AFTER UPDATE OF status,search_text ON portfolio_cases FOR EACH ROW
+ WHEN(NEW.status='published' AND (OLD.status,OLD.search_text) IS DISTINCT FROM (NEW.status,NEW.search_text))
+ EXECUTE FUNCTION discover_linked_resume();
+
 CREATE TABLE notifications (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), owner_id bigint NOT NULL REFERENCES participant_accounts(telegram_id) ON DELETE CASCADE,
  category text NOT NULL CHECK(category IN ('work','hire','incoming','changes','moderation')),
