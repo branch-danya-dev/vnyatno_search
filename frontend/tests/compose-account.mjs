@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright";
+import { exerciseDiscovery } from "./discovery-flow.mjs";
 import { exerciseOffers } from "./offer-flow.mjs";
 import { exerciseResume } from "./resume-flow.mjs";
 import { exerciseTeams } from "./team-flow.mjs";
@@ -106,6 +107,7 @@ try {
     } else await viewer.getByRole("alert").filter({ hasText: "Команда недоступна" }).waitFor();
   });
   await exerciseOffers(editor, viewer, "test-results/m5");
+  await exerciseDiscovery(viewer, origin, signed(14, 0), "test-results/m6");
   await otherContext.close();
   await editor.close();
   console.log(

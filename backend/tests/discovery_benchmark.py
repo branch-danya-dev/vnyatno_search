@@ -26,10 +26,12 @@ FROM generate_series(%(lo)s::int,%(hi)s::int) n
 OFFERS = """
 INSERT INTO offers(team_id,kind,status,published_at,expires_at,data)
 SELECT md5((1+n%%100)::text)::uuid,'job',CASE WHEN n%%10=0 THEN 'draft' ELSE 'published' END,
-      now()-n*interval '1 minute', CASE WHEN n%%11=0 THEN now()-interval '1 hour' ELSE now()+interval '30 days' END,
+      now()-n*interval '1 minute', CASE WHEN n%%11=0 THEN now()-interval '1 hour'
+           ELSE now()+interval '30 days' END,
       jsonb_build_object('title',CASE WHEN n%%199=0 THEN 'C++ инженер' ELSE 'Разработчик' END,
       'direction','Разработка','required_skills','SQL React','work_format','remote',
-      'steps','[]'::jsonb,'salary',jsonb_build_object('minimum',(150000+n)::text,'maximum',(180000+n)::text,
+      'steps','[]'::jsonb,'salary',jsonb_build_object('minimum',(150000+n)::text,
+      'maximum',(180000+n)::text,
       'currency','RUB','tax','net','unit','месяц'))
 FROM generate_series(%(lo)s::int,%(hi)s::int) n
 """

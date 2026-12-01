@@ -149,5 +149,10 @@ jobs:
           name: m5-offer-screens
           path: frontend/test-results/m5/*.png
           if-no-files-found: error
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: m6-discovery-screens
+          path: frontend/test-results/m6/*.png
+          if-no-files-found: error
       - if: always()
         run: docker compose --profile telegram down --remove-orphans

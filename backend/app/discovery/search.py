@@ -2,9 +2,12 @@ from app.discovery.models import OfferQuery, ResumeQuery
 
 OFFER_FIELDS = """
     id, team_name, kind, published_at, fields->>'title' AS title,
-    CASE WHEN kind='job' THEN (fields->'salary') - ARRAY['trial','trial_min','trial_max','bonus'] END AS salary, coalesce(fields->'payments','[]') AS payments,
+    CASE WHEN kind='job' THEN (fields->'salary')
+        - ARRAY['trial','trial_min','trial_max','bonus'] END AS salary,
+    coalesce(fields->'payments','[]') AS payments,
     fields->>'work_format' AS work_format, fields->>'employment' AS employment,
-    coalesce(fields->>'brief','') AS brief, coalesce(jsonb_array_length(fields->'steps'),0) AS step_count,
+    coalesce(fields->>'brief','') AS brief,
+    coalesce(jsonb_array_length(fields->'steps'),0) AS step_count,
     jsonb_build_object('kind',fields#>>'{assignment,kind}','amount',fields#>>'{assignment,amount}',
                        'currency',fields#>>'{assignment,currency}') AS assignment
 """
@@ -24,11 +27,13 @@ def offer_conditions(q: OfferQuery):
     clauses = []
     if q.q:
         # Either all words occur in the offer, or the team contributes at least one.
-        clauses.append("""id IN (SELECT id FROM offers WHERE status='published' AND offer_document(data) @@ discovery_query(%(q)s)
+        clauses.append("""id IN (SELECT id FROM offers WHERE status='published'
+            AND offer_document(data) @@ discovery_query(%(q)s)
             UNION ALL SELECT o.id FROM offers o JOIN teams t ON o.team_id=t.id
             WHERE o.status='published' AND t.status='published' AND
                  discovery_vector(t.data->>'name') @@ discovery_query(%(q)s, ' | ')
-              AND (discovery_vector(t.data->>'name') || offer_document(o.data)) @@ discovery_query(%(q)s))""")
+              AND (discovery_vector(t.data->>'name') || offer_document(o.data))
+                  @@ discovery_query(%(q)s))""")
     for key in ("employment", "work_format"):
         if getattr(q, key):
             clauses.append(f"fields->>'{key}' = %({key})s")
@@ -134,8 +139,10 @@ def preferences(offers, source, args):
             "fields->>'work_format'=ANY(%(formats)s::text[])",
             "fields->>'employment'=ANY(%(employment_types)s::text[])",
             "discovery_vector(fields->>'location') @@ discovery_query(%(city)s)",
-            """kind='job' AND fields#>>'{salary,currency}'=%(cur)s AND fields#>>'{salary,tax}'=%(tax_basis)s
-              AND fields#>>'{salary,unit}'=%(pay_period)s AND (fields#>>'{salary,maximum}')::numeric >= %(budget)s::numeric""",
+            """kind='job' AND fields#>>'{salary,currency}'=%(cur)s
+              AND fields#>>'{salary,tax}'=%(tax_basis)s
+              AND fields#>>'{salary,unit}'=%(pay_period)s
+              AND (fields#>>'{salary,maximum}')::numeric >= %(budget)s::numeric""",
         ]
     salary = source.get("salary") or {}
     args.update(
@@ -151,13 +158,15 @@ def preferences(offers, source, args):
         pay_period=salary.get("unit"),
     )
     return [
-        "discovery_vector(concat_ws(' ',data->>'position',data->>'specialization')) @@ discovery_query(%(role)s,' | ')",
+        """discovery_vector(concat_ws(' ',data->>'position',data->>'specialization'))
+             @@ discovery_query(%(role)s,' | ')""",
         "discovery_vector(data->>'skills') @@ discovery_query(%(skills)s,' | ')",
         """(discovery_vector(data->>'experience') @@ discovery_query(%(experience_text)s,' | ')
             OR (%(entry)s AND (data->>'no_experience')::boolean))""",
         "(data->'formats') ? %(fmt)s",
         "(data->'employment') ? %(emp)s",
-        """data->>'currency'=%(cur)s AND data->>'tax'=%(tax_basis)s AND data->>'salary_period'=%(pay_period)s
+        """data->>'currency'=%(cur)s AND data->>'tax'=%(tax_basis)s
+           AND data->>'salary_period'=%(pay_period)s
            AND (data->>'salary')::numeric <= %(budget)s::numeric""",
     ]
 
