@@ -69,6 +69,57 @@ export function Billing({
   const [page, setPage] = useState(1);
   const pay = useRead<Payment[]>(view !== "terms" ? api + "/payments?page=" + page : null);
   const tickets = useRead<Ticket[]>(view === "support" ? api + "/support" : null);
+  const [pendingOrder, setPendingOrder] = useState("");
+  const [delayedOrder, setDelayedOrder] = useState("");
+  const [notice, setNotice] = useState("");
+  const { request, refresh: refreshSummary } = r;
+  const { refresh: refreshPayments } = pay;
+  useEffect(() => {
+    if (!pendingOrder || !request) return;
+    const readOrder = request;
+    const controller = new AbortController();
+    let timer: number;
+    let attempts = 0;
+    async function check() {
+      try {
+        const order = await readOrder(api + "/orders/" + pendingOrder, {
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
+        if (order.state === "paid") {
+          setPendingOrder("");
+          setNotice("Платёж подтверждён.");
+          refreshSummary();
+          refreshPayments();
+          return;
+        }
+      } catch {
+        if (controller.signal.aborted) return;
+      }
+      if (++attempts < 12) {
+        timer = window.setTimeout(check, 2500);
+      } else {
+        setPendingOrder("");
+        setDelayedOrder(pendingOrder);
+        setNotice("Подтверждение пока не поступило.");
+      }
+    }
+    void check();
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [pendingOrder, request, refreshSummary, refreshPayments]);
+  function invoiceClosed(order: string, result: string) {
+    if (result === "cancelled" || result === "failed") {
+      setNotice(
+        result === "cancelled" ? "Платёжное окно закрыто." : "Telegram сообщил об ошибке оплаты.",
+      );
+      return;
+    }
+    setNotice("Проверяем подтверждение Telegram.");
+    setPendingOrder(order);
+  }
   const [charge, setCharge] = useState(""),
     [body, setBody] = useState(""),
     [topic, setTopic] = useState("question");
@@ -86,6 +137,20 @@ export function Billing({
       }
     >
       <Feedback error={r.error || pay.error || op.error || tickets.error} />
+      {notice && <p role="status">{notice}</p>}
+      {delayedOrder && (
+        <button
+          type="button"
+          className="button outline"
+          onClick={() => {
+            setPendingOrder(delayedOrder);
+            setDelayedOrder("");
+            setNotice("Проверяем подтверждение Telegram.");
+          }}
+        >
+          Проверить оплату
+        </button>
+      )}
       {r.data && view !== "support" && (
         <>
           {r.data.test && <p>Тестовая среда · тестовые Stars</p>}
@@ -122,7 +187,12 @@ export function Billing({
             {view === "subscription" &&
               r.data.plan !== "plus" &&
               (r.data.purchasable && v ? (
-                <Checkout key={v.id} version={v} refresh={r.refresh} />
+                <Checkout
+                  key={v.id}
+                  version={v}
+                  waiting={!!pendingOrder || !!delayedOrder}
+                  closed={invoiceClosed}
+                />
               ) : (
                 <p>Оформление подписки пока закрыто.</p>
               ))}
@@ -248,21 +318,18 @@ export function Billing({
     </Frame>
   );
 }
-function Checkout({ version, refresh }: { version: Version; refresh: () => void }) {
+function Checkout({
+  version,
+  waiting,
+  closed,
+}: {
+  version: Version;
+  waiting: boolean;
+  closed: (order: string, result: string) => void;
+}) {
   const { request } = useRead(null),
     op = useSubmit(),
-    [consent, agree] = useState(false),
-    [status, set] = useState(""),
-    [watch, poll] = useState(false);
-  useEffect(() => {
-    if (!watch) return;
-    let n = 0;
-    const timer = window.setInterval(() => {
-      refresh();
-      if (++n >= 12) poll(false);
-    }, 2500);
-    return () => clearInterval(timer);
-  }, [watch, refresh]);
+    [consent, agree] = useState(false);
   return (
     <div className="record-fields">
       <label>
@@ -271,7 +338,7 @@ function Checkout({ version, refresh }: { version: Version; refresh: () => void 
       </label>
       <button
         type="button"
-        disabled={!consent || op.busy}
+        disabled={!consent || op.busy || waiting}
         className="button"
         onClick={() =>
           void op.run(async () => {
@@ -285,22 +352,13 @@ function Checkout({ version, refresh }: { version: Version; refresh: () => void 
             const invoice = await request(api + "/orders/" + order.id + "/invoice", {
               method: "POST",
             });
-            app.openInvoice(invoice.url, (value) => {
-              set(
-                value === "cancelled"
-                  ? "Платёжное окно закрыто."
-                  : "Проверяем подтверждение Telegram.",
-              );
-              poll(value !== "cancelled");
-              refresh();
-            });
+            app.openInvoice(invoice.url, (value) => closed(order.id, value));
           })
         }
       >
         Оформить подписку
       </button>
       <Feedback error={op.error} />
-      {status && <p role="status">{status}</p>}
     </div>
   );
 }

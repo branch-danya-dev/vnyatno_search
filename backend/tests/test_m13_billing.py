@@ -113,6 +113,7 @@ def test_lifecycle_and_boundaries(actors, monkeypatch):
         datetime.fromisoformat(account["subscription"]["paid_until"]).timestamp() == until + 2592000
     )
     assert len(a.get(B + "/payments").json()) == 2
+    assert not emit(event(oid, "checkout"))["ok"]
     assert not b.get(B + "/payments").json()
     assert a.post(B + "/orders", json=cmd).status_code == 409
     assert admin.post(
@@ -125,7 +126,10 @@ def test_lifecycle_and_boundaries(actors, monkeypatch):
         A + "/config", json={"sales": False, "enforce": True, "available": False}
     ).is_success
     assert a.get(B + "/entitlements").json()["features"]
-    assert emit(event(oid, "checkout", first=False))["ok"]
+    # New sales can close while Telegram continues billing the accepted version.
+    assert not emit(event(oid, "checkout", first=False))["ok"]
+    assert emit(event(oid, charge="renewal-next", first=False, until=until + 2 * 2592000))["ok"]
+    assert len(a.get(B + "/payments").json()) == 3
     calls = []
 
     def telegram(method, params):
@@ -155,7 +159,7 @@ def test_lifecycle_and_boundaries(actors, monkeypatch):
     assert admin.post(refund, json={"reason": "Проверка"}).json()["state"] == "confirmed"
     assert admin.post(refund, json={"reason": "Повтор"}).status_code in (404, 409)
     assert [m for m, _ in calls].count("refundStarPayment") == 1
-    assert admin.get(A).json()["metrics"]["net"] == 50
+    assert admin.get(A).json()["metrics"]["net"] == 100
     assert emit(event(oid, "refund"))["ok"]
 
 

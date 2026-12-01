@@ -162,23 +162,19 @@ def process(conn, e):
             policy.issue(conn, "unmatched_" + e.kind, e.key)
         return outcome(conn, e.key, "rejected")
     if e.kind == "checkout":
-        if order["state"] == "paid":
-            sub = conn.execute(
-                "SELECT cancellation,revoked_at FROM billing_subscriptions WHERE id=%s", (oid,)
-            ).fetchone()
-            ok = bool(sub and sub["cancellation"] == "unknown" and not sub["revoked_at"])
-        else:
-            ok = (
-                order["state"] == "pending"
-                and order["expires_at"] > datetime.now(UTC)
-                and purchasable(conn, order["version_id"])
-                and not entitled_subscription(conn, e.owner)
+        # A new pre-checkout query on the same link cannot identify a renewal.
+        # Telegram confirms automatic renewals through recurring payment receipts.
+        ok = (
+            order["state"] == "pending"
+            and order["expires_at"] > datetime.now(UTC)
+            and purchasable(conn, order["version_id"])
+            and not entitled_subscription(conn, e.owner)
+        )
+        if ok:
+            conn.execute(
+                "UPDATE billing_orders SET state='checked',checkout_id=%s WHERE id=%s",
+                (e.key, oid),
             )
-            if ok:
-                conn.execute(
-                    "UPDATE billing_orders SET state='checked',checkout_id=%s WHERE id=%s",
-                    (e.key, oid),
-                )
         return outcome(conn, e.key, "approved" if ok else "rejected")
     if not e.charge:
         policy.issue(conn, "missing_charge", e.key)

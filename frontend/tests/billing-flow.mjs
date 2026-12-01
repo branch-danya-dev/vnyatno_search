@@ -96,7 +96,7 @@ async function open(launch) {
   await ctx.route("https://telegram.org/js/**", (r) =>
     r.fulfill({
       contentType: "application/javascript",
-      body: `window.Telegram={WebApp:{initData:${JSON.stringify(launch)},platform:'android',ready(){},expand(){},onEvent(){},offEvent(){},isVersionAtLeast(){return false},openInvoice(url,cb){window.testInvoice=url;cb('pending')}}};`,
+      body: `window.Telegram={WebApp:{initData:${JSON.stringify(launch)},platform:'android',ready(){},expand(){},onEvent(){},offEvent(){},isVersionAtLeast(){return false},openInvoice(url,cb){window.testInvoice=url;cb(window.testInvoiceResult || 'pending')}}};`,
     }),
   );
   const p = await ctx.newPage();
@@ -125,17 +125,26 @@ try {
   await admin.getByText(/Продажи включены/).waitFor();
   await buyer.reload();
   await buyer.getByRole("checkbox", { name: /Принимаю условия/ }).check();
+  await buyer.evaluate(() => {
+    window.testInvoiceResult = "cancelled";
+  });
   await buyer.getByRole("button", { name: "Оформить подписку" }).click();
-  await buyer.waitForFunction(() => Boolean(window.testInvoice));
+  await buyer.getByText("Платёжное окно закрыто.").waitFor();
+  assert.equal((await user(B)).plan, "free");
+  await buyer.evaluate(() => {
+    window.testInvoiceResult = "paid";
+  });
+  await buyer.getByRole("button", { name: "Оформить подписку" }).click();
+  await buyer.getByText("Проверяем подтверждение Telegram.").waitFor();
   const invoice = await buyer.evaluate(() => window.testInvoice),
     oid = invoice.split("$test-")[1];
   assert.ok(oid);
   assert.equal((await user(B)).plan, "free");
   assert.ok(submit(update("checkout", oid)).ok);
   const now = Math.floor(Date.now() / 1000);
-  assert.ok(submit(update("paid", oid, "initial", now + 12)).ok);
-  await buyer.reload();
+  assert.ok(submit(update("paid", oid, "initial", now + 30)).ok);
   await buyer.getByRole("heading", { name: "Ваш тариф · внятно плюс" }).waitFor();
+  await buyer.getByRole("heading", { name: "История платежей" }).waitFor();
   await buyer.screenshot({ path: root + "/02-active.png", fullPage: true });
   await user(
     "/me/searches",
@@ -167,7 +176,7 @@ try {
   ]);
   assert.ok((await user("/me/notifications")).some((n) => n.kind === "digest"));
   console.log("M13 A: frontend invoice, trusted update, M12 external digest.");
-  const expiry = Math.floor(Date.now() / 1000) + 14;
+  const expiry = Math.max(now + 31, Math.floor(Date.now() / 1000) + 14);
   const renewal = update("paid", oid, "renew", expiry, false);
   assert.ok(submit(renewal).ok);
   assert.ok(submit(renewal).ok);
