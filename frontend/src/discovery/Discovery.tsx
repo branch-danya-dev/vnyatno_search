@@ -4,11 +4,11 @@ import { problem, RequestError, usePrivateRequest } from "../api/private";
 import { useAccount } from "../api/session";
 import { Bookmark } from "../favorites/store";
 import { day, type OfferHit } from "../offer/model";
-import { OfferCard } from "../offer/OfferPage";
+import { VacancyCard } from "../offer/VacancyCard";
 import { SavedControls } from "../recommendations/Searches";
 import { employment, formats, type ResumeData } from "../resume/model";
 import { Photo } from "../resume/Photo";
-import { Icon } from "../ui/Icon";
+import { FilterChip, SearchBar } from "../ui/CatalogControls";
 import { FilterPanel } from "./FilterPanel";
 import {
   type Catalog,
@@ -181,6 +181,7 @@ function CatalogPage({ catalog, storageKey }: { catalog: Catalog; storageKey: st
   if (ctx.q.trim()) params.set("q", ctx.q.trim());
   if (ctx.tab === "personal" && ctx.source) params.set("source", ctx.source);
   if (work && (ctx.tab === "job" || ctx.tab === "project")) params.set("kind", ctx.tab);
+  if (work && ctx.tab === "personal" && ctx.personalKind) params.set("kind", ctx.personalKind);
   const query = params.toString(),
     waiting =
       settledText !== ctx.q || (ctx.tab === "personal" && ctx.source === null && !sourceError);
@@ -249,41 +250,30 @@ function CatalogPage({ catalog, storageKey }: { catalog: Catalog; storageKey: st
   return (
     <div ref={root} className="discovery">
       <div className="catalog-controls">
-        <div className="search-row">
-          <label className="search-field">
-            <Icon name="search" />
-            <input
-              type="search"
-              maxLength={160}
-              aria-label={placeholder}
-              placeholder={placeholder}
-              value={ctx.q}
-              onChange={(e) => change({ q: e.target.value })}
-            />
-          </label>
-          <button
-            className="button outline filter"
-            type="button"
-            aria-label="Расширенные фильтры"
-            onClick={() => toggle(true)}
-          >
-            <Icon name="filter" />
-          </button>
-        </div>
+        <SearchBar
+          label={placeholder}
+          value={ctx.q}
+          change={(q) => change({ q })}
+          open={() => toggle(true)}
+          expanded={open}
+          filtered={!!Object.keys(ctx.filters).length}
+        />
         <fieldset className="filter-tabs" aria-label="Категории">
           {labels.map(([key, label]) => (
-            <button
-              type="button"
-              className="button filter-tab"
+            <FilterChip
               key={key}
-              aria-pressed={ctx.tab === key}
-              onClick={() => {
+              active={ctx.tab === key}
+              choose={() => {
                 if (key !== ctx.tab)
-                  change({ tab: key, filters: normalize(catalog, key, ctx.filters) });
+                  change({
+                    tab: key,
+                    personalKind: undefined,
+                    filters: normalize(catalog, key, ctx.filters),
+                  });
               }}
             >
               {label}
-            </button>
+            </FilterChip>
           ))}
           {!work && (
             <button
@@ -315,16 +305,7 @@ function CatalogPage({ catalog, storageKey }: { catalog: Catalog; storageKey: st
               ))}
             </select>
           </label>
-        ) : choices && !sourceError ? (
-          <p>Общий каталог</p>
         ) : null)}
-      {request && (
-        <SavedControls
-          mode={work ? "work" : "hire"}
-          query={query}
-          personal={ctx.tab === "personal"}
-        />
-      )}
       {sourceError && ctx.tab === "personal" && (
         <p role="alert">
           {sourceError}{" "}
@@ -332,6 +313,15 @@ function CatalogPage({ catalog, storageKey }: { catalog: Catalog; storageKey: st
             Обновить подборку
           </button>
         </p>
+      )}
+      {ctx.tab === "personal" && ctx.personalKind && (
+        <button
+          className="button outline"
+          type="button"
+          onClick={() => change({ personalKind: undefined })}
+        >
+          {ctx.personalKind === "job" ? "Работа" : "Проекты"} ×
+        </button>
       )}
       {!!Object.keys(ctx.filters).length && (
         <div className="record-actions">
@@ -361,13 +351,15 @@ function CatalogPage({ catalog, storageKey }: { catalog: Catalog; storageKey: st
         </div>
       ) : (
         <>
-          <p role="status">
-            {loading || waiting
-              ? ctx.page > 1
-                ? "Загрузка страницы…"
-                : "Загрузка каталога…"
-              : `Найдено: ${result?.total ?? 0}`}
-          </p>
+          {(loading || waiting || !!result?.total) && (
+            <p className="catalog-count" role="status">
+              {loading || waiting
+                ? ctx.page > 1
+                  ? "Загрузка страницы…"
+                  : "Загрузка каталога…"
+                : `Найдено: ${result?.total ?? 0}`}
+            </p>
+          )}
           {!waiting && !loading && result && !result.total && (
             <p>
               {filtered
@@ -379,31 +371,29 @@ function CatalogPage({ catalog, storageKey }: { catalog: Catalog; storageKey: st
           )}
           {!waiting &&
             !loading &&
-            result?.items.map((r) => (
-              <div className="record-card saved-card" key={r.id}>
-                <Link
-                  className="discovery-item"
-                  state={{ favoriteMode: work ? "work" : "hire" }}
-                  to={`/${"external_source" in r && r.external_source ? "external" : catalog}/${r.id}`}
-                >
-                  {"kind" in r ? <OfferCard row={r} /> : <ResumeCard row={r} />}
-                  {ctx.tab === "personal" && !!r.reasons?.length && (
-                    <small>{r.reasons.join(" · ")}</small>
-                  )}
-                </Link>
-                <Bookmark
-                  mode={work ? "work" : "hire"}
-                  kind={
-                    "external_source" in r && r.external_source
-                      ? "external"
-                      : work
-                        ? "offer"
-                        : "resume"
-                  }
-                  id={r.id}
+            result?.items.map((r) =>
+              "kind" in r ? (
+                <VacancyCard
+                  key={r.id}
+                  row={r}
+                  reasons={ctx.tab === "personal" ? r.reasons : undefined}
                 />
-              </div>
-            ))}
+              ) : (
+                <div className="record-card saved-card" key={r.id}>
+                  <Link
+                    className="discovery-item"
+                    state={{ favoriteMode: "hire" }}
+                    to={`/resumes/${r.id}`}
+                  >
+                    <ResumeCard row={r} />
+                    {ctx.tab === "personal" && !!r.reasons?.length && (
+                      <small>{r.reasons.join(" · ")}</small>
+                    )}
+                  </Link>
+                  <Bookmark mode="hire" kind="resume" id={r.id} />
+                </div>
+              ),
+            )}
           {!waiting && !loading && result && result.total > result.size && (
             <div className="record-actions">
               <button
@@ -434,6 +424,25 @@ function CatalogPage({ catalog, storageKey }: { catalog: Catalog; storageKey: st
           catalog={catalog}
           tab={ctx.tab}
           initial={ctx.filters}
+          saved={
+            request
+              ? (values, validate) => (
+                  <SavedControls
+                    mode={work ? "work" : "hire"}
+                    q={ctx.q}
+                    tab={ctx.tab}
+                    personalKind={ctx.personalKind}
+                    source={ctx.tab === "personal" ? ctx.source : null}
+                    filters={values}
+                    validate={validate}
+                    restore={(next) => {
+                      change(next);
+                      toggle(false);
+                    }}
+                  />
+                )
+              : undefined
+          }
           apply={(f: Filters) => {
             change({ filters: f });
             toggle(false);

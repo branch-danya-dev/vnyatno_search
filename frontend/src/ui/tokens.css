@@ -126,3 +126,14 @@
     --press: 1;
   }
 }
+
+/* Pilot tokens are consumed by the application shell and control catalogs. */
+:root {
+  --catalog-text: 14px;
+  --catalog-meta: 12px;
+  --catalog-heading: 21px;
+  --catalog-title: 18px;
+  --catalog-radius: 17px;
+  --capsule: 999px;
+  --mode-travel: 220ms;
+}

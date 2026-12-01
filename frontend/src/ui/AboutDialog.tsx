@@ -1,7 +1,6 @@
 import { useEffect, useRef } from "react";
 import { type Mode, modes } from "../navigation/sections";
 import { useTelegramBack } from "../telegram/useTelegramBack";
-import { Fluid } from "./Fluid";
 import { Icon } from "./Icon";
 
 export function AboutDialog({
@@ -43,9 +42,10 @@ export function AboutDialog({
         </button>
       </div>
       <div className="dialog-body">
-        <Fluid />
-        <h3>Работа на понятных условиях.</h3>
-        <p>Люди, проекты и возможности — на равных.</p>
+        <p>
+          В режиме соискателя доступны вакансии и проекты. В режиме работодателя можно найти
+          специалиста и управлять предложениями команды.
+        </p>
         {(["work", "hire"] as const).map((m) => (
           <button
             key={m}

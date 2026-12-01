@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useAccount } from "../api/session";
 import { read as discoveryContext } from "../discovery/filters";
-import { useRead, useSubmit } from "../interaction/model";
-import { Icon } from "../ui/Icon";
-import { ownPath, type Page } from "./model";
+import { useRead } from "../interaction/model";
+import { BottomSheet } from "../ui/BottomSheet";
+import { FilterChip, SearchBar } from "../ui/CatalogControls";
+import type { Page } from "./model";
 import { Card, Pages } from "./Views";
 
 const tabs = {
@@ -12,7 +13,6 @@ const tabs = {
   all: "Все",
   ongoing: "В процессе",
   finished: "Завершённые",
-  mine: "Мои",
 };
 export function Feed({ hire = false }: { hire?: boolean }) {
   const owner = useAccount()?.session.account_id,
@@ -29,6 +29,7 @@ export function Feed({ hire = false }: { hire?: boolean }) {
         const remembered = sessionStorage.getItem(storage);
         if (
           remembered &&
+          new URLSearchParams(remembered).get("tab") !== "mine" &&
           !params.has("tab") &&
           !params.has("q") &&
           (!current || current === "view=cases")
@@ -70,35 +71,34 @@ export function Feed({ hire = false }: { hire?: boolean }) {
       : undefined;
   if (source) q.set("source", source);
   else q.delete("source");
-  const { data, error, refresh, request } = useRead<Page>(
-    (tab === "mine" ? ownPath : "/api/v1/discovery/cases") + "?" + q,
-  );
-  const submit = useSubmit();
+  const { data, error, refresh, request } = useRead<Page>("/api/v1/discovery/cases" + "?" + q);
+  const [draft, setDraft] = useState<URLSearchParams>(new URLSearchParams());
+  function field(key: string, value: string) {
+    setDraft((prev) => {
+      const next = new URLSearchParams(prev);
+      if (value) next.set(key, value);
+      else next.delete(key);
+      return next;
+    });
+  }
+  const keys = ["direction", "skill", "since", "until", "state", "visual", "sort"];
+  if (!hire && selected === "mine") return <Navigate replace to="/work/profile?cases=1" />;
+
   return (
     <div className="discovery">
       <div className="catalog-controls">
-        <div className="search-row">
-          <label className="search-field">
-            <Icon name="search" />
-            <input
-              type="search"
-              aria-label="Поиск по кейсам"
-              placeholder="Кейс, компетенция или автор"
-              maxLength={160}
-              value={params.get("q") || ""}
-              onChange={(e) => change("q", e.target.value)}
-            />
-          </label>
-          <button
-            type="button"
-            className="button outline filter"
-            aria-label="Расширенные фильтры"
-            aria-expanded={filters}
-            onClick={() => open(!filters)}
-          >
-            <Icon name="filter" />
-          </button>
-        </div>
+        <SearchBar
+          label="Поиск по кейсам"
+          placeholder="Кейс, компетенция или автор"
+          value={params.get("q") || ""}
+          change={(q) => change("q", q)}
+          open={() => {
+            setDraft(new URLSearchParams(params));
+            open(true);
+          }}
+          expanded={filters}
+          filtered={keys.some((k) => params.has(k))}
+        />
         <fieldset className="filter-tabs" aria-label="Категории кейсов">
           {hire ? (
             <>
@@ -120,84 +120,95 @@ export function Feed({ hire = false }: { hire?: boolean }) {
             </>
           ) : (
             Object.entries(tabs).map(([v, n]) => (
-              <button
-                type="button"
-                className="button filter-tab"
-                aria-pressed={tab === v}
-                onClick={() => change("tab", v)}
-                key={v}
-              >
+              <FilterChip key={v} active={tab === v} choose={() => change("tab", v)}>
                 {n}
-              </button>
+              </FilterChip>
             ))
           )}
         </fieldset>
       </div>
       {filters && (
-        <fieldset className="record-editor">
-          <legend>Фильтры кейсов</legend>
-          {[
-            ["direction", "Направление"],
-            ["skill", "Компетенция"],
-            ["since", "Дата публикации с"],
-            ["until", "Дата публикации по"],
-          ].map(([k, n]) => (
-            <label key={k} className="record-field">
-              {n}
-              <input
-                type={["since", "until"].includes(k) ? "date" : "text"}
-                value={params.get(k) || ""}
-                onChange={(e) => change(k, e.target.value)}
-              />
-            </label>
-          ))}
-          {tab !== "ongoing" && tab !== "finished" && (
-            <label className="record-field">
-              Состояние работы
-              <select
-                value={params.get("state") || ""}
-                onChange={(e) => change("state", e.target.value)}
-              >
-                <option value="">Любое</option>
-                <option value="ongoing">В процессе</option>
-                <option value="finished">Завершено</option>
-              </select>
-            </label>
-          )}
-          <label className="record-field">
-            Материалы
-            <select
-              value={params.get("visual") || ""}
-              onChange={(e) => change("visual", e.target.value)}
-            >
-              <option value="">Любые</option>
-              <option value="true">С визуальными материалами</option>
-              <option value="false">Только текст и показатели</option>
-            </select>
-          </label>
-          <label className="record-field">
-            Сортировка
-            <select
-              value={params.get("sort") || "relevance"}
-              onChange={(e) => change("sort", e.target.value)}
-            >
-              <option value="relevance">По релевантности</option>
-              <option value="new">Сначала новые</option>
-            </select>
-          </label>
-          <button
-            className="button quiet"
-            type="button"
-            onClick={() => {
-              const next = new URLSearchParams();
-              if (hire) next.set("view", "cases");
-              next.set("tab", tab);
+        <BottomSheet title="Фильтры кейсов" close={() => open(false)}>
+          <form
+            className="sheet-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const next = new URLSearchParams(params);
+              next.delete("page");
+              for (const key of keys) {
+                const value = draft.get(key);
+                if (value) next.set(key, value);
+                else next.delete(key);
+              }
               setParams(next, { replace: true });
+              open(false);
             }}
           >
-            Сбросить фильтры
-          </button>
-        </fieldset>
+            <div className="sheet-scroll discovery-filter-grid">
+              {[
+                ["direction", "Направление"],
+                ["skill", "Компетенция"],
+                ["since", "Дата публикации с"],
+                ["until", "Дата публикации по"],
+              ].map(([k, n]) => (
+                <label key={k} className="record-field">
+                  {n}
+                  <input
+                    type={["since", "until"].includes(k) ? "date" : "text"}
+                    value={draft.get(k) || ""}
+                    onChange={(e) => field(k, e.target.value)}
+                  />
+                </label>
+              ))}
+              {tab !== "ongoing" && tab !== "finished" && (
+                <label className="record-field">
+                  Состояние работы
+                  <select
+                    value={draft.get("state") || ""}
+                    onChange={(e) => field("state", e.target.value)}
+                  >
+                    <option value="">Любое</option>
+                    <option value="ongoing">В процессе</option>
+                    <option value="finished">Завершено</option>
+                  </select>
+                </label>
+              )}
+              <label className="record-field">
+                Материалы
+                <select
+                  value={draft.get("visual") || ""}
+                  onChange={(e) => field("visual", e.target.value)}
+                >
+                  <option value="">Любые</option>
+                  <option value="true">С визуальными материалами</option>
+                  <option value="false">Только текст и показатели</option>
+                </select>
+              </label>
+              <label className="record-field">
+                Сортировка
+                <select
+                  value={draft.get("sort") || "relevance"}
+                  onChange={(e) => field("sort", e.target.value)}
+                >
+                  <option value="relevance">По релевантности</option>
+                  <option value="new">Сначала новые</option>
+                </select>
+              </label>
+            </div>
+            <div className="record-actions">
+              <button
+                className="button outline"
+                type="button"
+                onClick={() => setDraft(new URLSearchParams())}
+              >
+                Сбросить фильтры
+              </button>
+              <button type="submit" className="button primary">
+                Применить
+              </button>
+            </div>
+          </form>
+        </BottomSheet>
       )}
       {tab === "personal" && !!sources?.resumes.length && (
         <label className="record-field">
@@ -216,22 +227,6 @@ export function Feed({ hire = false }: { hire?: boolean }) {
           </select>
         </label>
       )}
-      {!hire && request && (
-        <button
-          type="button"
-          className="button primary"
-          disabled={submit.busy}
-          onClick={() =>
-            void submit.run(async () => {
-              const row = await request(ownPath, { method: "POST" });
-              navigate("/portfolio/" + row.id + "/edit");
-            })
-          }
-        >
-          Создать публикацию
-        </button>
-      )}
-      {submit.error && <p role="alert">{submit.error}</p>}
       {error ? (
         <p role="alert">
           {error}{" "}
@@ -241,16 +236,13 @@ export function Feed({ hire = false }: { hire?: boolean }) {
         </p>
       ) : data ? (
         <>
-          <p>Найдено: {data.total}</p>
-          {!data.total && (
-            <p>
-              {tab === "mine"
-                ? "У вас пока нет подходящих кейсов."
-                : "По этим условиям пока нет работ."}
-            </p>
+          {data.total ? (
+            <p className="catalog-count">Найдено: {data.total}</p>
+          ) : (
+            <p>По этим условиям пока нет работ.</p>
           )}
           {data.items.map((r) => (
-            <Card row={r} mode={hire ? "hire" : "work"} mine={tab === "mine"} key={r.id} />
+            <Card row={r} mode={hire ? "hire" : "work"} key={r.id} />
           ))}
           <Pages {...data} change={(n) => change("page", String(n))} />
         </>

@@ -3,6 +3,7 @@ import { Link as TrustLink } from "react-router-dom";
 import { useAccount } from "../api/session";
 import { ResumeReturn } from "../interaction/Composer";
 import { ProfileInteractions } from "../interaction/Workspace";
+import { MyCases } from "../portfolio/MyCases";
 import { ResumeList } from "../resume/ResumeList";
 import { useTelegramBack } from "../telegram/useTelegramBack";
 import { EmptyState } from "../ui/EmptyState";
@@ -135,6 +136,7 @@ export function ProfilePage({ title }: { title: string }) {
       <ResumeReturn />
       <ProfileInteractions />
       <ResumeList />
+      <MyCases />
     </>
   );
 }

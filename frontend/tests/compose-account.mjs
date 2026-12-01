@@ -124,6 +124,10 @@ try {
   await exerciseInteractions(viewer, editor, origin, signed(15, 0, 8823));
   await exercisePortfolio(viewer, editor, origin, signed(16, 0, 8823), signed(17, 0));
   await exerciseFavorites(viewer, editor, origin, signed(18, 0, 8823), signed(19, 0));
+  if (process.env.UI04_BASE_URL) {
+    const { captureCatalogs } = await import("./ui04-review.mjs");
+    await captureCatalogs(browser, origin, process.env.UI04_BASE_URL, signed(77, 0, 8826));
+  }
   await exerciseTrust(
     browser,
     viewer,

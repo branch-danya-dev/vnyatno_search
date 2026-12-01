@@ -16,13 +16,13 @@ export function OfferCard({ row }: { row: Page | OfferHit }) {
     a = d.assignment;
   const external = !("data" in row) && row.external_source ? row : null;
   return (
-    <div className="record-fields">
-      <p>
+    <div className="record-fields offer-facts">
+      <p className="card-byline">
         {external ? "Внешняя вакансия · " + external.source_name : kinds[d.kind]} ·{" "}
         {row.team_name || "Команда без названия"}
       </p>
       <h2>{d.title || "Предложение без названия"}</h2>
-      <strong>
+      <strong className="card-pay">
         {external?.salary?.minimum && !external.salary.maximum
           ? "от "
           : external?.salary?.maximum && !external.salary.minimum
@@ -37,9 +37,9 @@ export function OfferCard({ row }: { row: Page | OfferHit }) {
       </p>
       {external?.location && <p>{external.location}</p>}
       {external?.salary && !external.salary.tax && <small>Налоги не указаны</small>}
-      {d.brief && <p>{d.brief}</p>}
+      {d.brief && <p className="offer-brief">{d.brief}</p>}
       {!external && (
-        <p>
+        <p className="card-footnote">
           Этапов отбора: {"steps" in d ? d.steps.length : d.step_count}
           {a.kind && ` · ${tests[a.kind]}`}
           {a.kind === "paid" && ` · ${a.amount ?? "—"} ${a.currency ?? ""}`}

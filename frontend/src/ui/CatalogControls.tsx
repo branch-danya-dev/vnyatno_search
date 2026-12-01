@@ -1,62 +1,62 @@
+import type { ReactNode } from "react";
 import { Icon } from "./Icon";
 
-const catalogs = {
-  portfolio: { search: "Кейсы, люди, направления", tabs: ["Для тебя", "Дизайн", "Аналитика"] },
-};
-
-export function CatalogControls({ slug, hiring }: { slug: string; hiring: boolean }) {
-  const catalog = Object.hasOwn(catalogs, slug)
-    ? catalogs[slug as keyof typeof catalogs]
-    : undefined;
-  const tabs =
-    catalog?.tabs ??
-    (slug === "hiring"
-      ? ["Активные", "Черновики", "Архив"]
-      : slug === "my"
-        ? hiring
-          ? ["Специалисты", "Кейсы"]
-          : ["Вакансии", "Проекты", "Кейсы"]
-        : []);
-  if (!tabs.length) return null;
+export function SearchBar({
+  label,
+  placeholder = label,
+  value,
+  change,
+  open,
+  expanded,
+  filtered,
+}: {
+  label: string;
+  placeholder?: string;
+  value: string;
+  change: (text: string) => void;
+  open: () => void;
+  expanded: boolean;
+  filtered: boolean;
+}) {
   return (
-    <div className="catalog-controls">
-      {catalog && (
-        <div
-          className="search-row"
-          title="Поиск и фильтры будут доступны после подключения каталога"
-        >
-          <label className="search-field">
-            <Icon name="search" />
-            <input
-              type="search"
-              aria-label={catalog.search}
-              placeholder={catalog.search}
-              disabled
-            />
-          </label>
-          <button
-            type="button"
-            className="button outline filter"
-            aria-label="Расширенные фильтры"
-            disabled
-          >
-            <Icon name="filter" />
-          </button>
-        </div>
-      )}
-      <fieldset className="filter-tabs" aria-label="Категории">
-        {tabs.map((tab, i) => (
-          <button
-            type="button"
-            className="button filter-tab"
-            key={tab}
-            aria-pressed={i === 0}
-            disabled
-          >
-            {tab}
-          </button>
-        ))}
-      </fieldset>
+    <div className="search-row">
+      <label className="search-field">
+        <Icon name="search" />
+        <input
+          type="search"
+          maxLength={160}
+          aria-label={label}
+          placeholder={placeholder}
+          value={value}
+          onChange={(event) => change(event.target.value)}
+        />
+      </label>
+      <button
+        className="filter"
+        type="button"
+        aria-label="Расширенные фильтры"
+        aria-haspopup="dialog"
+        aria-expanded={expanded}
+        data-filtered={filtered}
+        onClick={open}
+      >
+        <Icon name="filter" />
+      </button>
     </div>
+  );
+}
+export function FilterChip({
+  active,
+  choose,
+  children,
+}: {
+  active: boolean;
+  choose: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button type="button" className="button filter-tab" aria-pressed={active} onClick={choose}>
+      <span>{children}</span>
+    </button>
   );
 }
