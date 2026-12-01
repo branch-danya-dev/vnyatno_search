@@ -18,7 +18,14 @@ import { Icon } from "../ui/Icon";
 export type Kind = "offer" | "resume" | "portfolio_case";
 type Target = { kind: Kind; id: string };
 type Mark = { saved: boolean | null; busy: boolean; error: string };
-type Slot = { mode: Mode; target: Target; version: number; mark: Mark; listeners: Set<() => void> };
+type Slot = {
+  mode: Mode;
+  target: Target;
+  version: number;
+  mark: Mark;
+  pendingRefresh: boolean;
+  listeners: Set<() => void>;
+};
 const empty: Mark = { saved: null, busy: false, error: "" };
 export const root = "/api/v1/me/favorites/";
 const key = (mode: Mode, t: Target) => [mode, t.kind, t.id].join("/");
@@ -53,8 +60,7 @@ class Marks {
     for (const fn of this.changes) fn(mode);
   }
   invalidate(mode?: Mode) {
-    for (const slot of this.slots.values())
-      if ((!mode || slot.mode === mode) && !slot.mark.busy) this.enqueue(slot);
+    for (const slot of this.slots.values()) if (!mode || slot.mode === mode) this.enqueue(slot);
     if (mode) this.changed(mode);
   }
   private notify(slot: Slot, mark: Mark) {
@@ -62,6 +68,7 @@ class Marks {
     for (const fn of slot.listeners) fn();
   }
   private enqueue(slot: Slot) {
+    slot.pendingRefresh = true;
     this.queue.add(slot);
     if (this.scheduled) return;
     this.scheduled = true;
@@ -77,7 +84,10 @@ class Marks {
     }
   }
   private async load(mode: Mode, slots: Slot[]) {
-    const marks = slots.map((s) => ({ mark: s.mark, version: ++s.version }));
+    const marks = slots.map((s) => {
+      s.pendingRefresh = false;
+      return { mark: s.mark, version: ++s.version };
+    });
     try {
       const answer: { items: (Target & { saved: boolean })[] } = await this.request(
         root + mode + "/states",
@@ -102,7 +112,14 @@ class Marks {
     const k = key(mode, t);
     let slot = this.slots.get(k);
     if (!slot) {
-      slot = { mode, target: t, version: 0, mark: empty, listeners: new Set() };
+      slot = {
+        mode,
+        target: t,
+        version: 0,
+        mark: empty,
+        pendingRefresh: false,
+        listeners: new Set(),
+      };
       this.slots.set(k, slot);
       this.enqueue(slot);
     }
@@ -132,6 +149,8 @@ class Marks {
       this.notify(s, { saved: previous, busy: false, error: problem(e) });
     } finally {
       if (!s.listeners.size) this.slots.delete(k);
+      // Another tab or a focus refresh may have changed server state during this write.
+      else if (s.pendingRefresh) this.enqueue(s);
     }
   }
   async remove(mode: Mode, id: string) {

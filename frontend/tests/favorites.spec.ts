@@ -213,3 +213,78 @@ test("offer expiry refresh follows server time even when device dates differ", a
   expect(reads).toBe(2);
   await expect(page.locator(".favorites .record-card a")).toHaveCount(0);
 });
+
+test("another tab's change is rechecked after an in-flight bookmark completes", async ({
+  page,
+}) => {
+  const id = "00000000-0000-4000-8000-000000000001";
+  await page.route("**/discovery/sources", (r) => r.fulfill({ json: { offers: [], resumes: [] } }));
+  await page.route("**/discovery/offers?*", (r) =>
+    r.fulfill({
+      json: {
+        items: [
+          {
+            id,
+            kind: "job",
+            team_name: "Студия",
+            title: "Вакансия",
+            published_at: "2026-01-01",
+            brief: "",
+            employment: "",
+            work_format: "",
+            salary: null,
+            payments: [],
+            step_count: 0,
+            assignment: { kind: "none" },
+          },
+        ],
+        total: 1,
+        size: 16,
+        page: 1,
+      },
+    }),
+  );
+  let saved = false,
+    writes = 0,
+    release = () => {};
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/favorites/work/states", (r) => {
+    const { targets } = r.request().postDataJSON();
+    return r.fulfill({
+      json: { items: targets.map((t: { id: string; kind: string }) => ({ ...t, saved })) },
+    });
+  });
+  await page.route("**/favorites/work/offer/*", async (r) => {
+    writes++;
+    saved = true;
+    await pending;
+    await r.fulfill({ json: { saved: true } });
+  });
+  await page.goto("/work/feed");
+  const mark = page.locator(".favorite-mark");
+  await expect(mark).toBeEnabled();
+  await mark.click();
+  await expect.poll(() => writes).toBe(1);
+  await expect(mark).toBeDisabled();
+  // The PUT is committed, but its response is delayed. Another tab removes the entry.
+  saved = false;
+  await page.evaluate(async (account) => {
+    await new Promise<void>((resolve) => {
+      const name = "vnyatno:favorites:" + account;
+      const observer = new BroadcastChannel(name);
+      const sender = new BroadcastChannel(name);
+      observer.onmessage = () => {
+        observer.close();
+        sender.close();
+        resolve();
+      };
+      sender.postMessage("work");
+    });
+  }, loginFixture.account_id);
+  release();
+  await expect(mark).toBeEnabled();
+  await expect(mark).toHaveAttribute("aria-pressed", "false");
+  expect(writes).toBe(1);
+});
