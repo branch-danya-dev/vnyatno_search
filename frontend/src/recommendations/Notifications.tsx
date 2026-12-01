@@ -129,13 +129,21 @@ export function NotificationSettings() {
   return (
     <Frame heading="Настройки уведомлений">
       <Feedback error={r.error} retry={r.refresh} />
-      <SettingsForm key={account} initial={r.data} />
+      <SettingsForm key={account} initial={r.data} refresh={r.refresh} />
     </Frame>
   );
 }
-function SettingsForm({ initial }: { initial?: Pref & { reachable: boolean } }) {
-  const [draft, set] = useState<Partial<Pref>>({}),
-    [saved, done] = useState(false);
+function SettingsForm({
+  initial,
+  refresh,
+}: {
+  initial?: Pref & { reachable: boolean };
+  refresh: () => void;
+}) {
+  const [{ draft, saved }, set] = useState<{ draft: Partial<Pref>; saved: boolean }>({
+    draft: {},
+    saved: false,
+  });
   const { request } = useRead(null),
     op = useSubmit();
   if (!initial) return null;
@@ -164,8 +172,7 @@ function SettingsForm({ initial }: { initial?: Pref & { reachable: boolean } }) 
     ...draft,
   };
   function change(x: Partial<Pref>) {
-    set((previous) => ({ ...previous, ...x }));
-    done(false);
+    set((previous) => ({ draft: { ...previous.draft, ...x }, saved: false }));
   }
   return (
     <form
@@ -174,7 +181,8 @@ function SettingsForm({ initial }: { initial?: Pref & { reachable: boolean } }) 
         e.preventDefault();
         void op.run(async () => {
           await request?.(setting, json("PUT", p));
-          done(true);
+          set((previous) => (previous.draft === draft ? { draft: {}, saved: true } : previous));
+          refresh();
         });
       }}
     >

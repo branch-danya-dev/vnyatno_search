@@ -131,6 +131,60 @@ const config = {
   balance: null,
   last_reconciled: null,
 };
+
+test("saved notification preferences follow server changes without discarding newer input", async ({
+  page,
+}) => {
+  let stored = {
+    owner_id: 1,
+    work: "off",
+    hire: "off",
+    incoming: false,
+    changes: false,
+    moderation: false,
+    telegram: false,
+    timezone: "UTC",
+    quiet_from: null,
+    quiet_to: null,
+    reachable: true,
+  };
+  let reads = 0,
+    writes = 0;
+  let finish = () => {};
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  await page.route("**/api/v1/me/notification-preferences", async (r) => {
+    if (r.request().method() === "PUT") {
+      writes++;
+      stored = { ...stored, ...r.request().postDataJSON() };
+      if (writes === 2) await pending;
+    } else reads++;
+    return r.fulfill({ json: stored });
+  });
+  await page.goto("/notification-settings");
+  const frequency = page.getByLabel("Подборки работы");
+  await frequency.selectOption("weekly");
+  await page.getByRole("button", { name: "Сохранить настройки" }).click();
+  await expect(page.getByText("Настройки сохранены.")).toBeVisible();
+  await expect(frequency).toHaveValue("weekly");
+  expect(stored.work).toBe("weekly");
+  stored = { ...stored, work: "off" };
+  const before = reads;
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect.poll(() => reads).toBeGreaterThan(before);
+  await expect(frequency).toHaveValue("off");
+  await frequency.selectOption("daily");
+  await page.getByRole("button", { name: "Сохранить настройки" }).click();
+  await expect.poll(() => writes).toBe(2);
+  await frequency.selectOption("weekly");
+  const beforeSave = reads;
+  finish();
+  await expect.poll(() => reads).toBeGreaterThan(beforeSave);
+  await expect(frequency).toHaveValue("weekly");
+  await expect(page.getByText("Настройки сохранены.")).toHaveCount(0);
+  expect(stored.work).toBe("daily");
+});
 const finance = {
   config,
   version: null,
