@@ -142,7 +142,7 @@ def remove(owner, tid, oid, version, confirm):
             raise ApiError(422, "confirm_delete", "Подтвердите удаление предложения.")
         try:
             conn.execute("DELETE FROM offers WHERE id=%s", (oid,))
-        except psycopg.errors.ForeignKeyViolation:
+        except (psycopg.errors.ForeignKeyViolation, psycopg.errors.RestrictViolation):
             raise ApiError(409, "offer_in_use", "У предложения есть связанные записи.") from None
 
 

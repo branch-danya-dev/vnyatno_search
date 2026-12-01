@@ -159,7 +159,7 @@ def delete(owner, tid, version, confirm):
             raise ApiError(422, "confirm_delete", "Подтвердите удаление команды.")
         try:
             conn.execute("DELETE FROM teams WHERE id=%s", (tid,))
-        except psycopg.errors.ForeignKeyViolation:
+        except (psycopg.errors.ForeignKeyViolation, psycopg.errors.RestrictViolation):
             raise ApiError(409, "team_in_use", "У команды есть связанные записи.") from None
         # The selection FK clears the deleted row. Pin the replacement in the same transaction.
         state = workspace(conn, owner)
