@@ -42,6 +42,8 @@ class Query(Fields):
 
 
 class OfferQuery(Query):
+    origin: str = Field(default="", pattern=r"^[a-z0-9-]{0,60}$")
+    include_unknown_pay: bool = False
     kind: Literal["job", "project"] | None = None
     employment: Literal["full", "part", "project", "contract"] | None = None
     work_format: Literal["office", "hybrid", "remote"] | None = None
@@ -123,6 +125,9 @@ class CardSalary(Cash):
 
 
 class OfferCard(Fields):
+    external_source: str | None = None
+    source_name: str | None = None
+    location: str | None = None
     response_pct: int | None = None
     id: UUID
     title: str
@@ -135,7 +140,7 @@ class OfferCard(Fields):
     brief: str
     step_count: int
     assignment: TaskSummary
-    published_at: datetime
+    published_at: datetime | None
 
 
 class ResumeCard(Fields):

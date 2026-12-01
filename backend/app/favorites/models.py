@@ -7,7 +7,7 @@ from app.api.errors import ApiError
 from app.core.fields import Fields
 
 Mode = Literal["work", "hire"]
-Kind = Literal["offer", "resume", "portfolio_case"]
+Kind = Literal["external", "offer", "resume", "portfolio_case"]
 Category = Literal["all", "job", "project", "resume", "portfolio_case"]
 
 
@@ -30,6 +30,6 @@ class Search(Fields):
 
 def check_mode(mode, kind):
     if (mode == "work" and kind == "resume") or (
-        mode == "hire" and kind in ("offer", "job", "project")
+        mode == "hire" and kind in ("external", "offer", "job", "project")
     ):
         raise ApiError(422, "favorite_mode", "Этот тип материала недоступен в выбранном режиме.")

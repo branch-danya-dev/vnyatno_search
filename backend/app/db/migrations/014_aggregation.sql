@@ -1,0 +1,77 @@
+CREATE TABLE vacancy_sources (
+    code text PRIMARY KEY, name text NOT NULL, kind text NOT NULL, official_url text NOT NULL,
+    adapter text NOT NULL, domains text[] NOT NULL, terms_url text NOT NULL, material_scope text NOT NULL,
+    permission text NOT NULL DEFAULT 'pending' CHECK(permission IN ('confirmed','pending','denied')),
+    status text NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','active','paused','error','disabled')),
+    interval_hours integer NOT NULL DEFAULT 6 CHECK(interval_hours BETWEEN 1 AND 168),
+    gap_seconds integer NOT NULL DEFAULT 2 CHECK(gap_seconds BETWEEN 0 AND 120),
+    ttl_hours integer NOT NULL DEFAULT 72 CHECK(ttl_hours BETWEEN 1 AND 720),
+    last_success timestamptz, last_attempt timestamptz, next_due timestamptz NOT NULL DEFAULT now(),
+    failure text, checkpoint text, CHECK(status NOT IN ('active','error') OR permission='confirmed')
+);
+INSERT INTO vacancy_sources(code,name,kind,official_url,adapter,domains,terms_url,material_scope,permission)
+VALUES ('trudvsem','Работа России','api','https://trudvsem.ru/opendata/api','trudvsem',
+ ARRAY['opendata.trudvsem.ru','trudvsem.ru'],'https://data.gov.ru/information-usage',
+ 'Структурированные сведения о вакансии с указанием источника. Без контактов и исходных документов.','confirmed');
+
+CREATE TABLE vacancy_runs (
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, source text NOT NULL REFERENCES vacancy_sources,
+ state text NOT NULL DEFAULT 'queued' CHECK(state IN ('queued','running','ok','failed','cancelled')),
+ mode text NOT NULL DEFAULT 'full' CHECK(mode IN ('full','delta','sample')),
+ cursor integer NOT NULL DEFAULT 0, watermark text, started_at timestamptz DEFAULT now(), ended_at timestamptz,
+ inserted integer DEFAULT 0, updated integer DEFAULT 0, duplicates integer DEFAULT 0, closed integer DEFAULT 0,
+ seen integer DEFAULT 0, error text
+);
+CREATE UNIQUE INDEX vacancy_run_inflight ON vacancy_runs(source) WHERE state IN ('queued','running');
+CREATE INDEX vacancy_runs_history ON vacancy_runs(source,id DESC);
+CREATE TABLE external_vacancies (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), source text NOT NULL REFERENCES vacancy_sources,
+ external_id text NOT NULL, employer text NOT NULL, fields jsonb NOT NULL, url text NOT NULL, apply_url text,
+ group_key text NOT NULL, original boolean NOT NULL DEFAULT false, published_at timestamptz,
+ first_seen timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+ checked_at timestamptz NOT NULL DEFAULT now(), valid_until timestamptz NOT NULL, deadline timestamptz,
+ state text NOT NULL CHECK(state IN ('active','stale','expired','removed')),
+ seen_run bigint REFERENCES vacancy_runs ON DELETE SET NULL, UNIQUE(source,external_id)
+);
+CREATE INDEX external_group ON external_vacancies(group_key,original DESC,first_seen,id) WHERE state='active';
+CREATE INDEX external_recent ON external_vacancies(coalesce(published_at,first_seen) DESC,id DESC) WHERE state='active';
+CREATE INDEX external_source_state ON external_vacancies(source,state,valid_until);
+CREATE INDEX external_document ON external_vacancies USING gin ((offer_document(fields) || discovery_vector(employer))) WHERE state='active';
+CREATE TABLE vacancy_takedowns (
+ source text REFERENCES vacancy_sources, external_key text NOT NULL, PRIMARY KEY(source,external_key)
+);
+ALTER TABLE trust_requests ALTER COLUMN subject DROP NOT NULL,
+ DROP CONSTRAINT trust_requests_target_kind_check,
+ ADD COLUMN external_id uuid REFERENCES external_vacancies ON DELETE SET NULL,
+ ADD CHECK(target_kind IN ('offer','team','resume','portfolio_case','interaction','participant','restriction','external')),
+ ADD CHECK(subject IS NOT NULL OR (kind='report' AND target_kind='external'));
+ALTER TABLE trust_limits ALTER COLUMN owner_id DROP NOT NULL,
+ ADD CHECK(owner_id IS NOT NULL OR (kind='hide' AND target_kind='external'));
+CREATE TABLE external_limit_groups (
+ limit_id uuid REFERENCES trust_limits, group_key text NOT NULL, PRIMARY KEY(limit_id,group_key)
+);
+CREATE INDEX external_limit_key ON external_limit_groups(group_key);
+CREATE VIEW available_external AS SELECT v.* FROM external_vacancies v JOIN vacancy_sources s ON s.code=v.source
+ WHERE s.permission='confirmed' AND s.status IN ('active','error') AND v.state='active'
+ AND v.valid_until>statement_timestamp() AND (v.deadline IS NULL OR v.deadline>statement_timestamp())
+ AND NOT EXISTS(SELECT 1 FROM trust_hidden h WHERE h.target_kind='external' AND h.target=v.id)
+ AND NOT EXISTS(SELECT 1 FROM external_limit_groups g JOIN trust_active_limits l ON l.id=g.limit_id
+                WHERE g.group_key=v.group_key);
+CREATE VIEW external_catalog AS SELECT e.* FROM available_external e WHERE NOT EXISTS(
+ SELECT 1 FROM available_external d WHERE d.group_key=e.group_key AND d.id<>e.id
+ AND ((NOT d.original),d.first_seen,d.id)<((NOT e.original),e.first_seen,e.id));
+CREATE VIEW catalog_offers AS
+ SELECT a.id,a.team_id,a.team_name,a.kind,a.published_at,a.published_at AS sort_date,a.fields,a.search_doc,a.team_doc,
+ NULL::text AS external_source,NULL::text AS source_name FROM active_offers a
+ UNION ALL SELECT e.id,NULL::uuid,e.employer,'job',e.published_at,coalesce(e.published_at,e.first_seen),e.fields,
+ offer_document(e.fields),discovery_vector(e.employer),e.source,s.name FROM external_catalog e JOIN vacancy_sources s ON e.source=s.code;
+ALTER TABLE favorites ADD COLUMN external_id uuid REFERENCES external_vacancies ON DELETE CASCADE,
+ DROP CONSTRAINT favorites_check, DROP COLUMN entity_type, DROP COLUMN target_id;
+ALTER TABLE favorites ADD COLUMN entity_type text GENERATED ALWAYS AS
+ (CASE WHEN offer_id IS NOT NULL THEN 'offer' WHEN resume_id IS NOT NULL THEN 'resume'
+ WHEN external_id IS NOT NULL THEN 'external' ELSE 'portfolio_case' END) STORED,
+ ADD COLUMN target_id uuid GENERATED ALWAYS AS (coalesce(offer_id,resume_id,case_id,external_id)) STORED,
+ ADD CHECK(num_nonnulls(offer_id,resume_id,case_id,external_id)=1),
+ ADD CHECK(external_id IS NULL OR mode='work'), ADD UNIQUE(owner_id,mode,entity_type,target_id);
+CREATE INDEX favorites_type_recent ON favorites(owner_id,mode,entity_type,saved_at DESC,id DESC);
+CREATE INDEX favorites_external_fk ON favorites(external_id) WHERE external_id IS NOT NULL;

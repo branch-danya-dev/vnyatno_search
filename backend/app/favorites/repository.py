@@ -5,12 +5,22 @@ from app.favorites.models import check_mode
 from app.team.repository import transaction
 from app.trust.metrics import offer_cards
 
-COLUMNS = {"offer": "offer_id", "resume": "resume_id", "portfolio_case": "case_id"}
+COLUMNS = {
+    "external": "external_id",
+    "offer": "offer_id",
+    "resume": "resume_id",
+    "portfolio_case": "case_id",
+}
 SCOPE = "owner_id=%s AND mode=%s AND entity_type=%s AND target_id=%s"
 
 
 def visible_target(conn, kind, tid):
-    if kind == "offer":
+    if kind == "external":
+        locked = conn.execute(
+            "SELECT id FROM external_vacancies WHERE id=%s FOR SHARE", (tid,)
+        ).fetchone()
+        public = "SELECT id FROM available_external WHERE id=%s"
+    elif kind == "offer":
         locked = conn.execute(
             "SELECT o.id FROM offers o JOIN teams t ON t.id=o.team_id WHERE o.id=%s FOR SHARE OF t",
             (tid,),
@@ -81,6 +91,17 @@ def page_cards(conn, rows, owner):
         ids[r["entity_type"]].append(r["target_id"])
     # Only hydrate the bounded page, always through the current public projection.
     cards = {}
+    if ids["external"]:
+        for r in conn.execute(
+            "SELECT e.id,e.employer AS team_name,e.source AS external_source,s.name AS source_name,"
+            "e.published_at,e.fields,e.valid_until AS expires_at FROM available_external e "
+            "JOIN vacancy_sources s ON s.code=e.source WHERE e.id=ANY(%s)",
+            (ids["external"],),
+        ):
+            fields = r.pop("fields")
+            cards["external", r["id"]] = (
+                r | fields | {"kind": "job", "payments": [], "assignment": {}, "step_count": 0}
+            )
     if ids["offer"]:
         offers = conn.execute(
             "SELECT " + OFFER_FIELDS + ",expires_at,EXISTS(SELECT 1 FROM teams t WHERE "
@@ -126,19 +147,23 @@ def listing(owner, mode, q):
     clauses = ["f.owner_id=%(owner)s", "f.mode=%(mode)s"]
     if q.category in ("job", "project"):
         # Offer kind is fixed by M5; a hidden card needs no private fields to stay in its tab.
-        joins.append("JOIN offers kind_source ON kind_source.id=f.offer_id")
-        clauses.append("kind_source.kind=%(category)s")
+        joins.append("LEFT JOIN offers kind_source ON kind_source.id=f.offer_id")
+        clauses.append(
+            "(kind_source.kind=%(category)s OR (f.external_id IS NOT NULL AND %(category)s='job'))"
+        )
     elif q.category != "all":
         clauses.append("f.entity_type=%(category)s")
     if q.q:
         joins.extend(
             [
                 "LEFT JOIN active_offers o ON o.id=f.offer_id",
+                "LEFT JOIN available_external e ON e.id=f.external_id",
                 "LEFT JOIN published_resumes r ON r.id=f.resume_id",
                 "LEFT JOIN trust_public_cases c ON c.id=f.case_id",
             ]
         )
         clauses.append("""((o.search_doc || o.team_doc) @@ discovery_query(%(q)s)
+            OR (offer_document(e.fields) || discovery_vector(e.employer)) @@ discovery_query(%(q)s)
             OR (r.search_doc || discovery_vector(concat_ws(' ',r.data->>'first_name',
                 r.data->>'last_name'))) @@ discovery_query(%(q)s)
             OR CASE WHEN c.status='published' THEN discovery_vector(c.search_text)

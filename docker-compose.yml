@@ -32,6 +32,19 @@ services:
       timeout: 3s
       retries: 12
 
+  vacancy-worker:
+    build: ./backend
+    command: ["python", "-m", "app.aggregation.worker"]
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGDATABASE: ${POSTGRES_DB:-vnyatno}
+      PGUSER: ${POSTGRES_USER:-vnyatno}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+
   frontend:
     build: ./frontend
     ports:
