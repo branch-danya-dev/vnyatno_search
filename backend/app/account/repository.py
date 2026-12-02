@@ -7,6 +7,7 @@ from psycopg.rows import dict_row
 from app.account.models import Login, Owner, Participant, TelegramUser
 
 ACCOUNT_FIELDS = "display_name, created_at, updated_at, last_login_at"
+SESSION_CLEANUP_BATCH = 100
 
 
 def token_hash(token: str) -> bytes:
@@ -29,7 +30,16 @@ def start_session(user: TelegramUser, lifetime: int) -> Login:
             (user.id, user.first_name[:80]),
         ).fetchone()
         assert account is not None
-        conn.execute("DELETE FROM participant_sessions WHERE expires_at <= now()")
+        conn.execute(
+            """
+            WITH expired AS (
+                SELECT token_hash FROM participant_sessions WHERE expires_at <= now()
+                ORDER BY expires_at LIMIT %s FOR UPDATE SKIP LOCKED
+            )
+            DELETE FROM participant_sessions s USING expired WHERE s.token_hash=expired.token_hash
+            """,
+            (SESSION_CLEANUP_BATCH,),
+        )
         conn.execute(
             "INSERT INTO participant_sessions (token_hash, account_id, expires_at) "
             "VALUES (%s, %s, clock_timestamp() + make_interval(secs => %s))",

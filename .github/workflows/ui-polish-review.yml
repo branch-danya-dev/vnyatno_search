@@ -30,6 +30,24 @@ jobs:
           node tests/polish-review.mjs
       - name: Assemble component screenshots
         run: docker compose run --rm --no-deps -T --user "$(id -u):$(id -g)" -v "$PWD/frontend/test-results/ui-fix-02:/evidence" seed python /review/contact_sheet.py
+      - name: Restore the populated review database into a new database
+        run: |
+          set -euo pipefail
+          db() { docker compose exec -T db "$@"; }
+          original=vnyatno_ui_review
+          restored=vnyatno_ui_restore
+          dump="$RUNNER_TEMP/review.dump"
+          trap 'rm -f -- "$dump"' EXIT
+          db pg_dump -U reviewer -Fc -d "$original" > "$dump"
+          db createdb -U reviewer "$restored"
+          db pg_restore -U reviewer --exit-on-error --single-transaction -d "$restored" < "$dump"
+          for database in "$original" "$restored"; do
+            db psql -XAt -v ON_ERROR_STOP=1 -U reviewer -d "$database" < dev/review/restore-inventory.sql > "$RUNNER_TEMP/$database.txt"
+          done
+          diff -u "$RUNNER_TEMP/$original.txt" "$RUNNER_TEMP/$restored.txt"
+          grep -Eq '^public.communication_messages\|[1-9][0-9]*\|' "$RUNNER_TEMP/$restored.txt"
+          grep -Eq '^public.resumes\|[1-9][0-9]*\|' "$RUNNER_TEMP/$restored.txt"
+          wc -l < "$RUNNER_TEMP/$restored.txt"
       - if: failure()
         run: docker compose logs --tail 65 seed backend review-host frontend
       - if: always()

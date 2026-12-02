@@ -131,8 +131,27 @@ try {
     await expect(
       w.p.getByText("Да, начало рабочего дня можно согласовать с командой.", { exact: true }),
     ).toBeVisible({ timeout: 15000 });
-    await w.p.getByLabel("Сообщение", { exact: true }).fill("Спасибо. Предлагаю короткую встречу.");
-    await btn(w.p, "Отправить сообщение").click();
+    const composer = w.p.getByLabel("Сообщение", { exact: true });
+    const send = btn(w.p, "Отправить сообщение");
+    const sent = "Спасибо. Предлагаю короткую встречу.";
+    const next = "Удобно ли завтра после обеда?";
+    const messages = "**/rooms/*/messages";
+    await w.p.route(messages, async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      const response = await route.fetch();
+      await composer.fill(next);
+      await route.fulfill({ response });
+    });
+    await composer.fill(sent);
+    await send.click();
+    await expect(send).toBeEnabled();
+    await expect(composer).toHaveValue(next);
+    await w.p.unroute(messages);
+    await send.click();
+    await expect(composer).toBeEmpty();
+    for (const text of [sent, next]) {
+      await expect(t.p.getByText(text, { exact: true })).toHaveCount(1, { timeout: 15000 });
+    }
     await btn(w.p, "Предложить договорённость").click();
     await w.p.getByLabel("Название", { exact: true }).fill("Встреча с командой");
     await w.p.getByLabel("Ответственная сторона").selectOption("peer");

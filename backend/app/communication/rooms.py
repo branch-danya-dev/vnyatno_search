@@ -6,21 +6,18 @@ from app.communication import context
 from app.team.repository import transaction
 from app.trust.guards import allow
 
+CHAT_NOTICE_EXISTS = (
+    "SELECT 1 FROM notifications WHERE owner_id=%s AND kind='chat_message' AND "
+    "target=%s AND (read_at IS NULL OR created_at>now()-interval '5 minutes') LIMIT 1"
+)
+
 
 def notice(conn, owner, room, kind, token=None):
     if conn.execute(
         "SELECT 1 FROM communication_reads WHERE room=%s AND owner_id=%s AND muted", (room, owner)
     ).fetchone():
         return
-    if (
-        kind == "message"
-        and conn.execute(
-            "SELECT 1 FROM notifications WHERE owner_id=%s AND kind='chat_message' AND "
-            "target=%s AND (read_at IS NULL OR created_at>now()-interval '5 minutes') "
-            "LIMIT 1",
-            (owner, room),
-        ).fetchone()
-    ):
+    if kind == "message" and conn.execute(CHAT_NOTICE_EXISTS, (owner, room)).fetchone():
         return
     if (
         token

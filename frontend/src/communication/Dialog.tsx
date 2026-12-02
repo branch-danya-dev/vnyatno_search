@@ -101,8 +101,7 @@ function Thread({ id }: { id: string }) {
     nav = useNavigate(),
     loc = useLocation();
   usePolling(r.refresh);
-  const [entry, set] = useState(""),
-    [key, renew] = useState(() => crypto.randomUUID());
+  const [draft, setDraft] = useState(() => ({ text: "", key: crypto.randomUUID() }));
   const [panel, sheet] = useState(""),
     [text, write] = useState(""),
     [due, date] = useState(""),
@@ -351,10 +350,10 @@ function Thread({ id }: { id: string }) {
           onSubmit={(e) => {
             e.preventDefault();
             void op.run(async () => {
-              if (!r.request || !entry.trim()) return;
-              await r.request(url + "/messages", json("POST", { text: entry, key }));
-              set("");
-              renew(crypto.randomUUID());
+              if (!r.request || !draft.text.trim()) return;
+              await r.request(url + "/messages", json("POST", draft));
+              const empty = { text: "", key: crypto.randomUUID() };
+              setDraft((current) => (current.key === draft.key ? empty : current));
               pinned.current = true;
               sync();
             });
@@ -372,17 +371,14 @@ function Thread({ id }: { id: string }) {
             placeholder="Сообщение"
             rows={1}
             maxLength={4000}
-            value={entry}
-            onChange={(e) => {
-              set(e.target.value);
-              renew(crypto.randomUUID());
-            }}
+            value={draft.text}
+            onChange={(e) => setDraft({ text: e.target.value, key: crypto.randomUUID() })}
           />
           <Button
             type="submit"
             className="comm-send"
             aria-label="Отправить сообщение"
-            disabled={!entry.trim() || op.busy}
+            disabled={!draft.text.trim() || op.busy}
           >
             <ArrowUp />
           </Button>

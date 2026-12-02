@@ -113,6 +113,28 @@ jobs:
       - run: uv run --locked ruff format --diff .
       - run: uv run --locked ruff check .
       - run: uv run --locked pytest -q
+      - name: Record chat notification query plans
+        if: matrix.component == 'backend'
+        run: |
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          import sys
+          from pathlib import Path
+          data = json.loads(Path("test-results/chat-notice-plans.json").read_text())
+          print("| Case | Blocks before / after | Median ms before / after |")
+          print("| --- | --- | --- |")
+          for name, old in data["before"].items():
+              new = data["after"][name]
+              line = f"| {name} | {old['blocks']} / {new['blocks']} | {old['median_ms']} / {new['median_ms']} |"
+              print(line)
+              print(line, file=sys.stderr)
+          PY
+      - uses: actions/upload-artifact@v7.0.2
+        if: matrix.component == 'backend'
+        with:
+          name: mvp-chat-notice-plans
+          path: backend/test-results/chat-notice-plans.json
+          if-no-files-found: error
 
   compose:
     runs-on: ubuntu-24.04
@@ -134,6 +156,13 @@ jobs:
           curl -fsS http://127.0.0.1:8080/work/portfolio | grep -q '<div id="root">'
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"init_data":"fixture"}' http://127.0.0.1:8080/api/v1/auth/telegram)" = 503
           docker compose --profile telegram run --rm --no-deps bot python -c "from vnyatno_bot.__main__ import main; assert callable(main)"
+      - name: Verify database outage detection and recovery
+        run: |
+          docker compose stop db
+          curl -fsS http://127.0.0.1:8080/api/v1/health | jq -e '.status == "ok"'
+          test "$(curl --max-time 8 -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/v1/ready)" = 503
+          docker compose up -d --wait --wait-timeout 90 db
+          curl --fail --retry 8 --retry-all-errors --retry-delay 1 -s http://127.0.0.1:8080/api/v1/ready | jq -e '.status == "ok"'
       - name: Check profile persistence through volume reuse
         env:
           BOT_TOKEN: ci-profile-fixture
