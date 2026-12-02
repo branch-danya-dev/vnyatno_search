@@ -3,8 +3,14 @@ from uuid import uuid4
 
 from app.communication import capacity as cap
 from app.communication import context
+from app.communication.retention import purge_rooms
 from app.team.repository import transaction
 from app.trust.guards import allow
+
+CHAT_NOTICE_EXISTS = (
+    "SELECT 1 FROM notifications WHERE owner_id=%s AND kind='chat_message' AND "
+    "target=%s AND (read_at IS NULL OR created_at>now()-interval '5 minutes') LIMIT 1"
+)
 
 
 def notice(conn, owner, room, kind, token=None):
@@ -12,15 +18,7 @@ def notice(conn, owner, room, kind, token=None):
         "SELECT 1 FROM communication_reads WHERE room=%s AND owner_id=%s AND muted", (room, owner)
     ).fetchone():
         return
-    if (
-        kind == "message"
-        and conn.execute(
-            "SELECT 1 FROM notifications WHERE owner_id=%s AND kind='chat_message' AND "
-            "target=%s AND (read_at IS NULL OR created_at>now()-interval '5 minutes') "
-            "LIMIT 1",
-            (owner, room),
-        ).fetchone()
-    ):
+    if kind == "message" and conn.execute(CHAT_NOTICE_EXISTS, (owner, room)).fetchone():
         return
     if (
         token
@@ -147,7 +145,9 @@ def start(owner, b):
         if linked:
             rid = linked["id"]
             previous = conn.execute(
-                "SELECT * FROM conversations WHERE id=%s FOR UPDATE", (rid,)
+                "SELECT *,ended < (SELECT communication_history_cutoff()) AS expired "
+                "FROM conversations WHERE id=%s FOR UPDATE",
+                (rid,),
             ).fetchone()
         else:
             cap.reserve(conn, key)
@@ -164,9 +164,12 @@ def start(owner, b):
             ):
                 raise cap.conflict("Обсуждение этого обращения уже завершено.")
             cap.outbound(conn, owner)
+            if previous["expired"] and not previous["history_purged"]:
+                purge_rooms(conn, [rid])
             conn.execute(
                 "UPDATE conversations SET state='pending',due=communication_due(now()), "
-                "first_answer=NULL,extended=false,ended=NULL,reminded=NULL,missed=NULL "
+                "first_answer=NULL,extended=false,ended=NULL,history_purged=false,"
+                "reminded=NULL,missed=NULL "
                 "WHERE id=%s",
                 (rid,),
             )
@@ -193,7 +196,7 @@ def send(owner, rid, b):
     with transaction() as conn:
         r = context.party(conn, owner, rid, True)
         prior = conn.execute(
-            "SELECT id,body FROM communication_messages WHERE room=%s AND author=%s AND "
+            "SELECT id,body FROM communication_visible_messages WHERE room=%s AND author=%s AND "
             "request_key=%s",
             (rid, owner, b.key),
         ).fetchone()
@@ -312,7 +315,7 @@ def protect(conn, owner, peer, r, b):
                 (owner, target),
             ).fetchone()
         evidence = conn.execute(
-            "SELECT body FROM communication_messages WHERE room=%s AND author=%s AND "
+            "SELECT body FROM communication_visible_messages WHERE room=%s AND author=%s AND "
             "(%s::bigint IS NULL OR id=%s) ORDER BY id DESC LIMIT 1",
             (r["id"], peer, b.message_id, b.message_id),
         ).fetchone()

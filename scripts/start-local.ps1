@@ -11,12 +11,12 @@ function Wait-Health([string]$origin) {
     $deadline = (Get-Date).AddSeconds(90)
     do {
         try {
-            $health = Invoke-RestMethod "$origin/api/v1/health" -UseBasicParsing -TimeoutSec 5 -MaximumRedirection 0
+            $health = Invoke-RestMethod "$origin/api/v1/ready" -UseBasicParsing -TimeoutSec 5 -MaximumRedirection 0
             if ($health.status -eq 'ok') { return }
         } catch { }
         Start-Sleep -Seconds 2
     } while ((Get-Date) -lt $deadline)
-    throw "Health check failed: $origin/api/v1/health"
+    throw "Health check failed: $origin/api/v1/ready"
 }
 
 function Get-TunnelUrl([string]$origin, [string]$cache) {

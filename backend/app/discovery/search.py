@@ -104,7 +104,7 @@ def resume_conditions(q: ResumeQuery):
     if q.case_terms:
         clauses.append(
             "EXISTS(SELECT 1 FROM resume_cases rc JOIN trust_public_cases pc ON "
-            "pc.id=rc.case_id WHERE rc.resume_id=published_resumes.id AND "
+            "pc.id=rc.case_id WHERE rc.resume_id=catalog_resumes.id AND "
             "discovery_vector(pc.search_text) @@ discovery_query(%(case_terms)s))"
         )
     if q.q:
@@ -202,7 +202,7 @@ def catalog_scope(q, extra=()):
         clauses.append("published_at >= (%(since)s::date::timestamp AT TIME ZONE 'UTC')")
     if q.until:
         clauses.append("published_at < ((%(until)s::date+1)::timestamp AT TIME ZONE 'UTC')")
-    table = "catalog_offers" if offers else "published_resumes"
+    table = "catalog_offers" if offers else "catalog_resumes"
     if offers and q.q:
         table = """(SELECT * FROM catalog_internal WHERE id IN (
             SELECT id FROM offers WHERE status='published' AND offer_document(data) @@
@@ -218,11 +218,6 @@ discovery_query(%(q)s)
         clauses.append(
             "(team_id IS NULL OR 't:'||team_id NOT IN (SELECT scope FROM "
             "communication_unavailable))"
-        )
-    else:
-        clauses.append(
-            "id NOT IN (SELECT r.id FROM communication_unavailable u JOIN resumes r ON "
-            "u.scope='p:'||r.telegram_id)"
         )
     clauses.extend(extra)
     scope = " FROM " + table + (" WHERE " + " AND ".join(clauses) if clauses else "")

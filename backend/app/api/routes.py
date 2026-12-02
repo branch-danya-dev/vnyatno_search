@@ -1,5 +1,6 @@
 from typing import Annotated, Literal
 
+import psycopg
 from fastapi import APIRouter, Depends
 from psycopg import OperationalError
 from pydantic import BaseModel, ConfigDict, Field
@@ -10,6 +11,7 @@ from app.account.repository import rename, start_session
 from app.api.errors import ApiError
 from app.api.identity import current_owner, verified_user
 from app.core.config import Settings, get_settings
+from app.db.migrate import MIGRATIONS
 
 router = APIRouter(prefix="/api/v1")
 
@@ -25,6 +27,22 @@ class TelegramCredentials(BaseModel):
 
 @router.get("/health", response_model=Health)
 def health() -> Health:
+    return Health()
+
+
+@router.get("/ready", response_model=Health)
+def ready() -> Health:
+    versions = [script.stem for script in MIGRATIONS]
+    try:
+        with psycopg.connect(connect_timeout=2) as conn:
+            conn.execute("SET LOCAL statement_timeout = '1s'")
+            row = conn.execute(
+                "SELECT count(*) FROM schema_migrations WHERE version=ANY(%s)", (versions,)
+            ).fetchone()
+    except psycopg.Error:
+        row = None
+    if row != (len(versions),):
+        raise ApiError(503, "database_unavailable", "База данных пока не готова.")
     return Health()
 
 

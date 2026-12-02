@@ -4,20 +4,22 @@ Telegram Mini App для поиска работы, специалистов и 
 
 ## Запуск через Docker Compose
 
-Требуются Git и Docker с Compose v2, поддерживающим `up --wait`. Для проверки M11 используйте ветку `feature/m11-vacancy-aggregation`.
+Требуются Git и Docker с Compose v2, поддерживающим `up --wait`. До интеграции релизной ветки в `main` используйте ветку кандидата MVP v1.
 
 ```sh
-git clone --branch feature/m11-vacancy-aggregation https://github.com/branch-danya-dev/vnyatno_search.git
+git clone --branch fix/mvp-v1-technical-audit https://github.com/branch-danya-dev/vnyatno_search.git
 cd vnyatno_search
 cp .env.example .env
 ```
 
-В PowerShell скопируйте настройки командой `Copy-Item .env.example .env`. До первого запуска задайте собственный `POSTGRES_PASSWORD` в `.env`. В существующей установке M0 добавьте строку в имеющийся `.env`, сохранив `BOT_TOKEN` и `MINI_APP_URL`. Затем выполните `docker compose up -d --build --wait`. Откройте [приложение](http://localhost:8080) или [health-check](http://localhost:8080/api/v1/health). Нормальный ответ API — `{"status":"ok"}`. Compose публикует один порт на loopback. Nginx отдаёт сборку и проксирует `/api/` в FastAPI.
+В PowerShell скопируйте настройки командой `Copy-Item .env.example .env`. До первого запуска задайте собственный `POSTGRES_PASSWORD` в `.env`. В существующей установке M0 добавьте строку в имеющийся `.env`, сохранив `BOT_TOKEN` и `MINI_APP_URL`. Затем выполните `docker compose up -d --build --wait`. Откройте [приложение](http://localhost:8080) или [проверку готовности API и базы](http://localhost:8080/api/v1/ready). Нормальный ответ API — `{"status":"ok"}`. Compose публикует один порт на loopback. Nginx отдаёт сборку и проксирует `/api/` в FastAPI.
 
 ```sh
 docker compose --profile telegram config --quiet
 docker compose --profile telegram down
 ```
+
+На Windows из каталога существующего проекта можно выполнить `.\scripts\start-local.ps1`. Скрипт использует настройки текущего checkout. Для заполненного тестового стенда см. [инструкцию](docs/UI_FIX_02.md), для выпуска — [технический осмотр MVP](docs/MVP_V1_AUDIT.md).
 
 ## Правила и обращения
 

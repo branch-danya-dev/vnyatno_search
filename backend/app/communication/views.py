@@ -35,7 +35,7 @@ def messages(conn, rid, owner, after, before):
     order = "ASC" if after is not None else "DESC"
     rows = conn.execute(
         "SELECT id,kind,body,created,coalesce(author=%s,false) AS mine FROM "
-        "communication_messages WHERE room=%s "
+        "communication_visible_messages WHERE room=%s "
         "AND (%s::bigint IS NULL OR id>%s) AND (%s::bigint IS NULL OR id<%s) ORDER BY id "
         + order
         + " LIMIT 51",
@@ -57,7 +57,7 @@ def detail(owner, rid):
         agreements = conn.execute(
             "SELECT id,title,description,due,state,revision,change_due,change_by=%s AS "
             "proposed_change,proposed_by=%s AS mine,responsible=%s AS responsible,"
-            "confirmed,completed,due<now() AS overdue FROM communication_agreements WHERE "
+            "confirmed,completed,due<now() AS overdue FROM communication_visible_agreements WHERE "
             "room=%s ORDER BY id",
             (owner, owner, owner, rid),
         ).fetchall()
@@ -90,7 +90,7 @@ def mark(owner, rid, mid):
     with transaction() as conn:
         context.party(conn, owner, rid)
         if not conn.execute(
-            "SELECT 1 FROM communication_messages WHERE id=%s AND room=%s", (mid, rid)
+            "SELECT 1 FROM communication_visible_messages WHERE id=%s AND room=%s", (mid, rid)
         ).fetchone():
             raise cap.missing()
         conn.execute(
@@ -102,7 +102,7 @@ def mark(owner, rid, mid):
         conn.execute(
             "UPDATE notifications SET read_at=now() WHERE owner_id=%s AND target=%s AND "
             "kind LIKE 'chat_%%' AND read_at IS NULL AND created_at<=(SELECT created FROM "
-            "communication_messages WHERE id=%s)",
+            "communication_visible_messages WHERE id=%s)",
             (owner, rid, mid),
         )
 
@@ -127,7 +127,7 @@ def badge(owner, mode):
             ), counts AS (
               SELECT greatest(((incoming AND state='pending') OR
                 (NOT incoming AND state='reconfirm') OR formal_waiting)::int,
-                (SELECT count(*) FROM communication_messages m WHERE m.room=rooms.id
+                (SELECT count(*) FROM communication_visible_messages m WHERE m.room=rooms.id
                   AND m.author<>%(owner)s AND m.id>rooms.last)) AS n FROM rooms
               UNION ALL SELECT count(*) FROM professional_work w JOIN interactions i ON i.id=w.m7_id
                 WHERE w.recipient_scope=%(key)s AND NOT w.safety_closed AND i.ended_at IS NULL
@@ -179,9 +179,9 @@ def listing(owner, mode, bucket, direction, query, page):
         LEFT JOIN trust_public_cases k ON c.kind='case' AND k.id=c.target
         LEFT JOIN trust_public_teams org ON c.kind='team' AND org.id=c.target
         LEFT JOIN communication_reads seen ON seen.room=c.id AND seen.owner_id=%(owner)s
-        LEFT JOIN LATERAL(SELECT body FROM communication_messages WHERE room=c.id AND author
+        LEFT JOIN LATERAL(SELECT body FROM communication_visible_messages WHERE room=c.id AND author
         IS NOT NULL ORDER BY id DESC LIMIT 1) msg ON true
-        LEFT JOIN LATERAL(SELECT count(*) n FROM communication_messages WHERE room=c.id AND
+        LEFT JOIN LATERAL(SELECT count(*) n FROM communication_visible_messages WHERE room=c.id AND
         author=a.telegram_id AND id>coalesce(seen.last_read,0)) unread ON true
         WHERE (c.sender=%(owner)s AND c.sender_team IS NOT DISTINCT FROM %(team)s::uuid) OR
               (c.recipient=%(owner)s AND c.recipient_team IS NOT DISTINCT FROM %(team)s::uuid)
