@@ -1,0 +1,67 @@
+name: vnyatno-ui-review
+x-runtime: &runtime
+  build: ./backend
+  environment: &env
+    PGHOST: db
+    PGDATABASE: vnyatno_ui_review
+    PGUSER: reviewer
+    PGPASSWORD: isolated-review
+    BOT_TOKEN: review-only-no-telegram
+    BILLING_ENV: emulator
+    BILLING_TEST_DATABASE: vnyatno_ui_review
+    PYTHONPATH: /app
+  networks: [review]
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: vnyatno_ui_review
+      POSTGRES_USER: reviewer
+      POSTGRES_PASSWORD: isolated-review
+    volumes:
+      - review_data:/var/lib/postgresql
+      - ./dev/review/init.sql:/docker-entrypoint-initdb.d/review.sql:ro
+    networks: [review]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "reviewer", "-d", "vnyatno_ui_review"]
+      interval: 2s
+      timeout: 3s
+      retries: 45
+  backend:
+    <<: *runtime
+    depends_on:
+      db: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health').close()"]
+      interval: 2s
+      timeout: 3s
+      retries: 45
+  seed:
+    <<: *runtime
+    command: ["python", "/review/seed.py"]
+    volumes: [./dev/review:/review:ro]
+    depends_on:
+      backend: {condition: service_healthy}
+  review-host:
+    <<: *runtime
+    command: ["python", "/review/host.py"]
+    volumes: [./dev/review:/review:ro]
+  frontend:
+    build: ./frontend
+    ports: ["127.0.0.1:${REVIEW_PORT:-8091}:8080"]
+    networks: [review, ingress]
+    volumes: [./dev/review/nginx.sh:/docker-entrypoint.d/40-review.sh:ro]
+    entrypoint: ["/bin/sh", "-ec", "sh /docker-entrypoint.d/40-review.sh && exec nginx -g 'daemon off;'"]
+    depends_on:
+      seed: {condition: service_completed_successfully}
+      review-host: {condition: service_started}
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/review/"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+networks:
+  review: {internal: true}
+  ingress: {}
+volumes:
+  review_data: {}

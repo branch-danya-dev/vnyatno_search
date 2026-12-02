@@ -1,0 +1,38 @@
+name: Populated UI review
+on:
+  pull_request:
+  push:
+    branches: [fix/ui-polish-and-test-data]
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    env:
+      COMPOSE_FILE: compose.review.yml
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+      - name: Build and populate the isolated application
+        run: docker compose up -d --build --wait --wait-timeout 330
+      - name: Verify the seed and recovery
+        run: |
+          docker compose run --rm --no-deps seed
+          docker compose run --rm --no-deps seed python /review/seed.py --reset
+      - name: Exercise the populated frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npx --no-install playwright install --with-deps chromium webkit
+          node tests/polish-review.mjs
+      - if: failure()
+        run: docker compose logs --tail 65 seed backend review-host frontend
+      - if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ui-fix-02-review
+          path: frontend/test-results/ui-fix-02/
+          if-no-files-found: warn
+      - if: always()
+        run: docker compose down
