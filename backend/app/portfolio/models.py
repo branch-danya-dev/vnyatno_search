@@ -24,6 +24,7 @@ class Node(Fields):
 
 class Text(Node):
     kind: Literal["text"]
+    purpose: Literal["result"] | None = Field(default=None, exclude_if=lambda value: value is None)
     text: Long = ""
 
 

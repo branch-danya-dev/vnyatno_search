@@ -1,3 +1,4 @@
+import type { Msg } from "../../src/communication/model";
 import type { Case, Data } from "../../src/portfolio/model";
 import type { Resume, ResumeData } from "../../src/resume/model";
 
@@ -52,7 +53,28 @@ export const targets = {
   resume: "/work/profile/resumes/" + ids.resume + "/edit",
   case: "/portfolio/" + ids.case + "/edit",
 };
-const initial = {
+const threads = ["Арина Орлова", "Команда клиентского сервиса", "Студия процессов"].map(
+  (peer, i) => ({
+    id: String(i),
+    peer,
+    title: [
+      "Руководитель направления клиентской поддержки",
+      "Аналитик сервисных процессов",
+      "Аудит очереди обращений",
+    ][i],
+    incoming: i !== 1,
+    formal: false,
+    state: i === 2 ? "active" : "pending",
+    due: i === 0 ? "2020-01-01" : "2099-01-01",
+    updated: stamp,
+    last_message: "Обсудим профессиональное предложение",
+    unread: i === 0 ? 1 : 0,
+  }),
+);
+const examples = {
+  roomStates: {} as Record<string, string>,
+  roomMuted: {} as Record<string, boolean>,
+  messages: {} as Record<string, Msg[]>,
   resume: {
     id: ids.resume,
     status: "draft",
@@ -88,9 +110,26 @@ const initial = {
     overdue: 1,
     paused: false,
   },
-  links: { items: [], version: 1 },
+  links: { items: [] as { id: string; title: string; status: string }[], version: 1 },
 };
-const key = "vnyatno.ui-fix.playground.v1";
+const initial = {
+  ...examples,
+  finishedResume: {
+    ...structuredClone(examples.resume),
+    id: "da363913-2871-49f8-81e6-a66746358c24",
+    creation_step: 0,
+  },
+  finishedCase: {
+    ...structuredClone(examples.case),
+    id: "1a174f66-6721-4954-a171-50c4930c23eb",
+    creation_step: 0,
+  },
+};
+export const existing = {
+  resume: "/work/profile/resumes/" + initial.finishedResume.id + "/edit",
+  case: "/portfolio/" + initial.finishedCase.id + "/edit",
+};
+const key = "vnyatno.ui-fix.playground.v3";
 function restore(): typeof initial {
   try {
     return JSON.parse(sessionStorage.getItem(key) || "null") ?? structuredClone(initial);
@@ -110,10 +149,6 @@ export function reset() {
   data = structuredClone(initial);
   persist();
 }
-export function editExample(kind: "resume" | "case") {
-  data[kind].creation_step = 0;
-  persist();
-}
 export function installFixture() {
   window.fetch = async (input, init = {}) => {
     const url = new URL(String(input), "https://preview.invalid"),
@@ -129,24 +164,7 @@ export function installFixture() {
       return reply({ team: null, capacity: data.capacity });
     }
     if (p.endsWith("/rooms")) {
-      const rows = ["Арина Орлова", "Команда клиентского сервиса", "Студия процессов"].map(
-        (peer, i) => ({
-          id: String(i),
-          peer,
-          title: [
-            "Руководитель направления клиентской поддержки",
-            "Аналитик сервисных процессов",
-            "Аудит очереди обращений",
-          ][i],
-          incoming: i !== 1,
-          formal: false,
-          state: i === 2 ? "active" : "pending",
-          due: i === 0 ? "2020-01-01" : "2099-01-01",
-          updated: stamp,
-          last_message: "Обсудим профессиональное предложение",
-          unread: i === 0 ? 1 : 0,
-        }),
-      );
+      const rows = threads.map((r) => ({ ...r, state: data.roomStates[r.id] ?? r.state }));
       const q = url.searchParams;
       return reply({
         more: false,
@@ -159,15 +177,94 @@ export function installFixture() {
         ),
       });
     }
+    const thread = /\/rooms\/(\d+)(?:\/(messages|read|actions))?$/.exec(p);
+    if (thread) {
+      const [, id, endpoint] = thread,
+        r = threads.find((x) => x.id === id);
+      if (!r) return reply({ error: { message: "Обращение недоступно." } }, 404);
+      const messages = data.messages[id] ?? [
+        { id: 1, body: r.last_message, kind: "message", mine: !r.incoming, created: stamp },
+      ];
+      if (endpoint === "read") return reply({});
+      if (endpoint === "messages") {
+        if (m === "POST") {
+          messages.push({
+            id: messages.length + 1,
+            body: body().text,
+            kind: "message",
+            mine: true,
+            created: new Date().toISOString(),
+          });
+          data.messages[id] = messages;
+          persist();
+        }
+        return reply({
+          more: false,
+          items: messages.filter((x) => x.id > Number(url.searchParams.get("after") || 0)),
+        });
+      }
+      if (endpoint === "actions") {
+        const { action, muted } = body(),
+          state: Record<string, string> = {
+            accept: "active",
+            close: "closed",
+            withdraw: "withdrawn",
+            decline: "declined",
+            block: "blocked",
+          };
+        if (action === "mute") data.roomMuted[id] = muted;
+        else if (state[action]) data.roomStates[id] = state[action];
+        else
+          return reply(
+            { error: { message: "Это действие проверяется в приложении с подключённым API." } },
+            422,
+          );
+        persist();
+        return reply({});
+      }
+      return reply({
+        id,
+        mode: "work",
+        state: data.roomStates[id] ?? r.state,
+        incoming: r.incoming,
+        due: r.due,
+        extended: false,
+        overdue: new Date(r.due) < new Date(),
+        context: { kind: "offer", title: r.title, summary: "Сервисная команда", path: null },
+        peer: { name: r.peer, team: null },
+        interaction: null,
+        agreements: [],
+        last_read: 1,
+        muted: data.roomMuted[id] ?? false,
+      });
+    }
     if (p.endsWith("/portfolio")) {
       if (m === "PUT") {
-        data.links = body();
+        const payload = body();
+        if (payload.version !== data.links.version)
+          return reply({ error: { message: "Подборка изменилась." } }, 409);
+        data.links = {
+          version: data.links.version + 1,
+          items: payload.ids.map((id: string) => ({
+            id,
+            title: data.finishedCase.data.title,
+            status: "draft",
+          })),
+        };
         persist();
       }
       return reply(data.links);
     }
-    if (p.endsWith("/portfolio/cases")) return reply({ items: [], total: 0, page: 1, size: 20 });
-    const kind = p.includes(ids.resume) ? "resume" : p.includes(ids.case) ? "case" : null;
+    if (p.endsWith("/portfolio/cases"))
+      return reply({
+        items: [{ ...data.finishedCase, card: { title: data.finishedCase.data.title } }],
+        total: 1,
+        page: 1,
+        size: 20,
+      });
+    const kind = (["resume", "case", "finishedResume", "finishedCase"] as const).find((k) =>
+      p.includes(data[k].id),
+    );
     if (!kind)
       return reply(
         { error: { message: "В этом примере доступны редакторы, нагрузка и фильтры." } },

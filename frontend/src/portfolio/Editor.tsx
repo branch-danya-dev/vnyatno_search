@@ -90,7 +90,7 @@ function Blocks({
   return (
     <div className="case-block-editor">
       {items.map((b, i) => {
-        if (allowed && !allowed.includes(b.kind)) return null;
+        if (allowed && (!allowed.includes(b.kind) || b.purpose === "result")) return null;
         const patch = (p: Partial<Block>) =>
           change(items.map((v) => (v.id === b.id ? { ...v, ...p } : v)));
         return (
@@ -297,7 +297,7 @@ function CaseEditor({ cid }: { cid: string }) {
     allow = useDraftGuard(dirty, lock);
   const draftKey = "case:" + cid;
   const drafts = useRememberDraft(draftKey, row, form, dirty);
-  const [section, select] = useEditorSection();
+  const [section, select] = useEditorSection(7);
   const creating = !!row?.creation_step && row.status !== "archived";
   const step = row?.creation_step && creating ? row.creation_step : section;
   const back = () => {
@@ -455,6 +455,14 @@ function CaseEditor({ cid }: { cid: string }) {
     if (form) set({ ...form, ...p });
     tell("");
   }
+  const outcome = form?.blocks.find((b) => b.kind === "text" && b.purpose === "result");
+  function setOutcome(text: string) {
+    if (!form) return;
+    const blocks = outcome
+      ? form.blocks.flatMap((b) => (b.id !== outcome.id ? [b] : text ? [{ ...b, text }] : []))
+      : [...form.blocks, { ...fresh("text"), purpose: "result" as const, text }];
+    patch({ blocks });
+  }
   const selectedAssets = new Set([
     form?.cover,
     ...(form?.blocks ?? []).flatMap((b) =>
@@ -573,6 +581,13 @@ function CaseEditor({ cid }: { cid: string }) {
                       )}
                       {step === 4 && (
                         <>
+                          <Field
+                            label="Полученный результат"
+                            long
+                            max={6000}
+                            value={outcome?.text ?? ""}
+                            onChange={setOutcome}
+                          />
                           <Field
                             label="Период работы"
                             value={form.period}

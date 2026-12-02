@@ -49,6 +49,13 @@ try {
       fullPage: true,
     });
   }
+  await btn("Все").click();
+  await pg.locator(".comm-row").filter({ hasText: "Аудит очереди обращений" }).click();
+  await expect(pg.getByRole("heading", { name: "Студия процессов" })).toBeVisible();
+  await pg.getByLabel("Сообщение", { exact: true }).fill("Подготовлю пример.");
+  await pg.getByRole("button", { name: "Отправить сообщение", exact: true }).click();
+  await expect(pg.getByText("Подготовлю пример.", { exact: true })).toBeVisible();
+  await pg.locator(".pg-header a").click();
   for (const kind of ["Резюме", "Кейс"]) {
     const card = pg
       .locator(".pg-card")
@@ -56,6 +63,10 @@ try {
     await card.getByRole("link", { name: "Открыть черновик" }).click();
     await expect(pg.getByText("Шаг 1 из 5")).toBeVisible();
     for (let step = 2; step <= 5; step++) {
+      if (kind === "Кейс" && step === 5)
+        await pg
+          .getByLabel("Полученный результат", { exact: true })
+          .fill("Повторные обращения прекратились.");
       await btn("Далее").click();
       await expect(pg.getByText("Шаг " + step + " из 5")).toBeVisible();
       if (step === 3) {
@@ -73,6 +84,17 @@ try {
     await expect(field).toHaveValue(text);
     await pg.locator(".pg-header a").click();
   }
+  const card = pg
+    .locator(".pg-card")
+    .filter({ has: pg.getByRole("heading", { name: "Резюме", exact: true }) });
+  await card.getByRole("button", { name: "По разделам" }).click();
+  await btn("Прикреплённые кейсы").click();
+  await pg.getByRole("link", { name: "Работы в резюме" }).click();
+  await btn("Прикрепить · Поддержка без повторов").click();
+  await btn("Сохранить подборку").click();
+  await expect(pg.getByText("Связи сохранены.")).toBeVisible();
+  await pg.reload();
+  await expect(btn("Открепить")).toBeVisible();
   assert.deepEqual(errors, []);
   console.log(
     "Playground OK · two themes, five viewports, load, filters, both creations, reload and section saves.",

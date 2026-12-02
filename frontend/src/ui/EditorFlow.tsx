@@ -126,10 +126,10 @@ export function EditorFlow({
   );
 }
 
-export function useEditorSection() {
+export function useEditorSection(max = 9) {
   const [params, setParams] = useSearchParams();
   const raw = Number(params.get("section"));
-  const value = Number.isInteger(raw) && raw >= 1 && raw <= 9 ? raw : 0;
+  const value = Number.isInteger(raw) && raw >= 1 && raw <= max ? raw : 0;
   function select(step: number) {
     const changed = new URLSearchParams(params);
     if (step) changed.set("section", String(step));

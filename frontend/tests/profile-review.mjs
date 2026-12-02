@@ -58,7 +58,7 @@ async function fixture(uid) {
     return res.status === 204 ? null : res.json();
   }
   const collection = () => api("/me/resumes/collection");
-  if (uid === 8843) return { launch, collection };
+  if (uid !== 8841 && uid !== 8842) return { launch, collection, api };
   if (uid === 8841) grantReviewPeriod(uid);
   const cv = "/me/resumes",
     own = "/me/portfolio/cases";
@@ -127,7 +127,7 @@ async function fixture(uid) {
         ? [{ id: randomUUID(), kind: "image", asset: cover, caption: "Платиновый кои" }]
         : [{ id: randomUUID(), kind: "text", text: "Сравнили очереди до и после пилота." }],
     };
-    r = await api(own + "/" + r.id + "?version=" + r.revision, "PUT", data);
+    r = await api(own + "/" + r.id + "?version=" + r.revision + "&step=0", "PUT", data);
     return visual
       ? r
       : api(own + "/" + r.id + "/actions/publish?confirm=true&version=" + r.revision, "POST");
@@ -317,7 +317,7 @@ try {
     await ctx.close();
     await rename(await video.path(), resolve(dir, "profile-cases-profile.webm"));
     await writeFile(resolve(dir, "measurements.json"), JSON.stringify(measured, null, 2));
-    await captureWorkspace(open, paid, origin);
+    await captureWorkspace(open, paid, await fixture(8822), origin);
     assert.deepEqual(errors, []);
     console.log(
       "Profile acceptance passed: owner APIs and PostgreSQL, both themes, restored selections, viewport measurements, touch and reduced motion.",

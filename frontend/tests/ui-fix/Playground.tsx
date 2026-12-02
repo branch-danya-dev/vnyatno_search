@@ -2,6 +2,7 @@ import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { createHashRouter, Link, Outlet, RouterProvider, useNavigate } from "react-router-dom";
 import { SessionContext } from "../../src/api/session";
+import { Dialog } from "../../src/communication/Dialog";
 import { Inbox } from "../../src/communication/Inbox";
 import { Editor } from "../../src/portfolio/Editor";
 import { ResumeLinks } from "../../src/portfolio/ResumeLinks";
@@ -13,7 +14,7 @@ import { Input, RadioGroup } from "../../src/ui/FormControls";
 import { ModeSwitch } from "../../src/ui/ModeSwitch";
 import { TextField } from "../../src/ui/TextField";
 import { loginFixture } from "../loginFixture";
-import { editExample, installFixture, reset, targets } from "./fixture";
+import { existing, installFixture, reset, targets } from "./fixture";
 import "../../src/styles.css";
 import "../../src/ui/shell.css";
 import "../../src/ui/workspace.css";
@@ -75,8 +76,7 @@ function Home() {
               type="button"
               className="button outline"
               onClick={() => {
-                editExample("resume");
-                nav(targets.resume);
+                nav(existing.resume);
               }}
             >
               По разделам
@@ -96,8 +96,7 @@ function Home() {
               type="button"
               className="button outline"
               onClick={() => {
-                editExample("case");
-                nav(targets.case);
+                nav(existing.case);
               }}
             >
               По разделам
@@ -157,6 +156,7 @@ const router = createHashRouter([
       },
       { path: "/portfolio/:cid/edit", element: <Editor /> },
       { path: "/profile/resumes/:rid/portfolio", element: <ResumeLinks /> },
+      { path: "/chats/:rid", element: <Dialog /> },
       { path: "/work/chats", element: <Inbox mode="work" /> },
       { path: "/hire/chats", element: <Inbox mode="hire" /> },
       { path: "*", element: <Home /> },

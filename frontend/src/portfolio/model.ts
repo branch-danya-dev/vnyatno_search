@@ -14,6 +14,7 @@ export type State = "ongoing" | "finished";
 export const states = { ongoing: "В процессе", finished: "Завершено" };
 export const statuses = { draft: "Черновик", published: "Опубликовано", archived: "В архиве" };
 export interface Block {
+  purpose?: "result" | null;
   kind: Kind;
   id: string;
   title?: string;

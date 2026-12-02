@@ -163,6 +163,13 @@ function Content({ cid, blocks }: { cid: string; blocks: Block[] }) {
       {blocks.map((b) => {
         switch (b.kind) {
           case "text":
+            if (b.purpose === "result")
+              return (
+                <section key={b.id}>
+                  <h2>Результат</h2>
+                  <p className="case-text">{b.text}</p>
+                </section>
+              );
             return (
               <p key={b.id} className="case-text">
                 {b.text}

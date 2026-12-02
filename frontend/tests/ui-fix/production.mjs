@@ -6,10 +6,22 @@ import { expect } from "@playwright/test";
 const out = resolve("test-results/ui-fix");
 const button = (p, name) => p.getByRole("button", { name, exact: true });
 const field = (p, name) => p.getByLabel(name, { exact: true });
-export async function captureWorkspace(open, person, origin) {
+export async function captureWorkspace(open, person, employer, origin) {
   await mkdir(out, { recursive: true });
+  const offered = (await person.api("/discovery/offers")).items.find((x) => x.kind === "job");
+  assert.ok(offered);
+  await person.api("/me/favorites/work/offer/" + offered.id, "PUT");
+  await employer.api("/me/favorites/hire/resume/" + person.primary.id, "PUT");
+  await employer.api("/communication/rooms", "POST", {
+    mode: "hire",
+    kind: "resume",
+    target: person.primary.id,
+    text: "Хотим обсудить поддержку клиентских сервисов.",
+    key: crypto.randomUUID(),
+  });
   for (const theme of ["light", "dark"]) {
-    const { p, ctx } = await open(person, theme);
+    const applicant = await open(person, theme),
+      hiring = await open(employer, theme);
     for (const path of [
       "work/feed",
       "work/portfolio",
@@ -22,9 +34,14 @@ export async function captureWorkspace(open, person, origin) {
       "hire/team",
       "hire/saved",
     ]) {
+      const p = path.startsWith("hire/") ? hiring.p : applicant.p;
       await p.goto(origin + "/" + path);
       await p.locator(".header-inner").waitFor();
       await p.waitForLoadState("networkidle");
+      if (path.endsWith("chats")) {
+        await button(p, "Запросы").click();
+        await expect(p.locator(".comm-row").first()).toBeVisible();
+      }
       await p.evaluate(() => document.fonts.ready);
       await p.screenshot({ path: resolve(out, theme + "-" + path.replace("/", "-") + ".png") });
       if (path === "work/feed" || path === "work/chats") {
@@ -43,7 +60,8 @@ export async function captureWorkspace(open, person, origin) {
         await expect(trigger).toBeFocused();
       }
     }
-    await ctx.close();
+    await applicant.ctx.close();
+    await hiring.ctx.close();
   }
   const { p, ctx } = await open(person, "dark", true);
   const measurements = [];
@@ -113,6 +131,10 @@ export async function captureWorkspace(open, person, origin) {
       await field(q, "Ожидаемый доход").fill("170000");
     }
     await button(q, "Далее").click();
+    if (kind === "case")
+      await field(q, "Полученный результат").fill(
+        "Вторая линия принимает обращение с полным набором данных.",
+      );
     await button(q, "Далее").click();
     await expect(q.getByText("Шаг 5 из 5")).toBeVisible();
     await button(q, "Завершить создание").click();
@@ -127,7 +149,9 @@ export async function captureWorkspace(open, person, origin) {
       value = kind === "resume" ? "Казань" : "Передача обращений между линиями";
     await field(e, label).fill(value);
     await button(e, "Сохранить изменения").click();
-    await expect(button(e, "Сохранить изменения")).toBeDisabled();
+    await expect(
+      e.getByText(kind === "resume" ? "Изменения сохранены." : "Кейс сохранён.", { exact: true }),
+    ).toBeVisible();
     await e.reload();
     await expect(field(e, label)).toHaveValue(value);
     await edit.ctx.close();
