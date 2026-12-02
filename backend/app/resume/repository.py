@@ -164,7 +164,10 @@ def save(owner, rid: UUID, revision: int, data: ResumeData, step=None):
         return full(
             conn.execute(
                 "UPDATE resumes SET data=%s, creation_step=CASE WHEN creation_step>0 "
-                "THEN coalesce(%s,creation_step) ELSE 0 END, " + BUMP + " WHERE id=%s RETURNING " + DETAIL,
+                "THEN coalesce(%s,creation_step) ELSE 0 END, "
+                + BUMP
+                + " WHERE id=%s RETURNING "
+                + DETAIL,
                 (Jsonb(data.model_dump()), step, rid),
             ).fetchone()
         )

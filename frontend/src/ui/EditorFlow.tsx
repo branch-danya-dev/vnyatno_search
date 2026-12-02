@@ -1,8 +1,11 @@
 import { ArrowLeft, ChevronRight } from "lucide-react";
-import { type ReactNode, useEffect, useRef } from "react";
-import { useSearchParams } from "react-router-dom";
+import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
+import { useLocation, useNavigationType, useSearchParams } from "react-router-dom";
 import { Button } from "./FormControls";
 
+// Keyed by browser history entry so separate tabs, records and editor sections
+// never inherit each other's scroll position. Only numeric offsets are retained.
+const scrollPositions = new Map<string, number>();
 export function EditorFlow({
   title,
   labels,
@@ -26,6 +29,23 @@ export function EditorFlow({
   save: () => void;
   children: ReactNode;
 }) {
+  const flowRef = useRef<HTMLElement>(null);
+  const { key } = useLocation(),
+    action = useNavigationType();
+  useLayoutEffect(() => {
+    const scroller = flowRef.current?.closest(".scroll-area");
+    if (!scroller) return;
+    const saved = scrollPositions.get(key);
+    const frame = requestAnimationFrame(() => {
+      if (action === "POP" && saved !== undefined) scroller.scrollTop = saved;
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      if (scrollPositions.size >= 32)
+        scrollPositions.delete(scrollPositions.keys().next().value ?? "");
+      scrollPositions.set(key, scroller.scrollTop);
+    };
+  }, [key, action]);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const previous = useRef(step);
   const backwards = previous.current > step;
@@ -37,7 +57,7 @@ export function EditorFlow({
     previous.current = step;
   }, [step]);
   return (
-    <section className="ui-flow" aria-label={title}>
+    <section ref={flowRef} className="ui-flow" aria-label={title}>
       <h1>{title}</h1>
       {step === 0 ? (
         <div className="ui-section-index">

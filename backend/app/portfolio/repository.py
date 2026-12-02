@@ -107,7 +107,8 @@ def create(owner):
         ).fetchone()
         data = CaseData(author=name["display_name"] or "")
         cid = conn.execute(
-            "INSERT INTO portfolio_cases(owner_id,data,card,creation_step) VALUES(%s,%s,%s,1) RETURNING id",
+            "INSERT INTO portfolio_cases(owner_id,data,card,creation_step) "
+            "VALUES(%s,%s,%s,1) RETURNING id",
             (owner, Jsonb(data.model_dump(mode="json")), Jsonb(card(data))),
         ).fetchone()["id"]
         return detail(conn, owner, cid, True)
@@ -138,7 +139,9 @@ def save(owner, cid, version, data, step=None):
         )
         conn.execute(
             "UPDATE portfolio_cases SET data=%s,card=%s,search_text=%s,creation_step=CASE "
-            "WHEN creation_step>0 THEN coalesce(%s,creation_step) ELSE 0 END," + BUMP + " WHERE id=%s",
+            "WHEN creation_step>0 THEN coalesce(%s,creation_step) ELSE 0 END,"
+            + BUMP
+            + " WHERE id=%s",
             (Jsonb(data.model_dump(mode="json")), Jsonb(card(data)), data.document(), step, cid),
         )
         return detail(conn, owner, cid, True)

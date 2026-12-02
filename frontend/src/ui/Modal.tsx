@@ -7,12 +7,14 @@ export function Modal({
   close,
   children,
   sheet = false,
+  className = "",
   trigger: opener,
 }: {
   title: string;
   close: () => void;
   children: ReactNode;
   sheet?: boolean;
+  className?: string;
   trigger?: HTMLElement | null;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -59,7 +61,7 @@ export function Modal({
   return (
     <dialog
       ref={ref}
-      className={sheet ? "discovery-sheet" : "dialog"}
+      className={[sheet ? "discovery-sheet" : "dialog", className].filter(Boolean).join(" ")}
       aria-labelledby={id}
       onCancel={(event) => {
         event.preventDefault();

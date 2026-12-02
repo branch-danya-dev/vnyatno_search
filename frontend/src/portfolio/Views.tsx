@@ -9,6 +9,7 @@ import type { Mode } from "../navigation/sections";
 import { useTelegramBack } from "../telegram/useTelegramBack";
 import { ReportMenu } from "../trust/Common";
 import { Button } from "../ui/FormControls";
+import { Modal } from "../ui/Modal";
 import {
   type Block,
   type Case,
@@ -69,9 +70,7 @@ function Photo({
   const url = publicPath + "/" + cid + "/media/" + aid;
   const [view, setView] = useState(false),
     [visible, mark] = useState(false),
-    anchor = useRef<HTMLSpanElement>(null),
-    dialog = useRef<HTMLDialogElement>(null);
-  useTelegramBack(() => setView(false), 4, view);
+    anchor = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     if (!anchor.current) return;
     const obs = new IntersectionObserver(
@@ -86,9 +85,6 @@ function Photo({
     obs.observe(anchor.current);
     return () => obs.disconnect();
   }, []);
-  useEffect(() => {
-    if (view) dialog.current?.showModal();
-  }, [view]);
   const image = visible ? <Binary url={url + "?thumb=true"} alt={caption} /> : null;
   return (
     <span className="case-picture" ref={anchor}>
@@ -105,12 +101,13 @@ function Photo({
         image
       )}
       {view && (
-        <dialog className="case-viewer" ref={dialog} onClose={() => setView(false)}>
-          <Button type="button" className="button outline" onClick={() => dialog.current?.close()}>
-            Закрыть
-          </Button>
+        <Modal
+          className="case-viewer"
+          title={caption || "Изображение"}
+          close={() => setView(false)}
+        >
           <Binary url={url} alt={caption} />
-        </dialog>
+        </Modal>
       )}
     </span>
   );
