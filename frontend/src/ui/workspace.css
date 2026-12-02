@@ -308,3 +308,55 @@
   min-height: 44px;
   margin-inline-end: 12px;
 }
+
+:is(.app, .ui-playground) .search-field input[type="search"]:focus {
+  outline: 0;
+  box-shadow: none;
+  border: 0;
+  background: transparent;
+}
+.search-field:focus-within {
+  border-color: var(--muted);
+}
+.search-field:not([data-pointer]):has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.file-upload {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+.file-upload input[hidden],
+.file-upload small:empty {
+  display: none;
+}
+.file-upload .file-upload-trigger {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: var(--border);
+  border-radius: var(--r-control);
+  color: var(--ink);
+  background: var(--surface);
+}
+.file-upload[data-state="busy"] svg {
+  animation: file-spin 1s linear infinite;
+}
+@keyframes file-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .file-upload[data-state="busy"] svg {
+    animation: none;
+  }
+}
+
+:is(.app, .ui-playground) .button.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}

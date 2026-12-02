@@ -34,8 +34,8 @@
   align-items: stretch;
   touch-action: pan-y;
 }
-.saved-deck .pc-swipe > article {
-  height: 100%;
+.saved-deck .pc-slide > article {
+  width: 100%;
   margin: 0;
 }
 .scroll-area:has(.saved-reading) {
@@ -68,7 +68,7 @@
 .section-content:has(.saved-reading) > .profile-link {
   display: none;
 }
-.saved-reading .pc-swipe > .vacancy-card .vacancy-link {
+.saved-reading .pc-slide > .vacancy-card .vacancy-link {
   min-height: 100%;
   align-content: space-between;
 }

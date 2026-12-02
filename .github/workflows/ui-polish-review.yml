@@ -1,0 +1,42 @@
+name: Populated UI review
+on:
+  pull_request:
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    env:
+      COMPOSE_FILE: compose.review.yml
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+      - name: Build and populate the isolated application
+        run: docker compose up -d --build --wait --wait-timeout 330
+      - name: Verify the seed and recovery
+        run: |
+          docker compose run --rm --no-deps seed
+          mkdir -p frontend/test-results/ui-fix-02
+          docker compose run --rm --no-deps -T seed python /review/seed.py --report > /tmp/seed-before.json
+          docker compose run --rm --no-deps seed python /review/seed.py --reset
+          docker compose run --rm --no-deps -T seed python /review/seed.py --report > frontend/test-results/ui-fix-02/inventory.json
+          diff -u /tmp/seed-before.json frontend/test-results/ui-fix-02/inventory.json
+      - name: Exercise the populated frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npx --no-install playwright install --with-deps chromium webkit
+          node tests/polish-review.mjs
+      - name: Assemble component screenshots
+        run: docker compose run --rm --no-deps -T --user "$(id -u):$(id -g)" -v "$PWD/frontend/test-results/ui-fix-02:/evidence" seed python /review/contact_sheet.py
+      - if: failure()
+        run: docker compose logs --tail 65 seed backend review-host frontend
+      - if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ui-fix-02-review
+          path: frontend/test-results/ui-fix-02/
+          if-no-files-found: warn
+      - if: always()
+        run: docker compose down

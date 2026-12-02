@@ -6,7 +6,8 @@ import { json } from "../interaction/model";
 import { useTelegramBack } from "../telegram/useTelegramBack";
 import { useRememberDraft } from "../ui/drafts";
 import { EditorFlow, useEditorSection } from "../ui/EditorFlow";
-import { Button, Input, Select } from "../ui/FormControls";
+import { FileUpload } from "../ui/FileUpload";
+import { Button, Select } from "../ui/FormControls";
 import { TextField } from "../ui/TextField";
 import { useDraftAutosave } from "../ui/useDraftAutosave";
 import { useDraftGuard } from "../ui/useDraftGuard";
@@ -337,15 +338,17 @@ function CaseEditor({ cid }: { cid: string }) {
     return () => c.abort();
   }, [request, url, reload, drafts, draftKey]);
   const run = async (fn: () => Promise<void>) => {
-    if (lock.current) return;
+    if (lock.current) return false;
     lock.current = true;
     working(true);
     fail("");
     tell("");
     try {
       await fn();
+      return true;
     } catch (e) {
       fail(problem(e));
+      return false;
     } finally {
       lock.current = false;
       working(false);
@@ -439,9 +442,9 @@ function CaseEditor({ cid }: { cid: string }) {
       tell(statuses[updated.status as Case["status"]]);
     });
   }
-  async function upload(f?: File) {
-    if (!request || !row || !f) return;
-    await run(async () => {
+  async function upload(f: File) {
+    if (!request || !row) return false;
+    return run(async () => {
       const a: Asset = await request(url + "/media?version=" + row.revision, {
         method: "POST",
         headers: { "Content-Type": f.type },
@@ -614,18 +617,12 @@ function CaseEditor({ cid }: { cid: string }) {
                       {step === 3 && (
                         <section className="record-block">
                           <h2>Материалы</h2>
-                          <label className="record-field">
-                            Загрузить материал
-                            <Input
-                              type="file"
-                              accept="image/jpeg,image/png,video/mp4"
-                              onChange={(e) => {
-                                const f = e.target.files?.[0];
-                                e.target.value = "";
-                                void upload(f);
-                              }}
-                            />
-                          </label>
+                          <FileUpload
+                            label="Загрузить материал"
+                            hasFile={row.assets.length > 0}
+                            accept="image/jpeg,image/png,video/mp4"
+                            upload={upload}
+                          />
                           <small>JPEG и PNG до 5 МБ, MP4 с H.264 до 20 МБ. На кейс до 50 МБ.</small>
                           {row.assets.map((a) => (
                             <div key={a.id} className="record-actions">
