@@ -5,7 +5,12 @@ from fastapi.testclient import TestClient
 from test_trust import schema as schema
 
 from app.account.models import TelegramUser
-from app.account.repository import SESSION_CLEANUP_BATCH, find_participant, start_session, token_hash
+from app.account.repository import (
+    SESSION_CLEANUP_BATCH,
+    find_participant,
+    start_session,
+    token_hash,
+)
 from app.db.migrate import MIGRATIONS, migrate
 from app.main import app
 

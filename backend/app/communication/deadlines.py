@@ -1,4 +1,5 @@
 from app.communication import capacity as cap
+from app.communication.retention import purge_expired
 from app.communication.rooms import append, notice
 from app.interaction.repository import authorized
 from app.team.repository import transaction
@@ -84,12 +85,7 @@ def sweep(conn):
         if not conn.execute("SELECT pg_try_advisory_xact_lock(140003) AS ok").fetchone()["ok"]:
             return
         conn.execute("DELETE FROM favorite_undo WHERE until_at<=now()")
-        conn.execute("""DELETE FROM communication_messages m USING conversations c,
-            communication_policy p
-            WHERE m.room=c.id AND c.ended<now()-make_interval(days=>p.history_days)""")
-        conn.execute("""DELETE FROM communication_agreements a USING conversations c,
-            communication_policy p
-            WHERE a.room=c.id AND c.ended<now()-make_interval(days=>p.history_days)""")
+        purge_expired(conn)
         rooms = conn.execute("""SELECT c.*,now()>=due AS late FROM conversations c,
            communication_policy p
            WHERE state='pending' AND ((due<=now() AND missed IS NULL) OR

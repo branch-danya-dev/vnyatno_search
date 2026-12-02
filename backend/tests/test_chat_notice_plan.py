@@ -13,11 +13,8 @@ from app.db.migrate import MIGRATIONS, migrate
 def measure(conn, target, expected):
     args = (1, target)
     assert bool(conn.execute(CHAT_NOTICE_EXISTS, args).fetchone()) == expected
-    plans = [
-        conn.execute("EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) " + CHAT_NOTICE_EXISTS, args)
-        .fetchone()[0][0]
-        for _ in range(5)
-    ]
+    explain = "EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) " + CHAT_NOTICE_EXISTS
+    plans = [conn.execute(explain, args).fetchone()[0][0] for _ in range(5)]
     root = plans[-1]["Plan"]
     return {
         "median_ms": median(p["Execution Time"] for p in plans),

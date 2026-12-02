@@ -11,6 +11,7 @@ from test_interactions import actors as seed
 from test_interactions import creation
 from test_trust import schema as schema
 
+from app.communication import retention
 from app.communication.deadlines import sweep
 from app.communication.statistics import employer
 from app.db.migrate import migrate
@@ -172,9 +173,17 @@ def test_m7_shared_capacity_and_personal_scope(people):
     inbox = worker.get(API + "/rooms?mode=work&bucket=requests&direction=in").json()["items"]
     assert inbox[0]["id"] == room and inbox[0]["formal_pending"]
     assert worker.get(API + "/badge/work").json()["badge"] >= 1
-    renewed = start(d, kind="resume", target=d["public"], mode="hire", interaction=iid)
+    with psycopg.connect() as conn:
+        conn.execute(
+            "UPDATE conversations SET ended=now()-interval '200 days' WHERE id=%s", (room,)
+        )
+    renewed = start(
+        d, kind="resume", target=d["public"], mode="hire", interaction=iid, text="Новый вопрос"
+    )
     assert post(team, "/rooms", renewed, 201)["id"] == room
     assert post(team, "/rooms", renewed, 201)["id"] == room
+    thread = team.get(API + "/rooms/" + room + "/messages").json()["items"]
+    assert [m["body"] for m in thread if m["kind"] == "message"] == ["Новый вопрос"]
     post(team, "/rooms/" + room + "/messages", {"text": "Рано", "key": str(uuid4())}, 409)
     post(worker, "/rooms/" + room + "/actions", {"action": "accept"})
     post(worker, "/rooms/" + room + "/actions", {"action": "close"})
@@ -188,6 +197,46 @@ def test_m7_shared_capacity_and_personal_scope(people):
     assert result.status_code == 200, result.text
     assert worker.get(API + "/rooms/" + standalone).json()["interaction"] == result.json()["id"]
     assert load(team, "hire")["used"] == 1
+
+
+def test_retention_hides_expired_history_while_sweeping_in_batches(people, monkeypatch):
+    (worker, team, third), d = people
+    monkeypatch.setattr(retention, "ROOM_BATCH", 1)
+    expired = []
+    for sender in (worker, third):
+        room = post(sender, "/rooms", start(d), 201)["id"]
+        path = "/rooms/" + room
+        post(team, path + "/actions", {"action": "accept"})
+        post(
+            sender,
+            path + "/agreements",
+            {
+                "title": "Встреча",
+                "due": (datetime.now(UTC) + timedelta(days=1)).isoformat(),
+                "responsible": "peer",
+            },
+            201,
+        )
+        post(team, path + "/actions", {"action": "close"})
+        assert team.get(API + path).json()["agreements"]
+        expired.append(room)
+    live = post(worker, "/rooms", start(d), 201)["id"]
+    with psycopg.connect(autocommit=True, row_factory=dict_row) as conn:
+        conn.execute("UPDATE conversations SET ended=now()-interval '200 days' WHERE ended < now()")
+        for room in expired:
+            path = API + "/rooms/" + room
+            assert team.get(path + "/messages").json()["items"] == []
+            assert team.get(path).json()["agreements"] == []
+        closed = team.get(API + "/rooms?mode=hire&bucket=closed").json()["items"]
+        assert len(closed) == 2 and all(r["last_message"] is None for r in closed)
+        for n in (1, 2, 2):
+            sweep(conn)
+            query = "SELECT count(*) n FROM conversations WHERE history_purged"
+            assert conn.execute(query).fetchone()["n"] == n
+            for table in ("communication_messages", "communication_agreements"):
+                query = f"SELECT count(DISTINCT room) n FROM {table} WHERE room=ANY(%s::uuid[])"
+                assert conn.execute(query, (expired,)).fetchone()["n"] == 2 - n
+    assert team.get(API + "/rooms/" + live + "/messages").json()["items"]
 
 
 def test_report_block_pause_and_redaction(people):
