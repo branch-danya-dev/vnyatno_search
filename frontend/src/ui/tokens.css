@@ -145,3 +145,40 @@
   font-weight: 100 900;
   font-display: swap;
 }
+
+:root {
+  --work-canvas: #eef0ed;
+}
+:root[data-telegram-theme="dark"] {
+  --work-canvas: #141617;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-telegram-theme]) {
+    --work-canvas: #141617;
+  }
+}
+.app,
+.ui-playground {
+  --font: Onest, system-ui, sans-serif;
+  --canvas: var(--work-canvas);
+  --surface: light-dark(#fafbf8, #212324);
+  --ink: light-dark(#202a25, #f2f3ef);
+  --muted: light-dark(#526059, #b1b8b2);
+  --line: light-dark(#cdd3ce, #404642);
+  --accent: light-dark(#283e31, #e6eae4);
+  --on-accent: light-dark(#fff, #1b241e);
+  --secondary: var(--ink);
+  --body-text: var(--muted);
+  --on-ink: var(--on-accent);
+  --soft: light-dark(#e5e9e4, #292e2b);
+  --feature: var(--soft);
+  --track: var(--soft);
+  --focus: light-dark(#40664f, #a4c6b0);
+  --border: 1px solid var(--line);
+  --r-control: 14px;
+  --r-card: 20px;
+  --catalog-radius: var(--r-card);
+  --title: 1.65rem;
+  --section: 1.15rem;
+  --body: 1rem;
+}

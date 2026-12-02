@@ -5,6 +5,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { chromium, expect } from "@playwright/test";
 import { grantReviewPeriod } from "./profile-fixture.mjs";
+import { captureWorkspace } from "./ui-fix/production.mjs";
 
 const origin = "http://127.0.0.1:8080",
   dir = resolve("test-results/profile-cards");
@@ -145,7 +146,7 @@ async function fixture(uid) {
     if (JSON.stringify(old.items.map((i) => i.id)) !== JSON.stringify(ids))
       await api(path, "PUT", { version: old.version, ids });
   }
-  return { launch, primary, secondary, visual, text, collection };
+  return { launch, primary, secondary, visual, text, collection, api };
 }
 await mkdir(dir, { recursive: true });
 const browser = await chromium.launch({ headless: !headed });
@@ -316,6 +317,7 @@ try {
     await ctx.close();
     await rename(await video.path(), resolve(dir, "profile-cases-profile.webm"));
     await writeFile(resolve(dir, "measurements.json"), JSON.stringify(measured, null, 2));
+    await captureWorkspace(open, paid, origin);
     assert.deepEqual(errors, []);
     console.log(
       "Profile acceptance passed: owner APIs and PostgreSQL, both themes, restored selections, viewport measurements, touch and reduced motion.",

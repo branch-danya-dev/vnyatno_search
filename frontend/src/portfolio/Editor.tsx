@@ -7,6 +7,7 @@ import { useTelegramBack } from "../telegram/useTelegramBack";
 import { useRememberDraft } from "../ui/drafts";
 import { EditorFlow, useEditorSection } from "../ui/EditorFlow";
 import { TextField } from "../ui/TextField";
+import { useDraftAutosave } from "../ui/useDraftAutosave";
 import { useDraftGuard } from "../ui/useDraftGuard";
 import {
   type Asset,
@@ -381,6 +382,23 @@ function CaseEditor({ cid }: { cid: string }) {
       tell("Кейс сохранён.");
     });
   }
+  const [autoBusy, setAutoBusy] = useState(false);
+  useDraftAutosave(form, creating && dirty && !busy && !autoBusy && !error, () => {
+    if (!row || !request || !form || lock.current) return;
+    lock.current = true;
+    setAutoBusy(true);
+    request(url + "?version=" + row.revision + "&step=" + step, json("PUT", form))
+      .then((result: Case) => {
+        setRow(result);
+        set((current) => (current === form ? result.data : current));
+        tell("Черновик сохранён.");
+      })
+      .catch((e) => fail(problem(e)))
+      .finally(() => {
+        lock.current = false;
+        setAutoBusy(false);
+      });
+  });
   function choose(next: number) {
     if (creating) void save(next);
     else {
@@ -475,16 +493,28 @@ function CaseEditor({ cid }: { cid: string }) {
             ) : (
               <EditorFlow
                 title={creating ? "Создание кейса" : "Редактор кейса"}
+                summaries={[
+                  form.title,
+                  form.role,
+                  form.cover ? "Есть обложка" : "Файлы и ссылки",
+                  form.period,
+                  statuses[row.status],
+                  form.blocks
+                    .filter((b) => b.kind === "stage")
+                    .map((b) => b.title)
+                    .join(" · "),
+                ]}
                 labels={[
                   "Основное",
                   "Задача и вклад",
                   "Материалы",
-                  "Результаты и этапы",
+                  creating ? "Результаты и этапы" : "Результаты",
                   "Предпросмотр",
+                  ...(creating ? [] : ["Этапы работы"]),
                 ]}
                 step={step}
                 dirty={dirty}
-                busy={busy}
+                busy={busy || autoBusy}
                 creating={creating}
                 choose={choose}
                 save={() => void save()}
@@ -615,7 +645,7 @@ function CaseEditor({ cid }: { cid: string }) {
                           />
                         </section>
                       )}
-                      {step >= 2 && step <= 4 && (
+                      {((step >= 2 && step <= 4) || step === 6) && (
                         <Blocks
                           key={step}
                           allowed={
@@ -623,7 +653,11 @@ function CaseEditor({ cid }: { cid: string }) {
                               ? ["text"]
                               : step === 3
                                 ? ["image", "gallery", "video", "link"]
-                                : ["metric", "stage"]
+                                : step === 6
+                                  ? ["stage"]
+                                  : creating
+                                    ? ["metric", "stage"]
+                                    : ["metric"]
                           }
                           items={form.blocks}
                           assets={row.assets}

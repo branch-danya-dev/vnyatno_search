@@ -119,7 +119,7 @@ def save(owner, cid, version, data, step=None):
         row = owned(conn, owner, cid, version)
         editable(row)
         indexable(data)
-        if row["status"] == "published":
+        if row["status"] == "published" or step == 0:
             publishable(data)
         assets = conn.execute(
             "SELECT id,mime FROM portfolio_assets WHERE case_id=%s", (cid,)

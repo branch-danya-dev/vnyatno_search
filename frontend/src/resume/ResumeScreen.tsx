@@ -5,6 +5,7 @@ import { useTelegramBack } from "../telegram/useTelegramBack";
 import { useRememberDraft } from "../ui/drafts";
 import { EditorFlow, useEditorSection } from "../ui/EditorFlow";
 import { FieldErrors, type FieldIssue } from "../ui/fieldErrors";
+import { useDraftAutosave } from "../ui/useDraftAutosave";
 import { useDraftGuard } from "../ui/useDraftGuard";
 import { problem, useResumeClient } from "./api";
 import { prepare, type Resume, type ResumeData, statuses } from "./model";
@@ -125,6 +126,28 @@ export function ResumeScreen({ profile, preview }: { profile: string; preview: b
       setBusy(false);
     }
   }
+  const [autoBusy, setAutoBusy] = useState(false);
+  useDraftAutosave(form, creating && dirty && !busy && !autoBusy && !error, () => {
+    if (!row || !api || !form || pending.current) return;
+    pending.current = true;
+    setAutoBusy(true);
+    const copy = prepare(form);
+    api
+      .save(row, copy, step)
+      .then((result) => {
+        setRow(result);
+        setForm((current) => (current === form ? result.data : current));
+        setMessage("Черновик сохранён.");
+      })
+      .catch((e) => {
+        setError(problem(e));
+        setValidation(fieldErrors(e));
+      })
+      .finally(() => {
+        pending.current = false;
+        setAutoBusy(false);
+      });
+  });
   function choose(next: number) {
     if (creating) void save(next);
     else {
@@ -194,10 +217,33 @@ export function ResumeScreen({ profile, preview }: { profile: string; preview: b
             <p>{statuses[row.status]}</p>
             <EditorFlow
               title={creating ? "Создание резюме" : "Редактор резюме"}
-              labels={labels}
+              labels={
+                creating
+                  ? labels
+                  : [
+                      "Имя и специализация",
+                      "Опыт работы",
+                      "Условия работы",
+                      "Образование и языки",
+                      "Предпросмотр",
+                      "Компетенции",
+                      "Прикреплённые кейсы",
+                      "Дополнительные сведения",
+                    ]
+              }
+              summaries={[
+                form.position,
+                form.no_experience ? "Без опыта" : form.experience.map((j) => j.role).join(" · "),
+                form.city,
+                form.education.map((e) => e.school).join(" · "),
+                statuses[row.status],
+                form.skills.join(" · "),
+                "Портфолио в резюме",
+                form.extra,
+              ]}
               creating={creating}
               step={step}
-              busy={busy}
+              busy={busy || autoBusy}
               dirty={dirty}
               choose={choose}
               save={() => void save()}
@@ -218,7 +264,7 @@ export function ResumeScreen({ profile, preview }: { profile: string; preview: b
                 </>
               ) : (
                 <>
-                  {step === 4 && (
+                  {((creating && step === 4) || step === 7) && (
                     <Link className="button outline" to={`/profile/resumes/${rid}/portfolio`}>
                       Работы в резюме
                     </Link>
@@ -227,6 +273,7 @@ export function ResumeScreen({ profile, preview }: { profile: string; preview: b
                     <Sections
                       data={form}
                       step={step}
+                      creating={creating}
                       change={(patch) => {
                         setForm({ ...form, ...patch });
                         setMessage("");

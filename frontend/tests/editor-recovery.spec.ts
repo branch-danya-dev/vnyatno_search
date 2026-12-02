@@ -227,7 +227,7 @@ for (const kind of ["resume", "team"] as const) {
     const { state } = await setup(page, kind);
     if (kind === "resume") {
       await page.getByRole("button", { name: "К разделам" }).click();
-      await page.getByRole("button", { name: "Опыт и навыки" }).click();
+      await page.getByRole("button", { name: /^Компетенции/ }).click();
     }
     const field = page.getByLabel(kind === "resume" ? "О себе" : "Подробное описание", {
       exact: true,

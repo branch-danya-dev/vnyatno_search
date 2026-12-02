@@ -162,7 +162,7 @@ export async function exercisePortfolio(candidate, employer, origin, ca, em) {
   await btn(candidate, "Далее").click();
   await btn(candidate, "Опубликовать").click();
   await btn(candidate, "Снять с публикации").waitFor();
-  await btn(candidate, "Результаты и этапы").click();
+  await candidate.getByRole("button", { name: /^Этапы работы/ }).click();
   await stage(candidate, "Проверка прототипа", "Проверили читаемость с руководителями.");
   await save(candidate);
   await employer.goto(origin + "/hire/specialists");

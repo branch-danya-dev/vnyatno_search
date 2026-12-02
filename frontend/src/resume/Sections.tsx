@@ -115,7 +115,8 @@ export function Sections({
   change,
   photo,
   step,
-}: { photo: ReactNode; step: number } & Props) {
+  creating,
+}: { photo: ReactNode; step: number; creating: boolean } & Props) {
   const text = (
     key:
       | "first_name"
@@ -153,7 +154,22 @@ export function Sections({
     />
   );
   return (
-    <VisibleSections.Provider value={groups[step - 1] ?? []}>
+    <VisibleSections.Provider
+      value={
+        creating
+          ? (groups[step - 1] ?? [])
+          : ([
+              groups[0],
+              ["Опыт"],
+              groups[2],
+              ["Образование", "Языки"],
+              [],
+              ["Компетенции"],
+              [],
+              ["Дополнительная информация"],
+            ][step - 1] ?? [])
+      }
+    >
       <Section title="Основная информация">
         {text("first_name", "Имя")}
         {text("last_name", "Фамилия")}

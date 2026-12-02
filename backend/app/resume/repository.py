@@ -159,7 +159,7 @@ def save(owner, rid: UUID, revision: int, data: ResumeData, step=None):
     with transaction() as conn:
         row = find(conn, owner, rid, revision)
         editable(row)
-        if row["status"] == "published":
+        if row["status"] == "published" or step == 0:
             ensure_publishable(data)
         return full(
             conn.execute(

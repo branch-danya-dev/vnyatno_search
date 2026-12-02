@@ -88,7 +88,7 @@
     grid-template-columns: minmax(0, 1fr) 132px;
   }
 }
-@media (max-width: 425px) {
+@media (max-width: 27em) {
   .header-inner {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
@@ -105,7 +105,7 @@
   min-height: 44px;
   line-height: 1.15;
   letter-spacing: -0.02em;
-  font-size: 12px;
+  font-size: 0.81rem;
   font-weight: 470;
   border-radius: var(--capsule);
 }
@@ -465,7 +465,7 @@
     gap: 4px;
   }
   .modes button {
-    font-size: 11px;
+    font-size: 0.81rem;
   }
   .catalog-page .record-card {
     padding: 14px;

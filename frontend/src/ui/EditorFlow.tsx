@@ -5,6 +5,7 @@ import { useSearchParams } from "react-router-dom";
 export function EditorFlow({
   title,
   labels,
+  summaries,
   step,
   creating,
   busy,
@@ -15,6 +16,7 @@ export function EditorFlow({
 }: {
   title: string;
   labels: readonly string[];
+  summaries?: readonly string[];
   step: number;
   creating: boolean;
   busy: boolean;
@@ -39,8 +41,11 @@ export function EditorFlow({
       {step === 0 ? (
         <div className="ui-section-index">
           {labels.map((label, i) => (
-            <button type="button" key={label} onClick={() => choose(i + 1)}>
-              {label}
+            <button type="button" key={label} aria-label={label} onClick={() => choose(i + 1)}>
+              <span>
+                {label}
+                {summaries?.[i] && <small>{summaries[i]}</small>}
+              </span>
               <ChevronRight aria-hidden="true" size={16} />
             </button>
           ))}
@@ -123,7 +128,7 @@ export function EditorFlow({
 export function useEditorSection() {
   const [params, setParams] = useSearchParams();
   const raw = Number(params.get("section"));
-  const value = Number.isInteger(raw) && raw >= 1 && raw <= 5 ? raw : 0;
+  const value = Number.isInteger(raw) && raw >= 1 && raw <= 9 ? raw : 0;
   function select(step: number) {
     const changed = new URLSearchParams(params);
     if (step) changed.set("section", String(step));
