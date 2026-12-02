@@ -104,9 +104,9 @@ async function profile(p, ctx, theme) {
   await expect
     .poll(async () => {
       const [left, right] = await insets();
-      return Math.abs(left - right);
+      return Math.abs(left - right) <= 1 && Math.min(left, right) >= 8;
     })
-    .toBeLessThanOrEqual(1);
+    .toBe(true);
   await shot(p, theme + "-additional-resume");
   await p.getByRole("button", { name: /^Кейсы/ }).click();
   const cases = p.getByRole("region", { name: "Карточки кейсов" });

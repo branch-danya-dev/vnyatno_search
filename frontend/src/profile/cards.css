@@ -35,7 +35,7 @@
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  padding: 0 2px;
+  padding: 0 var(--s2);
   scrollbar-gutter: stable both-edges;
   transition:
     opacity 240ms var(--pc-ease),
