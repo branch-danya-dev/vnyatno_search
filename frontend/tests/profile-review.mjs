@@ -227,6 +227,7 @@ try {
       await button(p, "← Мои кейсы").click();
       await current(p, visualTitle);
       await p.getByRole("link", { name: "Редактировать кейс" }).click();
+      await button(p, "Основное").click();
       await expect(p.getByLabel("Название кейса", { exact: true })).toHaveValue(visualTitle);
       await button(p, "← Мои кейсы").click();
       await current(p, visualTitle);

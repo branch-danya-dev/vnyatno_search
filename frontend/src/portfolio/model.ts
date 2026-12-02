@@ -42,6 +42,7 @@ export interface Data {
   blocks: Block[];
 }
 export interface Case {
+  creation_step?: number;
   id: string;
   status: keyof typeof statuses;
   revision: number;

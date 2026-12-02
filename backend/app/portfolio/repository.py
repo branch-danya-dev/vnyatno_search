@@ -66,7 +66,8 @@ def editable(row):
 
 def detail(conn, owner, cid, private):
     row = conn.execute(
-        "SELECT id,revision,status,data,published_at,updated_at,owner_id=%s AS own "
+        ("SELECT creation_step," if private else "SELECT ")
+        + "id,revision,status,data,published_at,updated_at,owner_id=%s AS own "
         "FROM portfolio_cases WHERE id=%s AND "
         + ("owner_id=%s" if private else "id IN (SELECT id FROM trust_public_cases)"),
         (owner, cid, owner) if private else (owner, cid),
@@ -106,13 +107,13 @@ def create(owner):
         ).fetchone()
         data = CaseData(author=name["display_name"] or "")
         cid = conn.execute(
-            "INSERT INTO portfolio_cases(owner_id,data,card) VALUES(%s,%s,%s) RETURNING id",
+            "INSERT INTO portfolio_cases(owner_id,data,card,creation_step) VALUES(%s,%s,%s,1) RETURNING id",
             (owner, Jsonb(data.model_dump(mode="json")), Jsonb(card(data))),
         ).fetchone()["id"]
         return detail(conn, owner, cid, True)
 
 
-def save(owner, cid, version, data):
+def save(owner, cid, version, data, step=None):
     refs = data.sources()
     with transaction() as conn:
         row = owned(conn, owner, cid, version)
@@ -136,8 +137,9 @@ def save(owner, cid, version, data):
             (cid, ids),
         )
         conn.execute(
-            "UPDATE portfolio_cases SET data=%s,card=%s,search_text=%s," + BUMP + " WHERE id=%s",
-            (Jsonb(data.model_dump(mode="json")), Jsonb(card(data)), data.document(), cid),
+            "UPDATE portfolio_cases SET data=%s,card=%s,search_text=%s,creation_step=CASE "
+            "WHEN creation_step>0 THEN coalesce(%s,creation_step) ELSE 0 END," + BUMP + " WHERE id=%s",
+            (Jsonb(data.model_dump(mode="json")), Jsonb(card(data)), data.document(), step, cid),
         )
         return detail(conn, owner, cid, True)
 
@@ -156,10 +158,11 @@ def act(owner, cid, version, action, confirmed):
                 )
             publishable(CaseData.model_validate(row["data"]))
         conn.execute(
-            "UPDATE portfolio_cases SET status=%s,published_at=CASE WHEN %s THEN now() END,"
+            "UPDATE portfolio_cases SET status=%s,creation_step=CASE WHEN %s THEN 0 "
+            "ELSE creation_step END,published_at=CASE WHEN %s THEN now() END,"
             + BUMP
             + " WHERE id=%s",
-            (target, target == "published", cid),
+            (target, target == "published", target == "published", cid),
         )
         return detail(conn, owner, cid, True)
 

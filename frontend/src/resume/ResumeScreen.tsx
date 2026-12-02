@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { fieldErrors } from "../api/private";
 import { useTelegramBack } from "../telegram/useTelegramBack";
 import { useRememberDraft } from "../ui/drafts";
+import { EditorFlow, useEditorSection } from "../ui/EditorFlow";
 import { FieldErrors, type FieldIssue } from "../ui/fieldErrors";
 import { useDraftGuard } from "../ui/useDraftGuard";
 import { problem, useResumeClient } from "./api";
@@ -11,6 +12,30 @@ import { Photo } from "./Photo";
 import { Preview } from "./Preview";
 import { Sections } from "./Sections";
 import "../ui/records.css";
+
+const labels = [
+  "Имя и специализация",
+  "Опыт и навыки",
+  "Условия работы",
+  "Образование и кейсы",
+  "Предпросмотр",
+];
+function nextError(step: number, d: ResumeData) {
+  if (step === 1 && (!d.first_name.trim() || !d.last_name.trim() || !d.position.trim()))
+    return "Укажите имя, фамилию и желаемую должность.";
+  if (
+    step === 2 &&
+    !d.about.trim() &&
+    !d.skills.some((s) => s.trim()) &&
+    !d.experience.some(
+      (j) => j.duties.trim() || j.results.trim() || (j.company.trim() && j.role.trim()),
+    )
+  )
+    return "Заполните навыки, опыт или описание о себе.";
+  if (step === 3 && (!d.employment.length || !d.formats.length))
+    return "Выберите тип занятости и формат работы.";
+  return "";
+}
 
 export function ResumeScreen({ profile, preview }: { profile: string; preview: boolean }) {
   const api = useResumeClient(),
@@ -22,13 +47,23 @@ export function ResumeScreen({ profile, preview }: { profile: string; preview: b
     [message, setMessage] = useState(""),
     [reload, setReload] = useState(0),
     [busy, setBusy] = useState(false);
+  const [section, select] = useEditorSection();
+  const creating = !!row?.creation_step;
+  const step = row?.creation_step || section;
   const pending = useRef(false);
   const [validation, setValidation] = useState<FieldIssue[]>([]);
   const dirty = !!row && !!form && JSON.stringify(form) !== JSON.stringify(row.data);
   const draftKey = `resume:${rid}`;
   const drafts = useRememberDraft(draftKey, row, form, dirty);
-  const allow = useDraftGuard(dirty, pending);
-  useTelegramBack(() => navigate(profile), 3, true);
+  useDraftGuard(dirty, pending);
+  useTelegramBack(
+    () => {
+      if (!preview && step > 0 && (!creating || step > 1)) choose(creating ? step - 1 : 0);
+      else navigate(profile);
+    },
+    3,
+    true,
+  );
   // biome-ignore lint/correctness/useExhaustiveDependencies: The refresh button reloads the current server revision.
   useEffect(() => {
     if (!api || !rid) return;
@@ -54,30 +89,48 @@ export function ResumeScreen({ profile, preview }: { profile: string; preview: b
     return () => c.abort();
   }, [api, rid, reload, drafts, draftKey]);
   const address = `${profile}/resumes/${rid}`;
-  async function save(openPreview: boolean) {
+  async function save(next = step, publish = false) {
     if (!api || !row || !form || pending.current) return;
+    if (creating && next > step) {
+      const issue = nextError(step, form);
+      if (issue) {
+        setError(issue);
+        return;
+      }
+    }
     pending.current = true;
     setBusy(true);
     setError("");
     setMessage("");
     setValidation([]);
     try {
-      if (dirty) {
-        const result = await api.save(row, prepare(form));
+      let result = row;
+      if (dirty || (creating && next !== step)) {
+        result = await api.save(row, prepare(form), creating ? next : undefined);
         setRow(result);
         setForm(result.data);
-        setMessage("Изменения сохранены.");
       }
-      if (openPreview) {
-        allow.current = true;
-        navigate(address + "/preview");
+      if (publish) {
+        result = await api.action(result, "publish");
+        setRow(result);
+        setForm(result.data);
       }
+      select(creating ? 0 : next);
+      setMessage(publish ? "Резюме опубликовано." : "Изменения сохранены.");
     } catch (e) {
       setError(problem(e));
       setValidation(fieldErrors(e));
     } finally {
       pending.current = false;
       setBusy(false);
+    }
+  }
+  function choose(next: number) {
+    if (creating) void save(next);
+    else {
+      select(next);
+      setError("");
+      setValidation([]);
     }
   }
   async function photo(file: File | null) {
@@ -138,63 +191,80 @@ export function ResumeScreen({ profile, preview }: { profile: string; preview: b
           </>
         ) : (
           <>
-            <h1>Редактор резюме</h1>
-            <Link className="button outline" to={`/profile/resumes/${rid}/portfolio`}>
-              Работы в резюме
-            </Link>
             <p>{statuses[row.status]}</p>
-            <div className="resume-actions">
-              <button
-                className="button primary"
-                type="button"
-                disabled={!dirty || busy}
-                onClick={() => save(false)}
-              >
-                Сохранить
-              </button>
-              <button
-                className="button outline"
-                type="button"
-                disabled={busy}
-                onClick={() => save(true)}
-              >
-                {dirty ? "Сохранить и посмотреть" : "Предпросмотр"}
-              </button>
-            </div>
+            <EditorFlow
+              title={creating ? "Создание резюме" : "Редактор резюме"}
+              labels={labels}
+              creating={creating}
+              step={step}
+              busy={busy}
+              dirty={dirty}
+              choose={choose}
+              save={() => void save()}
+            >
+              {step === 5 ? (
+                <>
+                  <Preview row={{ ...row, data: form }} />
+                  {row.status === "draft" && (
+                    <button
+                      type="button"
+                      className="button primary"
+                      disabled={busy}
+                      onClick={() => void save(step, true)}
+                    >
+                      Опубликовать резюме
+                    </button>
+                  )}
+                </>
+              ) : (
+                <>
+                  {step === 4 && (
+                    <Link className="button outline" to={`/profile/resumes/${rid}/portfolio`}>
+                      Работы в резюме
+                    </Link>
+                  )}
+                  <fieldset className="resume-editor" disabled={busy} aria-label="Разделы резюме">
+                    <Sections
+                      data={form}
+                      step={step}
+                      change={(patch) => {
+                        setForm({ ...form, ...patch });
+                        setMessage("");
+                        setValidation([]);
+                      }}
+                      photo={
+                        <>
+                          <Photo row={row} />
+                          <label className="resume-field">
+                            {row.has_photo ? "Заменить фотографию" : "Загрузить фотографию"}
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                e.target.value = "";
+                                if (file) void photo(file);
+                              }}
+                            />
+                          </label>
+                          <small>JPEG или PNG, до 5 МБ и 16 Мп.</small>
+                          {row.has_photo && (
+                            <button
+                              className="button quiet"
+                              type="button"
+                              onClick={() => photo(null)}
+                            >
+                              Удалить фотографию
+                            </button>
+                          )}
+                        </>
+                      }
+                    />
+                  </fieldset>
+                </>
+              )}
+            </EditorFlow>
             {message && <p role="status">{message}</p>}
-            <fieldset className="resume-editor" disabled={busy} aria-label="Разделы резюме">
-              <Sections
-                data={form}
-                change={(patch) => {
-                  setForm({ ...form, ...patch });
-                  setMessage("");
-                  setValidation([]);
-                }}
-                photo={
-                  <>
-                    <Photo row={row} />
-                    <label className="resume-field">
-                      {row.has_photo ? "Заменить фотографию" : "Загрузить фотографию"}
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/png"
-                        onChange={(e) => {
-                          const file = e.target.files?.[0];
-                          e.target.value = "";
-                          if (file) void photo(file);
-                        }}
-                      />
-                    </label>
-                    <small>JPEG или PNG, до 5 МБ и 16 Мп.</small>
-                    {row.has_photo && (
-                      <button className="button quiet" type="button" onClick={() => photo(null)}>
-                        Удалить фотографию
-                      </button>
-                    )}
-                  </>
-                }
-              />
-            </fieldset>
           </>
         )}
       </div>

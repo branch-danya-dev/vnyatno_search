@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { createContext, type ReactNode, useContext } from "react";
 import { TextField as Field } from "../ui/TextField";
 import { employment, formats, newJob, newStudy, periods, type ResumeData } from "./model";
 
@@ -94,23 +94,28 @@ function Items<T>({
     </>
   );
 }
-function Section({
-  title,
-  children,
-  first = false,
-}: {
-  title: string;
-  children: ReactNode;
-  first?: boolean;
-}) {
+const VisibleSections = createContext<readonly string[]>([]);
+const groups = [
+  ["Основная информация", "Специализация"],
+  ["Опыт", "Компетенции"],
+  ["Условия работы"],
+  ["Образование", "Языки", "Дополнительная информация"],
+];
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  if (!useContext(VisibleSections).includes(title)) return null;
   return (
-    <details className="resume-section" open={first}>
-      <summary>{title}</summary>
+    <section className="resume-section">
+      <h3>{title}</h3>
       <div className="resume-fields">{children}</div>
-    </details>
+    </section>
   );
 }
-export function Sections({ data: d, change, photo }: { photo: ReactNode } & Props) {
+export function Sections({
+  data: d,
+  change,
+  photo,
+  step,
+}: { photo: ReactNode; step: number } & Props) {
   const text = (
     key:
       | "first_name"
@@ -148,12 +153,10 @@ export function Sections({ data: d, change, photo }: { photo: ReactNode } & Prop
     />
   );
   return (
-    <>
-      <Section title="Основная информация" first>
+    <VisibleSections.Provider value={groups[step - 1] ?? []}>
+      <Section title="Основная информация">
         {text("first_name", "Имя")}
         {text("last_name", "Фамилия")}
-        {text("city", "Город")}
-        {text("about", "О себе", true)}
         {photo}
       </Section>
       <Section title="Специализация">
@@ -162,6 +165,7 @@ export function Sections({ data: d, change, photo }: { photo: ReactNode } & Prop
         {text("level", "Уровень квалификации")}
       </Section>
       <Section title="Условия работы">
+        {text("city", "Город")}
         <Field
           label="Ожидаемый доход"
           path={["salary"]}
@@ -299,7 +303,10 @@ export function Sections({ data: d, change, photo }: { photo: ReactNode } & Prop
           </Items>
         )}
       </Section>
-      <Section title="Компетенции">{lines("skills", "Навыки, по одному на строке")}</Section>
+      <Section title="Компетенции">
+        {text("about", "О себе", true)}
+        {lines("skills", "Навыки, по одному на строке")}
+      </Section>
       <Section title="Образование">
         <Items
           items={d.education}
@@ -376,6 +383,6 @@ export function Sections({ data: d, change, photo }: { photo: ReactNode } & Prop
         {lines("links", "Ссылки HTTP или HTTPS, по одной на строке")}
         {text("extra", "Дополнительные сведения", true)}
       </Section>
-    </>
+    </VisibleSections.Provider>
   );
 }

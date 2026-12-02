@@ -19,9 +19,7 @@ test("responsive navigation, source typeface and clean console on every route", 
   });
   await page.goto("/work/feed");
   await page.evaluate(() => document.fonts.ready);
-  expect(
-    await page.evaluate(() => document.fonts.check('700 18px "Manrope Variable"', "внятно")),
-  ).toBe(true);
+  expect(await page.evaluate(() => document.fonts.check("500 18px Onest", "внятно"))).toBe(true);
   for (const width of [320, 390, 799, 800, 1024, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     const nav = page.getByRole("navigation");

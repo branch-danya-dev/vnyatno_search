@@ -45,7 +45,8 @@ const team = {
 async function setup(page: Page, kind: "resume" | "team") {
   const id = "00000000-0000-4000-8000-000000000001";
   const api = `/api/v1/me/${kind === "resume" ? "resumes" : "teams"}`;
-  const edit = kind === "resume" ? `/work/profile/resumes/${id}/edit` : `/hire/team/${id}/edit`;
+  const edit =
+    kind === "resume" ? `/work/profile/resumes/${id}/edit?section=3` : `/hire/team/${id}/edit`;
   const data: Record<string, unknown> = structuredClone(kind === "resume" ? resume : team);
   const state = { expired: false, owner: "1", revision: 1, saves: 0, logins: 0 };
   const row = () => ({
@@ -129,7 +130,12 @@ for (const kind of ["resume", "team"] as const) {
       if (trigger === "timer") await page.clock.fastForward(61000);
       else {
         state.expired = true;
-        await page.getByRole("button", { name: "Сохранить", exact: true }).click();
+        await page
+          .getByRole("button", {
+            name: kind === "resume" ? "Сохранить изменения" : "Сохранить",
+            exact: true,
+          })
+          .click();
       }
       await expect(page.getByRole("alert")).toContainText("Сессия истекла");
       await expect(field).toHaveCount(0);
@@ -144,7 +150,12 @@ for (const kind of ["resume", "team"] as const) {
       await expect(field).toHaveValue("Несохранённый город");
       await expect(page.getByRole("status")).toContainText("правки восстановлены");
       expect(state.saves).toBe(0);
-      await page.getByRole("button", { name: "Сохранить", exact: true }).click();
+      await page
+        .getByRole("button", {
+          name: kind === "resume" ? "Сохранить изменения" : "Сохранить",
+          exact: true,
+        })
+        .click();
       await expect(page.getByText("Изменения сохранены.")).toBeVisible();
       expect(data[kind === "resume" ? "city" : "location"]).toBe("Несохранённый город");
       await page.reload();
@@ -159,13 +170,23 @@ for (const kind of ["resume", "team"] as const) {
     const { state, field, data } = await setup(page, kind);
     await field.fill("Мои правки");
     state.expired = true;
-    await page.getByRole("button", { name: "Сохранить", exact: true }).click();
+    await page
+      .getByRole("button", {
+        name: kind === "resume" ? "Сохранить изменения" : "Сохранить",
+        exact: true,
+      })
+      .click();
     await expect(page.getByRole("alert")).toContainText("Сессия истекла");
     state.revision++;
     data[kind === "resume" ? "city" : "location"] = "Другое окно";
     await page.getByRole("button", { name: "Повторить", exact: true }).click();
     await expect(field).toHaveValue("Мои правки");
-    await page.getByRole("button", { name: "Сохранить", exact: true }).click();
+    await page
+      .getByRole("button", {
+        name: kind === "resume" ? "Сохранить изменения" : "Сохранить",
+        exact: true,
+      })
+      .click();
     await expect(page.getByRole("alert")).toContainText("Запись изменилась");
     await expect(field).toHaveValue("Мои правки");
     expect(state.saves).toBe(0);
@@ -184,7 +205,12 @@ for (const kind of ["resume", "team"] as const) {
     const { state, field } = await setup(page, kind);
     await field.fill("Личные правки аккаунта A");
     state.expired = true;
-    await page.getByRole("button", { name: "Сохранить", exact: true }).click();
+    await page
+      .getByRole("button", {
+        name: kind === "resume" ? "Сохранить изменения" : "Сохранить",
+        exact: true,
+      })
+      .click();
     await expect(page.getByRole("alert")).toContainText("Сессия истекла");
     state.owner = "2";
     await page.getByRole("button", { name: "Повторить", exact: true }).click();
@@ -199,13 +225,22 @@ for (const kind of ["resume", "team"] as const) {
 
   test(`${kind}: an overlong field stays intact and explains its limit`, async ({ page }) => {
     const { state } = await setup(page, kind);
+    if (kind === "resume") {
+      await page.getByRole("button", { name: "К разделам" }).click();
+      await page.getByRole("button", { name: "Опыт и навыки" }).click();
+    }
     const field = page.getByLabel(kind === "resume" ? "О себе" : "Подробное описание", {
       exact: true,
     });
     const text = "а".repeat(4001);
     await field.fill(text);
     await expect(field).toHaveAttribute("aria-invalid", "true");
-    await page.getByRole("button", { name: "Сохранить", exact: true }).click();
+    await page
+      .getByRole("button", {
+        name: kind === "resume" ? "Сохранить изменения" : "Сохранить",
+        exact: true,
+      })
+      .click();
     await expect(page.getByRole("alert")).toContainText("4000");
     await expect(field).toHaveValue(text);
     await expect(page.locator(`#${await field.getAttribute("aria-describedby")}`)).toContainText(
@@ -213,7 +248,12 @@ for (const kind of ["resume", "team"] as const) {
     );
     await field.fill("Краткое описание");
     await expect(field).toHaveAttribute("aria-invalid", "false");
-    await page.getByRole("button", { name: "Сохранить", exact: true }).click();
+    await page
+      .getByRole("button", {
+        name: kind === "resume" ? "Сохранить изменения" : "Сохранить",
+        exact: true,
+      })
+      .click();
     await expect(page.getByText("Изменения сохранены.")).toBeVisible();
     expect(state.saves).toBe(1);
   });

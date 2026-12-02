@@ -74,6 +74,7 @@ export interface Summary {
   published_at: string | null;
 }
 export interface Resume extends Summary {
+  creation_step?: number;
   data: ResumeData;
   experience_months: number;
 }

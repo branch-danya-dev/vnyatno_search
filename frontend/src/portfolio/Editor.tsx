@@ -1,9 +1,12 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { problem, usePrivateRequest } from "../api/private";
 import { useFavoriteMode } from "../favorites/store";
 import { json } from "../interaction/model";
 import { useTelegramBack } from "../telegram/useTelegramBack";
+import { useRememberDraft } from "../ui/drafts";
+import { EditorFlow, useEditorSection } from "../ui/EditorFlow";
+import { TextField } from "../ui/TextField";
 import { useDraftGuard } from "../ui/useDraftGuard";
 import {
   type Asset,
@@ -36,29 +39,7 @@ function Field({
   long?: boolean;
   max?: number;
 }) {
-  const id = useId();
-  return (
-    <label className="record-field" htmlFor={id}>
-      {label}
-      {long ? (
-        <textarea
-          id={id}
-          aria-label={label}
-          value={value}
-          maxLength={max}
-          onChange={(e) => onChange(e.target.value)}
-        />
-      ) : (
-        <input
-          id={id}
-          aria-label={label}
-          value={value}
-          maxLength={max}
-          onChange={(e) => onChange(e.target.value)}
-        />
-      )}
-    </label>
-  );
+  return <TextField label={label} value={value} set={onChange} long={long} limit={max} />;
 }
 function FileChoice({
   assets,
@@ -94,17 +75,20 @@ function Blocks({
   change,
   assets,
   nested = false,
+  allowed,
 }: {
   items: Block[];
   change: (b: Block[]) => void;
   assets: Asset[];
   nested?: boolean;
+  allowed?: Kind[];
 }) {
-  const [kind, pick] = useState<Kind>("text");
+  const [kind, pick] = useState<Kind>(allowed?.[0] ?? "text");
   const images = assets.filter((a) => a.mime === "image/jpeg");
   return (
     <div className="case-block-editor">
       {items.map((b, i) => {
+        if (allowed && !allowed.includes(b.kind)) return null;
         const patch = (p: Partial<Block>) =>
           change(items.map((v) => (v.id === b.id ? { ...v, ...p } : v)));
         return (
@@ -261,7 +245,7 @@ function Blocks({
             onChange={(e) => pick(e.target.value as Kind)}
           >
             {(Object.keys(kinds) as Kind[])
-              .filter((k) => !nested || k !== "stage")
+              .filter((k) => (!nested || k !== "stage") && (!allowed || allowed.includes(k)))
               .map((k) => (
                 <option key={k} value={k}>
                   {kinds[k]}
@@ -309,15 +293,29 @@ function CaseEditor({ cid }: { cid: string }) {
     lock = useRef(false);
   const dirty = !!row && JSON.stringify(row.data) !== JSON.stringify(form),
     allow = useDraftGuard(dirty, lock);
+  const draftKey = "case:" + cid;
+  const drafts = useRememberDraft(draftKey, row, form, dirty);
+  const [section, select] = useEditorSection();
+  const creating = !!row?.creation_step && row.status !== "archived";
+  const step = row?.creation_step && creating ? row.creation_step : section;
   const back = () => {
     if (preview && !initialPreview) {
       show(false);
       return;
     }
+
     if (fromLibrary && (window.history.state?.idx ?? 0) > 0) navigate(-1);
     else navigate(casesPath, { replace: true });
   };
-  useTelegramBack(back, 3, true);
+  useTelegramBack(
+    () => {
+      if (!preview && row?.status !== "archived" && step > 0 && (!creating || step > 1))
+        choose(creating ? step - 1 : 0);
+      else back();
+    },
+    3,
+    true,
+  );
   // biome-ignore lint/correctness/useExhaustiveDependencies: The user explicitly requests a fresh copy.
   useEffect(() => {
     if (!request) return;
@@ -325,8 +323,9 @@ function CaseEditor({ cid }: { cid: string }) {
     request(url, { signal: c.signal })
       .then((r: Case) => {
         if (!c.signal.aborted) {
-          setRow(r);
-          set(r.data);
+          const recovered = drafts?.restore(draftKey, r);
+          setRow(recovered?.row ?? r);
+          set(recovered?.form ?? r.data);
           fail("");
         }
       })
@@ -334,7 +333,7 @@ function CaseEditor({ cid }: { cid: string }) {
         if (!c.signal.aborted) fail(problem(e));
       });
     return () => c.abort();
-  }, [request, url, reload]);
+  }, [request, url, reload, drafts, draftKey]);
   const run = async (fn: () => Promise<void>) => {
     if (lock.current) return;
     lock.current = true;
@@ -354,12 +353,40 @@ function CaseEditor({ cid }: { cid: string }) {
     setRow(r);
     set(r.data);
   };
-  async function save() {
+  async function save(next = step) {
     if (!request || !row || !form) return;
+    if (creating && next > step) {
+      if (
+        step === 1 &&
+        [form.title, form.author, form.direction, form.summary].some((v) => !v.trim())
+      ) {
+        fail("Укажите название, автора, направление и краткое описание.");
+        return;
+      }
+      if (step === 2 && !form.role.trim()) {
+        fail("Укажите вашу роль или вклад.");
+        return;
+      }
+    }
     await run(async () => {
-      setSaved(await request(url + "?version=" + row.revision, json("PUT", form)));
+      if (dirty || (creating && next !== step)) {
+        setSaved(
+          await request(
+            url + "?version=" + row.revision + (creating ? "&step=" + next : ""),
+            json("PUT", form),
+          ),
+        );
+      }
+      select(creating ? 0 : next);
       tell("Кейс сохранён.");
     });
+  }
+  function choose(next: number) {
+    if (creating) void save(next);
+    else {
+      select(next);
+      fail("");
+    }
   }
   async function action(a: string) {
     if (!row || !request || !form) return;
@@ -443,152 +470,191 @@ function CaseEditor({ cid }: { cid: string }) {
             <p>
               {statuses[row.status]} · {date(row.updated_at)}
             </p>
-            {preview ? (
+            {preview || row.status === "archived" ? (
               <Body id={cid} d={form} />
             ) : (
-              <>
-                <h1>Редактор кейса</h1>
-                {row.status === "published" && (
-                  <p>Сохранённые изменения сразу появятся в опубликованном кейсе.</p>
+              <EditorFlow
+                title={creating ? "Создание кейса" : "Редактор кейса"}
+                labels={[
+                  "Основное",
+                  "Задача и вклад",
+                  "Материалы",
+                  "Результаты и этапы",
+                  "Предпросмотр",
+                ]}
+                step={step}
+                dirty={dirty}
+                busy={busy}
+                creating={creating}
+                choose={choose}
+                save={() => void save()}
+              >
+                {step === 5 ? (
+                  <Body id={cid} d={form} />
+                ) : (
+                  <>
+                    {row.status === "published" && (
+                      <p>Сохранённые изменения сразу появятся в опубликованном кейсе.</p>
+                    )}
+                    <fieldset disabled={busy} className="record-editor">
+                      {step === 1 && (
+                        <>
+                          <Field
+                            label="Название кейса"
+                            value={form.title}
+                            onChange={(title) => patch({ title })}
+                          />
+                          <Field
+                            label="Публичное имя автора"
+                            value={form.author}
+                            onChange={(author) => patch({ author })}
+                          />
+                          <Field
+                            label="Направление"
+                            value={form.direction}
+                            onChange={(direction) => patch({ direction })}
+                          />
+                          <Field
+                            label="Краткое описание"
+                            long
+                            max={1800}
+                            value={form.summary}
+                            onChange={(summary) => patch({ summary })}
+                          />
+                        </>
+                      )}
+                      {step === 2 && (
+                        <>
+                          <Field
+                            label="Ваша роль или вклад"
+                            value={form.role}
+                            onChange={(role) => patch({ role })}
+                          />
+                          <Field
+                            label="Компетенции через запятую"
+                            max={1600}
+                            value={form.skills.join(",")}
+                            onChange={(s) => patch({ skills: s.split(",") })}
+                          />
+                        </>
+                      )}
+                      {step === 4 && (
+                        <>
+                          <Field
+                            label="Период работы"
+                            value={form.period}
+                            onChange={(period) => patch({ period })}
+                          />
+                          <label className="record-field">
+                            Состояние работы
+                            <select
+                              aria-label="Состояние работы"
+                              value={form.work_state}
+                              onChange={(e) =>
+                                patch({ work_state: e.target.value as Data["work_state"] })
+                              }
+                            >
+                              {Object.entries(states).map(([v, n]) => (
+                                <option key={v} value={v}>
+                                  {n}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        </>
+                      )}
+                      {step === 3 && (
+                        <section className="record-block">
+                          <h2>Материалы</h2>
+                          <label className="record-field">
+                            Загрузить материал
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png,video/mp4"
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                e.target.value = "";
+                                void upload(f);
+                              }}
+                            />
+                          </label>
+                          <small>JPEG и PNG до 5 МБ, MP4 с H.264 до 20 МБ. На кейс до 50 МБ.</small>
+                          {row.assets.map((a) => (
+                            <div key={a.id} className="record-actions">
+                              <span>
+                                {a.mime === "image/jpeg" ? "Изображение" : "Видео"} ·{" "}
+                                {a.id.slice(0, 8)} · {Math.ceil(a.size / 1024)} КБ
+                              </span>
+                              {!a.in_use && (
+                                <button
+                                  type="button"
+                                  disabled={selectedAssets.has(a.id)}
+                                  onClick={() =>
+                                    void run(async () => {
+                                      await request?.(
+                                        url + "/media/" + a.id + "?version=" + row.revision,
+                                        { method: "DELETE" },
+                                      );
+                                      setRow({
+                                        ...row,
+                                        assets: row.assets.filter((x) => x.id !== a.id),
+                                      });
+                                    })
+                                  }
+                                >
+                                  Удалить файл
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                          <FileChoice
+                            label="Обложка"
+                            assets={row.assets.filter((a) => a.mime === "image/jpeg")}
+                            value={form.cover}
+                            change={(cover) => patch({ cover })}
+                          />
+                        </section>
+                      )}
+                      {step >= 2 && step <= 4 && (
+                        <Blocks
+                          key={step}
+                          allowed={
+                            step === 2
+                              ? ["text"]
+                              : step === 3
+                                ? ["image", "gallery", "video", "link"]
+                                : ["metric", "stage"]
+                          }
+                          items={form.blocks}
+                          assets={row.assets}
+                          change={(blocks) => patch({ blocks })}
+                        />
+                      )}
+                    </fieldset>
+                  </>
                 )}
-                <fieldset disabled={busy || row.status === "archived"} className="record-editor">
-                  <Field
-                    label="Название кейса"
-                    value={form.title}
-                    onChange={(title) => patch({ title })}
-                  />
-                  <Field
-                    label="Публичное имя автора"
-                    value={form.author}
-                    onChange={(author) => patch({ author })}
-                  />
-                  <Field
-                    label="Направление"
-                    value={form.direction}
-                    onChange={(direction) => patch({ direction })}
-                  />
-                  <Field
-                    label="Краткое описание"
-                    long
-                    max={1800}
-                    value={form.summary}
-                    onChange={(summary) => patch({ summary })}
-                  />
-                  <Field
-                    label="Ваша роль или вклад"
-                    value={form.role}
-                    onChange={(role) => patch({ role })}
-                  />
-                  <Field
-                    label="Компетенции через запятую"
-                    max={1600}
-                    value={form.skills.join(",")}
-                    onChange={(s) => patch({ skills: s.split(",") })}
-                  />
-                  <Field
-                    label="Период работы"
-                    value={form.period}
-                    onChange={(period) => patch({ period })}
-                  />
-                  <label className="record-field">
-                    Состояние работы
-                    <select
-                      aria-label="Состояние работы"
-                      value={form.work_state}
-                      onChange={(e) => patch({ work_state: e.target.value as Data["work_state"] })}
-                    >
-                      {Object.entries(states).map(([v, n]) => (
-                        <option key={v} value={v}>
-                          {n}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <section className="record-block">
-                    <h2>Материалы</h2>
-                    <label className="record-field">
-                      Загрузить материал
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/png,video/mp4"
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          e.target.value = "";
-                          void upload(f);
-                        }}
-                      />
-                    </label>
-                    <small>JPEG и PNG до 5 МБ, MP4 с H.264 до 20 МБ. На кейс до 50 МБ.</small>
-                    {row.assets.map((a) => (
-                      <div key={a.id} className="record-actions">
-                        <span>
-                          {a.mime === "image/jpeg" ? "Изображение" : "Видео"} · {a.id.slice(0, 8)} ·{" "}
-                          {Math.ceil(a.size / 1024)} КБ
-                        </span>
-                        {!a.in_use && (
-                          <button
-                            type="button"
-                            disabled={selectedAssets.has(a.id)}
-                            onClick={() =>
-                              void run(async () => {
-                                await request?.(
-                                  url + "/media/" + a.id + "?version=" + row.revision,
-                                  { method: "DELETE" },
-                                );
-                                setRow({ ...row, assets: row.assets.filter((x) => x.id !== a.id) });
-                              })
-                            }
-                          >
-                            Удалить файл
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                    <FileChoice
-                      label="Обложка"
-                      assets={row.assets.filter((a) => a.mime === "image/jpeg")}
-                      value={form.cover}
-                      change={(cover) => patch({ cover })}
-                    />
-                  </section>
-                  <h2>Содержание и этапы</h2>
-                  <p>Общий объём текста в полях, блоках и этапах — до 250 000 символов.</p>
-                  <Blocks
-                    items={form.blocks}
-                    assets={row.assets}
-                    change={(blocks) => patch({ blocks })}
-                  />
-                </fieldset>
-              </>
+              </EditorFlow>
             )}
-            <div className="record-actions">
-              {row.status !== "archived" && (
-                <button
-                  type="button"
-                  className="button primary"
-                  disabled={!dirty || busy}
-                  onClick={save}
-                >
-                  Сохранить кейс
-                </button>
-              )}
-              <button type="button" className="button outline" onClick={() => show(!preview)}>
-                {preview ? "Редактировать" : "Предпросмотр"}
+            {initialPreview && preview && row.status !== "archived" && (
+              <button type="button" className="button outline" onClick={() => show(false)}>
+                Редактировать
               </button>
-            </div>
+            )}
             {!preview && (
               <div className="record-actions">
-                {actions[row.status].map((a) => (
-                  <button
-                    type="button"
-                    className="button outline"
-                    key={a}
-                    disabled={busy || dirty}
-                    onClick={() => void action(a)}
-                  >
-                    {labels[a]}
-                  </button>
-                ))}
+                {actions[row.status]
+                  .filter((a) => a !== "publish" || !creating || step === 5)
+                  .map((a) => (
+                    <button
+                      type="button"
+                      className="button outline"
+                      key={a}
+                      disabled={busy || dirty}
+                      onClick={() => void action(a)}
+                    >
+                      {labels[a]}
+                    </button>
+                  ))}
                 <button
                   type="button"
                   className="button quiet"

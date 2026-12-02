@@ -5,6 +5,7 @@ import { useAccount } from "../api/session";
 import { TransitionNotice } from "../billing/Links";
 import { date, json, useRead, useSubmit } from "../interaction/model";
 import { Feedback, Frame } from "../trust/Common";
+import { Switch } from "../ui/Controls";
 import { Pages } from "./Searches";
 
 const base = "/api/v1/me/notifications";
@@ -211,14 +212,7 @@ function SettingsForm({
           ["telegram", "Доставка через Telegram"],
         ] as const
       ).map(([k, label]) => (
-        <label key={k}>
-          <input
-            type="checkbox"
-            checked={p[k]}
-            onChange={(e) => change({ [k]: e.target.checked })}
-          />{" "}
-          {label}
-        </label>
+        <Switch key={k} label={label} checked={p[k]} change={(v) => change({ [k]: v })} />
       ))}
       {!reachable && <p>Для доставки в Telegram откройте бота и нажмите /start.</p>}
       <label>

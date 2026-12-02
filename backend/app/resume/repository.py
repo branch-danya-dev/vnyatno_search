@@ -15,7 +15,7 @@ SUMMARY = (
     "id, status, revision, created_at, updated_at, published_at, "
     "COALESCE(data->>'position','') AS position, photo IS NOT NULL AS has_photo"
 )
-DETAIL = SUMMARY + ", data"
+DETAIL = SUMMARY + ", data, creation_step"
 BUMP = "revision=revision+1, updated_at=clock_timestamp()"
 TRANSITIONS = {
     ("draft", "publish"): "published",
@@ -143,7 +143,8 @@ def create(owner, name):
         require_slot(conn, owner)
         return full(
             conn.execute(
-                "INSERT INTO resumes (telegram_id, data) VALUES (%s,%s) RETURNING " + DETAIL,
+                "INSERT INTO resumes (telegram_id, data, creation_step) VALUES (%s,%s,1) "
+                "RETURNING " + DETAIL,
                 (owner, Jsonb({"first_name": name})),
             ).fetchone()
         )
@@ -154,7 +155,7 @@ def read(owner, rid):
         return full(find(conn, owner, rid))
 
 
-def save(owner, rid: UUID, revision: int, data: ResumeData):
+def save(owner, rid: UUID, revision: int, data: ResumeData, step=None):
     with transaction() as conn:
         row = find(conn, owner, rid, revision)
         editable(row)
@@ -162,8 +163,9 @@ def save(owner, rid: UUID, revision: int, data: ResumeData):
             ensure_publishable(data)
         return full(
             conn.execute(
-                "UPDATE resumes SET data=%s, " + BUMP + " WHERE id=%s RETURNING " + DETAIL,
-                (Jsonb(data.model_dump()), rid),
+                "UPDATE resumes SET data=%s, creation_step=CASE WHEN creation_step>0 "
+                "THEN coalesce(%s,creation_step) ELSE 0 END, " + BUMP + " WHERE id=%s RETURNING " + DETAIL,
+                (Jsonb(data.model_dump()), step, rid),
             ).fetchone()
         )
 
@@ -189,12 +191,13 @@ def transition(owner, rid, revision, action: Action):
             ensure_publishable(ResumeData.model_validate(row["data"]))
         return full(
             conn.execute(
-                "UPDATE resumes SET status=%s, "
+                "UPDATE resumes SET status=%s, creation_step=CASE WHEN %s THEN 0 "
+                "ELSE creation_step END, "
                 "published_at=CASE WHEN %s THEN clock_timestamp() END, "
                 + BUMP
                 + " WHERE id=%s RETURNING "
                 + DETAIL,
-                (target, target == "published", rid),
+                (target, target == "published", target == "published", rid),
             ).fetchone()
         )
 

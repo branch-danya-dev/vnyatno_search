@@ -14,8 +14,8 @@ function client(send: PrivateRequest) {
     list: (signal: AbortSignal): Promise<Summary[]> => request("", { signal }),
     create: (): Promise<Resume> => request("", { method: "POST" }),
     get: (id: string, signal: AbortSignal): Promise<Resume> => request(url(id), { signal }),
-    save: (row: Summary, data: ResumeData): Promise<Resume> =>
-      request(url(row.id) + version(row.revision), {
+    save: (row: Summary, data: ResumeData, step?: number): Promise<Resume> =>
+      request(url(row.id) + version(row.revision) + (step === undefined ? "" : "&step=" + step), {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),

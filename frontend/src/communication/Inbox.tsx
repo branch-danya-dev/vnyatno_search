@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowUpRight, Search, SlidersHorizontal } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useFavoriteMode } from "../favorites/store";
@@ -6,6 +6,8 @@ import { json, useRead, useSubmit } from "../interaction/model";
 import type { Mode } from "../navigation/sections";
 import { useTelegramBack } from "../telegram/useTelegramBack";
 import { BottomSheet } from "../ui/BottomSheet";
+import { SearchInput } from "../ui/CatalogControls";
+import { SegmentedControl, Stepper, Switch } from "../ui/Controls";
 import {
   type Capacity,
   type Index,
@@ -132,7 +134,7 @@ export function CapacityPanel({ mode }: { mode: Mode }) {
   const r = useRead<Capacity>(root + "/capacity/" + mode),
     op = useSubmit(),
     [open, show] = useState(false),
-    [slots, set] = useState(10),
+    [slots, set] = useState("10"),
     [paused, pause] = useState(false);
   const c = r.data?.capacity;
   if (!c) return null;
@@ -142,7 +144,7 @@ export function CapacityPanel({ mode }: { mode: Mode }) {
         type="button"
         className="comm-load"
         onClick={() => {
-          set(c.slots);
+          set(String(c.slots));
           pause(c.paused);
           show(true);
         }}
@@ -156,27 +158,33 @@ export function CapacityPanel({ mode }: { mode: Mode }) {
             <p>
               {c.pending} ожидают · {c.active} активны · {c.overdue} просрочены
             </p>
-            <label>
-              Одновременно в работе
-              <input
-                type="number"
-                min={c.min_slots}
-                max={c.max_slots}
-                value={slots}
-                onChange={(e) => set(Number(e.target.value))}
-              />
-            </label>
-            <label>
-              <input type="checkbox" checked={paused} onChange={(e) => pause(e.target.checked)} />{" "}
-              Приостановить новые обращения
-            </label>
+            <p>
+              Занято {c.used} из {c.slots}
+            </p>
+            <Stepper
+              label="Одновременно в работе"
+              value={slots}
+              change={set}
+              min={c.min_slots}
+              max={c.max_slots}
+            />
+            <Switch label="Приостановить новые обращения" checked={paused} change={pause} />
             <button
               type="button"
               className="comm-pill"
-              disabled={op.busy}
+              disabled={
+                op.busy ||
+                !slots ||
+                !Number.isInteger(Number(slots)) ||
+                Number(slots) < c.min_slots ||
+                Number(slots) > c.max_slots
+              }
               onClick={() =>
                 void op.run(async () => {
-                  await r.request?.(root + "/capacity/" + mode, json("PUT", { slots, paused }));
+                  await r.request?.(
+                    root + "/capacity/" + mode,
+                    json("PUT", { slots: Number(slots), paused }),
+                  );
                   r.refresh();
                   show(false);
                 })
@@ -218,43 +226,27 @@ export function Inbox({ mode }: { mode: Mode }) {
   return (
     <div className="comm-index">
       <CapacityPanel mode={mode} />
-      <label className="comm-search">
-        <Search size={16} />
-        <input
-          aria-label="Поиск по чатам"
-          placeholder="Участник, команда или предложение"
-          value={q}
-          maxLength={120}
-          onChange={(e) => change("q", e.target.value)}
-        />
-      </label>
-      <div className="comm-tabs">
-        {Object.entries({
-          all: "Все",
-          requests: "Запросы",
-          active: "Активные",
-          closed: "Завершённые",
-        }).map(([v, n]) => (
-          <button
-            type="button"
-            key={v}
-            aria-pressed={bucket === v}
-            onClick={() => change("bucket", v)}
-          >
-            {n}
-          </button>
-        ))}
-      </div>
+      <SearchInput
+        label="Поиск по чатам"
+        placeholder="Участник, команда или предложение"
+        value={q}
+        maxLength={120}
+        change={(v) => change("q", v)}
+      />
+      <SegmentedControl
+        label="Состояние общения"
+        options={{ all: "Все", requests: "Запросы", active: "Активные", closed: "Завершённые" }}
+        value={bucket}
+        change={(v) => change("bucket", v)}
+      />
       {bucket === "requests" && (
-        <select
-          aria-label="Направление запросов"
+        <SegmentedControl
+          secondary
+          label="Направление запросов"
+          options={{ all: "Все запросы", in: "Входящие", out: "Исходящие" }}
           value={direction}
-          onChange={(e) => change("direction", e.target.value)}
-        >
-          <option value="all">Все запросы</option>
-          <option value="in">Входящие</option>
-          <option value="out">Исходящие</option>
-        </select>
+          change={(v) => change("direction", v)}
+        />
       )}
       {r.error && (
         <p role="alert">

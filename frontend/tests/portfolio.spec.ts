@@ -50,12 +50,15 @@ test("case editor keeps local changes on conflict and previews author text liter
           },
         }),
   );
-  await page.goto("/portfolio/" + cid + "/edit");
+  await page.goto("/portfolio/" + cid + "/edit?section=1");
   await page.getByLabel("Название кейса", { exact: true }).fill("Местные изменения");
-  await page.getByRole("button", { name: "Сохранить кейс", exact: true }).click();
+  await page.getByRole("button", { name: "Сохранить изменения", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("Данные изменились");
   await expect(page.getByLabel("Название кейса", { exact: true })).toHaveValue("Местные изменения");
+  await page.getByRole("button", { name: "К разделам" }).click();
+  await page.getByRole("button", { name: "Материалы", exact: true }).click();
   await page.getByLabel("Внешняя ссылка", { exact: true }).fill("file:///example");
+  await page.getByRole("button", { name: "К разделам" }).click();
   await page.getByRole("button", { name: "Предпросмотр", exact: true }).click();
   await expect(page.getByText("<em>Результат автора</em>", { exact: true })).toBeVisible();
   await expect(page.locator("article.portfolio-case em")).toHaveCount(0);
