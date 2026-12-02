@@ -66,10 +66,8 @@ export function CaseLibrary({
   active: boolean;
   ready: boolean;
 }) {
-  const idx = Math.max(0, ids.indexOf(selected)),
-    id = ids[idx];
-  const { pathname } = useLocation(),
-    state = { profileLibrary: pathname + "?cases=1" };
+  const idx = Math.max(0, ids.indexOf(selected));
+
   const [offset, setOffset] = useState<number | null>(null);
   const size = 12,
     page = Math.max(
@@ -79,7 +77,6 @@ export function CaseLibrary({
   const items = useRead<Omit<Page, "items"> & { items: PrivateEntry[] }>(
     active && list ? ownPath + "?size=" + size + "&page=" + page : null,
   );
-  const detail = useRead<Case & { attached: number }>(id && !list ? ownPath + "/" + id : null);
   const move = (step: number) => {
     const target = ids[idx + step];
     if (target) select(target);
@@ -165,6 +162,26 @@ export function CaseLibrary({
         )}
       </section>
     );
+  return (
+    <>
+      <SwipeCard
+        label="Карточки кейсов"
+        index={idx}
+        ids={ids}
+        choose={(n) => select(ids[n])}
+        render={(n) => <CaseCard id={ids[n]} />}
+      />
+      <Pager index={idx} total={ids.length} move={move}>
+        Кейс {idx + 1} из {ids.length}
+      </Pager>
+    </>
+  );
+}
+
+function CaseCard({ id }: { id: string }) {
+  const { pathname } = useLocation(),
+    state = { profileLibrary: pathname + "?cases=1" };
+  const detail = useRead<Case & { attached: number }>(ownPath + "/" + id);
   const r = detail.data,
     d = r?.data,
     nodes = d ? media(d.blocks) : [],
@@ -175,89 +192,78 @@ export function CaseLibrary({
     assets = publicPath + "/" + id + "/media/",
     edit = "/portfolio/" + id + "/edit";
   return (
-    <>
-      <SwipeCard label="Карточки кейсов" move={move}>
-        <article className="pc-card pc-case" data-case={id}>
-          {detail.error ? (
-            <p role="alert">
-              {detail.error}{" "}
-              <Button type="button" onClick={detail.refresh}>
-                Повторить
-              </Button>
-            </p>
-          ) : !r || !d ? (
-            <p role="status">Загрузка кейса…</p>
-          ) : (
-            <>
-              <div className="pc-byline">
-                <small className="pc-overline">
-                  {[d.direction, d.period].filter(Boolean).join(" · ")}
-                </small>
-              </div>
-              {(cover || movie?.asset) && (
-                <div className="pc-visual">
-                  {cover ? (
-                    <PrivateImage
-                      url={assets + cover + "?thumb=true"}
-                      alt={picture?.caption || d.title || "Материал кейса"}
-                    />
-                  ) : (
-                    <Binary
-                      url={assets + movie?.asset}
-                      alt={movie?.caption || "Видео кейса"}
-                      video
-                    />
-                  )}
-                </div>
+    <article className="pc-card pc-case" data-case={id}>
+      {detail.error ? (
+        <p role="alert">
+          {detail.error}{" "}
+          <Button type="button" onClick={detail.refresh}>
+            Повторить
+          </Button>
+        </p>
+      ) : !r || !d ? (
+        <p role="status">Загрузка кейса…</p>
+      ) : (
+        <>
+          <div className="pc-byline">
+            <small className="pc-overline">
+              {[d.direction, d.period].filter(Boolean).join(" · ")}
+            </small>
+          </div>
+          {(cover || movie?.asset) && (
+            <div className="pc-visual">
+              {cover ? (
+                <PrivateImage
+                  url={assets + cover + "?thumb=true"}
+                  alt={picture?.caption || d.title || "Материал кейса"}
+                />
+              ) : (
+                <Binary url={assets + movie?.asset} alt={movie?.caption || "Видео кейса"} video />
               )}
-              <div className="pc-card-body">
-                <h2>{d.title || "Кейс без названия"}</h2>
-                {!cover && movie?.url && (
-                  <p className="pc-meta">
-                    <Video />
-                    {movie.caption || "Видео в кейсе"}
-                  </p>
-                )}
-                {!cover && !movie && metric && (
-                  <p className="pc-case-metric">
-                    {metric.value}
-                    {metric.unit}
-                    <small>{metric.title}</small>
-                  </p>
-                )}
-                {d.summary && <p className="pc-excerpt">{d.summary}</p>}
-                {d.role && (
-                  <div className="pc-contribution">
-                    <small className="pc-overline">Мой вклад</small>
-                    <p className="pc-excerpt">{d.role}</p>
-                  </div>
-                )}
-              </div>
-              <div className="pc-actions pc-case-actions">
-                <small>
-                  {statuses[r.status]}
-                  <br />
-                  {r.attached ? "В резюме · " + r.attached : "Не прикреплён к резюме"}
-                </small>
-                <Link to={edit} state={state} className="pc-icon" aria-label="Редактировать кейс">
-                  <Pencil />
-                </Link>
-                <Link
-                  to={edit + "?preview=1"}
-                  state={state}
-                  aria-label="Открыть кейс"
-                  className="pc-icon pc-primary-icon"
-                >
-                  <ArrowRight />
-                </Link>
-              </div>
-            </>
+            </div>
           )}
-        </article>
-      </SwipeCard>
-      <Pager index={idx} total={ids.length} move={move}>
-        Кейс {idx + 1} из {ids.length}
-      </Pager>
-    </>
+          <div className="pc-card-body">
+            <h2>{d.title || "Кейс без названия"}</h2>
+            {!cover && movie?.url && (
+              <p className="pc-meta">
+                <Video />
+                {movie.caption || "Видео в кейсе"}
+              </p>
+            )}
+            {!cover && !movie && metric && (
+              <p className="pc-case-metric">
+                {metric.value}
+                {metric.unit}
+                <small>{metric.title}</small>
+              </p>
+            )}
+            {d.summary && <p className="pc-excerpt">{d.summary}</p>}
+            {d.role && (
+              <div className="pc-contribution">
+                <small className="pc-overline">Мой вклад</small>
+                <p className="pc-excerpt">{d.role}</p>
+              </div>
+            )}
+          </div>
+          <div className="pc-actions pc-case-actions">
+            <small>
+              {statuses[r.status]}
+              <br />
+              {r.attached ? "В резюме · " + r.attached : "Не прикреплён к резюме"}
+            </small>
+            <Link to={edit} state={state} className="pc-icon" aria-label="Редактировать кейс">
+              <Pencil />
+            </Link>
+            <Link
+              to={edit + "?preview=1"}
+              state={state}
+              aria-label="Открыть кейс"
+              className="pc-icon pc-primary-icon"
+            >
+              <ArrowRight />
+            </Link>
+          </div>
+        </>
+      )}
+    </article>
   );
 }

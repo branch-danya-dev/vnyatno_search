@@ -1,67 +1,87 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { Button } from "../ui/FormControls";
 
 export function SwipeCard({
-  children,
-  move,
+  index,
+  ids,
+  choose,
+  render,
   label,
 }: {
-  children: ReactNode;
-  move: (step: number) => void;
+  index: number;
+  ids: string[];
+  choose: (index: number) => void;
+  render: (index: number) => ReactNode;
   label: string;
 }) {
-  const pointer = useRef<{ id: number; x: number; y: number; swiped: boolean } | null>(null);
+  const pointer = useRef<{ id: number; x: number; y: number; axis?: "x" | "y" } | null>(null);
   const suppress = useRef(false);
+  const [offset, setOffset] = useState(0);
+  function finish() {
+    pointer.current = null;
+    setOffset(0);
+  }
   return (
     <section
       className="pc-swipe"
+      aria-roledescription="карусель"
       aria-label={label}
-      // biome-ignore lint/a11y/noNoninteractiveTabindex: This is the keyboard-operated carousel surface.
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: Carousel supports arrow keys.
       tabIndex={0}
+      data-dragging={offset !== 0}
       onKeyDown={(e) => {
         if (
           e.altKey ||
           e.ctrlKey ||
           e.metaKey ||
           e.shiftKey ||
+          e.target instanceof HTMLInputElement ||
+          e.target instanceof HTMLTextAreaElement ||
           e.target instanceof HTMLSelectElement
         )
           return;
         if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
           e.preventDefault();
-          move(e.key === "ArrowRight" ? 1 : -1);
+          choose(Math.max(0, Math.min(ids.length - 1, index + (e.key === "ArrowRight" ? 1 : -1))));
         }
       }}
+      onDragStart={(e) => e.preventDefault()}
       onPointerDownCapture={(e) => {
+        if (!e.isPrimary || e.button !== 0) return;
         suppress.current = false;
-        pointer.current =
-          e.isPrimary && e.pointerType !== "mouse"
-            ? { id: e.pointerId, x: e.clientX, y: e.clientY, swiped: false }
-            : null;
+        pointer.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
       }}
       onPointerMoveCapture={(e) => {
         const p = pointer.current;
         if (!p || p.id !== e.pointerId) return;
         const dx = e.clientX - p.x,
           dy = e.clientY - p.y;
-        if (!p.swiped && Math.abs(dx) > 12 && Math.abs(dx) > 1.4 * Math.abs(dy)) {
-          p.swiped = true;
-          suppress.current = true;
-          e.currentTarget.setPointerCapture(e.pointerId);
+        if (!p.axis && Math.max(Math.abs(dx), Math.abs(dy)) >= 7) {
+          p.axis = Math.abs(dx) > Math.abs(dy) * 1.15 ? "x" : "y";
+          if (p.axis === "x") {
+            suppress.current = true;
+            e.currentTarget.setPointerCapture(e.pointerId);
+          }
+        }
+        if (p.axis === "x") {
+          const width = e.currentTarget.clientWidth;
+          const atEdge = (dx > 0 && index === 0) || (dx < 0 && index === ids.length - 1);
+          setOffset(atEdge ? dx * 0.18 : Math.max(-width, Math.min(width, dx)));
         }
       }}
       onPointerUpCapture={(e) => {
         const p = pointer.current;
-        pointer.current = null;
-        if (!p || !p.swiped) return;
+        if (!p || p.id !== e.pointerId) return;
         const dx = e.clientX - p.x;
-        if (Math.abs(dx) >= 42 && Math.abs(dx) > Math.abs(e.clientY - p.y) * 1.3)
-          move(dx < 0 ? 1 : -1);
+        if (p.axis === "x" && Math.abs(dx) >= Math.min(56, e.currentTarget.clientWidth * 0.15)) {
+          const next = index + (dx < 0 ? 1 : -1);
+          if (next >= 0 && next < ids.length) choose(next);
+        }
+        finish();
       }}
-      onPointerCancelCapture={() => {
-        pointer.current = null;
-      }}
+      onPointerCancelCapture={finish}
+      onLostPointerCapture={finish}
       onClickCapture={(e) => {
         if (e.detail && suppress.current) {
           e.preventDefault();
@@ -69,7 +89,20 @@ export function SwipeCard({
         }
       }}
     >
-      {children}
+      {ids.slice(Math.max(0, index - 1), index + 2).map((id, j) => {
+        const n = Math.max(0, index - 1) + j;
+        return (
+          <div
+            key={id}
+            className="pc-slide"
+            inert={n !== index}
+            aria-hidden={n !== index}
+            style={{ transform: `translate3d(calc(${(n - index) * 100}% + ${offset}px),0,0)` }}
+          >
+            {render(n)}
+          </div>
+        );
+      })}
     </section>
   );
 }

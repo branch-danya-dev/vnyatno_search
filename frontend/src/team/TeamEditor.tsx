@@ -3,7 +3,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { fieldErrors, problem } from "../api/private";
 import { useAccount } from "../api/session";
 import { useRememberDraft } from "../ui/drafts";
-import { Button, Input, Select } from "../ui/FormControls";
+import { FileUpload } from "../ui/FileUpload";
+import { Button, Select } from "../ui/FormControls";
 import { FieldErrors, type FieldIssue } from "../ui/fieldErrors";
 import { PrivateImage } from "../ui/PrivateImage";
 import { TextField } from "../ui/TextField";
@@ -65,10 +66,10 @@ export function TeamEditor({ initial }: { initial: Team }) {
     }
   }
   async function logo(file: File | null) {
-    if (!api || pending.current) return;
+    if (!api || pending.current) return false;
     if (file && file.size > 5 * 1024 * 1024) {
       setError("Максимальный размер логотипа — 5 МБ.");
-      return;
+      return false;
     }
     pending.current = true;
     setBusy(true);
@@ -77,8 +78,10 @@ export function TeamEditor({ initial }: { initial: Team }) {
     try {
       setTeam(await api.logo(team, file));
       setMessage(file ? "Логотип сохранён." : "Логотип удалён.");
+      return true;
     } catch (e) {
       setError(problem(e));
+      return false;
     } finally {
       pending.current = false;
       setBusy(false);
@@ -233,18 +236,11 @@ export function TeamEditor({ initial }: { initial: Team }) {
               revision={team.revision}
               alt="Логотип команды"
             />
-            <label className="record-field">
-              {team.has_logo ? "Заменить логотип" : "Загрузить логотип"}
-              <Input
-                type="file"
-                accept="image/jpeg,image/png"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  e.target.value = "";
-                  if (f) void logo(f);
-                }}
-              />
-            </label>
+            <FileUpload
+              label={team.has_logo ? "Заменить логотип" : "Загрузить логотип"}
+              accept="image/jpeg,image/png"
+              upload={logo}
+            />
             <small>JPEG или PNG, до 5 МБ и 16 Мп.</small>
             {team.has_logo && (
               <Button className="button quiet" type="button" onClick={() => logo(null)}>

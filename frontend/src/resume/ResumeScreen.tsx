@@ -4,7 +4,8 @@ import { fieldErrors } from "../api/private";
 import { useTelegramBack } from "../telegram/useTelegramBack";
 import { useRememberDraft } from "../ui/drafts";
 import { EditorFlow, useEditorSection } from "../ui/EditorFlow";
-import { Button, Input } from "../ui/FormControls";
+import { FileUpload } from "../ui/FileUpload";
+import { Button } from "../ui/FormControls";
 import { FieldErrors, type FieldIssue } from "../ui/fieldErrors";
 import { useDraftAutosave } from "../ui/useDraftAutosave";
 import { useDraftGuard } from "../ui/useDraftGuard";
@@ -183,10 +184,10 @@ export function ResumeScreen({ profile, preview }: { profile: string; preview: b
     }
   }
   async function photo(file: File | null) {
-    if (!api || !row || pending.current) return;
+    if (!api || !row || pending.current) return false;
     if (file && file.size > 5 * 1024 * 1024) {
       setError("Максимальный размер фотографии — 5 МБ.");
-      return;
+      return false;
     }
     pending.current = true;
     setBusy(true);
@@ -195,8 +196,10 @@ export function ResumeScreen({ profile, preview }: { profile: string; preview: b
     try {
       setRow(await api.setPhoto(row, file));
       setMessage(file ? "Фотография сохранена." : "Фотография удалена.");
+      return true;
     } catch (e) {
       setError(problem(e));
+      return false;
     } finally {
       pending.current = false;
       setBusy(false);
@@ -327,18 +330,11 @@ export function ResumeScreen({ profile, preview }: { profile: string; preview: b
                       photo={
                         <>
                           <Photo row={row} />
-                          <label className="resume-field">
-                            {row.has_photo ? "Заменить фотографию" : "Загрузить фотографию"}
-                            <Input
-                              type="file"
-                              accept="image/jpeg,image/png"
-                              onChange={(e) => {
-                                const file = e.target.files?.[0];
-                                e.target.value = "";
-                                if (file) void photo(file);
-                              }}
-                            />
-                          </label>
+                          <FileUpload
+                            label={row.has_photo ? "Заменить фотографию" : "Загрузить фотографию"}
+                            accept="image/jpeg,image/png"
+                            upload={photo}
+                          />
                           <small>JPEG или PNG, до 5 МБ и 16 Мп.</small>
                           {row.has_photo && (
                             <Button

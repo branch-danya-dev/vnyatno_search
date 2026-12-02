@@ -71,7 +71,7 @@ def subscription(db, uid):
     version=db.execute("INSERT INTO billing_versions(plan,price,terms,description,features) VALUES('plus',1,'Демонстрация','Только тестовая база','{}') RETURNING id").fetchone()[0]
     oid=db.execute("INSERT INTO billing_orders(owner_id,version_id,state) VALUES(%s,%s,'paid') RETURNING id",(uid,version)).fetchone()[0]
     db.execute("INSERT INTO billing_subscriptions(id,owner_id) VALUES(%s,%s)",(oid,uid))
-    db.execute("INSERT INTO billing_payments(charge,order_id,amount,currency,paid_at,until_at,first_recurring,recurring) VALUES(%s,%s,1,'XTR',now(),now()+interval '365 days',true,true)",("review-period-"+str(uid),oid))
+    db.execute("INSERT INTO billing_payments(charge,order_id,amount,currency,paid_at,until_at,first_recurring,recurring) VALUES(%s,%s,1,'XTR',now(),now()+interval '29 days',true,true)",("review-period-"+str(uid),oid))
 
 def resume(person, n):
     i=person.i
@@ -154,7 +154,7 @@ def populate(db):
         target=offers[n]
         invite=n%2==1
         actor=employer if invite else person
-        actor.api("/interactions","POST",dict(direction="invitation" if invite else "application",team_id=teams[team_index]["id"],offer_id=target["id"],resume_id=cvs[idx]["id"],confirmed=True,request_id=str(uuid4()),offer_revision=target["revision"],resume_revision=cvs[idx]["revision"],message="Предлагаю обсудить задачи команды и формат работы."))
+        actor.api("/interactions","POST",dict(direction="invitation" if invite else "application",team_id=teams[team_index]["id"],offer_id=target["id"],resume_id=cvs[idx]["id"],confirmed=True,request_id=str(uuid4()),offer_revision=target["revision"],resume_revision=person.api("/me/resumes/"+cvs[idx]["id"])["revision"],message="Предлагаю обсудить задачи команды и формат работы."))
     for n in range(22):
         team_index=n%5
         idx=[0,1,2,8,9,0,1,2,12,13,14][n%11]

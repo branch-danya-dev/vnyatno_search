@@ -311,9 +311,24 @@ function Shelf({ mode, storageKey }: { mode: Mode; storageKey: string }) {
           </Button>
           {deck && data.items[current] ? (
             <div className="saved-deck">
-              <SwipeCard label="Сохранённые карточки" move={move}>
-                <Row row={data.items[current]} mode={mode} removed={rememberRemoved} />
-              </SwipeCard>
+              <SwipeCard
+                label="Сохранённые карточки"
+                ids={[
+                  ...(page > 1 ? ["previous-page"] : []),
+                  ...data.items.map((r) => r.id),
+                  ...(page * data.size < data.total ? ["next-page"] : []),
+                ]}
+                index={current + Number(page > 1)}
+                choose={(n) => move(n - current - Number(page > 1))}
+                render={(n) => {
+                  const row = data.items[n - Number(page > 1)];
+                  return row ? (
+                    <Row row={row} mode={mode} removed={rememberRemoved} />
+                  ) : (
+                    <p role="status">Загрузка страницы…</p>
+                  );
+                }}
+              />
               <Pager index={(page - 1) * data.size + current} total={data.total} move={move} />
             </div>
           ) : (

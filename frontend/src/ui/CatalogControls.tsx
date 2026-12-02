@@ -16,7 +16,15 @@ export function SearchInput({
   maxLength?: number;
 }) {
   return (
-    <label className="search-field">
+    <label
+      className="search-field"
+      onPointerDown={(e) => {
+        e.currentTarget.dataset.pointer = "true";
+      }}
+      onBlur={(e) => {
+        delete e.currentTarget.dataset.pointer;
+      }}
+    >
       <Icon name="search" />
       <Input
         type="search"

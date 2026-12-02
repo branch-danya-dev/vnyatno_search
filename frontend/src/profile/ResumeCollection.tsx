@@ -80,8 +80,7 @@ export function ResumeCollection({
           rows.findIndex((r) => r.id === selected),
         ),
     row = rows[index];
-  const d = row?.data,
-    newCard = !row;
+  const newCard = !row;
   const choose = (i: number) => {
     if (i < 0 || i > rows.length) return;
     setAdding(i === rows.length);
@@ -119,18 +118,6 @@ export function ResumeCollection({
       refresh();
     });
   }
-  const age = row?.experience_months || 0;
-  const exp = d?.no_experience
-    ? "Без опыта"
-    : age
-      ? [
-          Math.floor(age / 12) ? Math.floor(age / 12) + " г." : "",
-          age % 12 ? (age % 12) + " мес." : "",
-        ]
-          .filter(Boolean)
-          .join(" ") + " опыта"
-      : "";
-  const meta = [exp, d?.city, ...(d?.formats ?? []).map((v) => formats[v])].filter(Boolean);
   return (
     <>
       {op.error && <p role="alert">{op.error}</p>}
@@ -153,130 +140,163 @@ export function ResumeCollection({
         </section>
       ) : (
         <>
-          <SwipeCard label="Карточки резюме" move={(step) => choose(index + step)}>
-            {row && d ? (
-              <article className="pc-card resume-card" data-profile-resume={row.id}>
-                <div className="pc-byline">
-                  <span>{[d.first_name, d.last_name].filter(Boolean).join(" ") || name}</span>
-                  <small className="pc-status" data-live={row.status === "published"}>
-                    {statuses[row.status]}
-                  </small>
-                </div>
-                <div className="pc-card-body">
-                  <h2>{row.position || d.specialization || "Резюме без названия"}</h2>
-                  {row.has_photo && (
-                    <div className="pc-photo">
-                      <Photo row={row} />
-                    </div>
-                  )}
-                  {d.salary != null && (
-                    <div className="pc-pay">
-                      {d.salary.toLocaleString("ru-RU")} {moneySymbols[d.currency] || d.currency}{" "}
-                      <small>
-                        {[
-                          d.salary_period && "/ " + d.salary_period,
-                          d.tax === "net" ? "после налогов" : "до налогов",
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </small>
-                    </div>
-                  )}
-                  {meta.length > 0 && (
-                    <p className="pc-meta">
-                      <Clock3 />
-                      {meta.join(" · ")}
-                    </p>
-                  )}
-                  {d.about && <p className="pc-excerpt">{d.about}</p>}
-                  {!!d.skills.length && (
-                    <p className="pc-skills">{d.skills.slice(0, 5).join(" / ")}</p>
-                  )}
-                </div>
-                <div className="pc-bottom">
-                  <Link className="pc-related" to={"/profile/resumes/" + row.id + "/portfolio"}>
-                    <Link2 />
-                    Прикреплено кейсов · {row.attached}
-                  </Link>
-                  <div className="pc-actions">
-                    <small>Обновлено {new Date(row.updated_at).toLocaleDateString("ru-RU")}</small>
-                    <Button
-                      type="button"
-                      className="pc-icon"
-                      aria-label="Управление резюме"
-                      onClick={() => setMenu(true)}
-                    >
-                      <MoreHorizontal />
-                    </Button>
-                    {row.status !== "archived" && (
-                      <Link
-                        className="pc-icon"
-                        aria-label="Редактировать"
-                        to={pathname + "/resumes/" + row.id + "/edit"}
-                      >
-                        <Pencil />
-                      </Link>
-                    )}
-                    <Link
-                      className="pc-icon pc-primary-icon"
-                      aria-label="Предпросмотр"
-                      to={pathname + "/resumes/" + row.id + "/preview"}
-                    >
-                      <ArrowRight />
-                    </Link>
+          <SwipeCard
+            label="Карточки резюме"
+            index={index}
+            ids={[...rows.map((r) => r.id), "add"]}
+            choose={choose}
+            render={(i) => {
+              const row = rows[i],
+                d = row?.data;
+              const age = row?.experience_months || 0;
+              const exp = d?.no_experience
+                ? "Без опыта"
+                : age
+                  ? [
+                      Math.floor(age / 12) ? Math.floor(age / 12) + " г." : "",
+                      age % 12 ? (age % 12) + " мес." : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ") + " опыта"
+                  : "";
+              const meta = [exp, d?.city, ...(d?.formats ?? []).map((v) => formats[v])].filter(
+                Boolean,
+              );
+              return row && d ? (
+                <article className="pc-card resume-card" data-profile-resume={row.id}>
+                  <div className="pc-byline">
+                    <span>{[d.first_name, d.last_name].filter(Boolean).join(" ") || name}</span>
+                    <small className="pc-status" data-live={row.status === "published"}>
+                      {statuses[row.status]}
+                    </small>
                   </div>
-                </div>
-              </article>
-            ) : (
-              <article className="pc-card pc-add">
-                <small className="pc-meta">
-                  {rows.length > 0 && !data.additional ? (
-                    <>
-                      <LockKeyhole />
-                      Доступно по подписке
-                    </>
-                  ) : (
-                    <>
-                      <BriefcaseBusiness />
-                      {name}
-                    </>
-                  )}
-                </small>
-                <div className="pc-paper" aria-hidden="true">
-                  <i />
-                  <i />
-                  <Plus />
-                </div>
-                <h2>{rows.length ? "Ещё одно резюме" : "Создать резюме"}</h2>
-                <p>
-                  {rows.length
-                    ? "Для другой роли, другого акцента и своей подборки кейсов."
-                    : "У вас пока нет резюме."}
-                </p>
-                <div className="pc-add-foot">
-                  {!rows.length || data.additional ? (
-                    <>
-                      <Button type="button" className="pc-pill" disabled={op.busy} onClick={create}>
-                        Создать резюме
+                  <div className="pc-card-body">
+                    <h2>{row.position || d.specialization || "Резюме без названия"}</h2>
+                    {row.has_photo && (
+                      <div className="pc-photo">
+                        <Photo row={row} />
+                      </div>
+                    )}
+                    {d.salary != null && (
+                      <div className="pc-pay">
+                        {d.salary.toLocaleString("ru-RU")} {moneySymbols[d.currency] || d.currency}{" "}
+                        <small>
+                          {[
+                            d.salary_period && "/ " + d.salary_period,
+                            d.tax === "net" ? "после налогов" : "до налогов",
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </small>
+                      </div>
+                    )}
+                    {meta.length > 0 && (
+                      <p className="pc-meta">
+                        <Clock3 />
+                        {meta.join(" · ")}
+                      </p>
+                    )}
+                    {d.about && <p className="pc-excerpt">{d.about}</p>}
+                    {!!d.skills.length && (
+                      <p className="pc-skills">{d.skills.slice(0, 5).join(" / ")}</p>
+                    )}
+                  </div>
+                  <div className="pc-bottom">
+                    <Link className="pc-related" to={"/profile/resumes/" + row.id + "/portfolio"}>
+                      <Link2 />
+                      Прикреплено кейсов · {row.attached}
+                    </Link>
+                    <div className="pc-actions">
+                      <small>
+                        Обновлено {new Date(row.updated_at).toLocaleDateString("ru-RU")}
+                      </small>
+                      <Button
+                        type="button"
+                        className="pc-icon"
+                        aria-label="Управление резюме"
+                        onClick={() => setMenu(true)}
+                      >
+                        <MoreHorizontal />
                       </Button>
-                      {!!rows.length && (
-                        <Button type="button" className="pc-text-btn" onClick={() => setCopy(true)}>
-                          Создать на основе другого
-                        </Button>
+                      {row.status !== "archived" && (
+                        <Link
+                          className="pc-icon"
+                          aria-label="Редактировать"
+                          to={pathname + "/resumes/" + row.id + "/edit"}
+                        >
+                          <Pencil />
+                        </Link>
                       )}
-                    </>
-                  ) : (
-                    <>
-                      <Link className="pc-pill" to="/billing">
-                        Посмотреть условия
+                      <Link
+                        className="pc-icon pc-primary-icon"
+                        aria-label="Предпросмотр"
+                        to={pathname + "/resumes/" + row.id + "/preview"}
+                      >
+                        <ArrowRight />
                       </Link>
-                      <small>Подписка помогает развивать «внятно».</small>
-                    </>
-                  )}
-                </div>
-              </article>
-            )}
-          </SwipeCard>
+                    </div>
+                  </div>
+                </article>
+              ) : (
+                <article className="pc-card pc-add">
+                  <small className="pc-meta">
+                    {rows.length > 0 && !data.additional ? (
+                      <>
+                        <LockKeyhole />
+                        Доступно по подписке
+                      </>
+                    ) : (
+                      <>
+                        <BriefcaseBusiness />
+                        {name}
+                      </>
+                    )}
+                  </small>
+                  <div className="pc-paper" aria-hidden="true">
+                    <i />
+                    <i />
+                    <Plus />
+                  </div>
+                  <h2>{rows.length ? "Ещё одно резюме" : "Создать резюме"}</h2>
+                  <p>
+                    {rows.length
+                      ? "Для другой роли, другого акцента и своей подборки кейсов."
+                      : "У вас пока нет резюме."}
+                  </p>
+                  <div className="pc-add-foot">
+                    {!rows.length || data.additional ? (
+                      <>
+                        <Button
+                          type="button"
+                          className="pc-pill"
+                          disabled={op.busy}
+                          onClick={create}
+                        >
+                          Создать резюме
+                        </Button>
+                        {!!rows.length && (
+                          <Button
+                            type="button"
+                            className="pc-text-btn"
+                            onClick={() => setCopy(true)}
+                          >
+                            Создать на основе другого
+                          </Button>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <Link className="pc-pill" to="/billing">
+                          Посмотреть условия
+                        </Link>
+                        <small>Подписка помогает развивать «внятно».</small>
+                      </>
+                    )}
+                  </div>
+                </article>
+              );
+            }}
+          />
           {!!rows.length && (
             <Pager total={rows.length + 1} index={index} move={(step) => choose(index + step)}>
               {!newCard && (

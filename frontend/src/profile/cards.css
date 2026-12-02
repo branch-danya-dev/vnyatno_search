@@ -35,7 +35,8 @@
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  padding: 0 1px;
+  padding: 0 2px;
+  scrollbar-gutter: stable both-edges;
   transition:
     opacity 240ms var(--pc-ease),
     transform 240ms var(--pc-ease);
@@ -151,6 +152,8 @@
   opacity: 0.3;
 }
 .pc-swipe {
+  position: relative;
+  overflow: clip;
   display: flex;
   flex: 1 0 auto;
   min-width: 0;
@@ -526,5 +529,31 @@
   .pc-workspace[data-library="true"] .pc-home,
   .pc-library {
     transform: none;
+  }
+}
+
+.pc-slide {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-self: stretch;
+  transition: transform 230ms var(--pc-ease);
+}
+.pc-slide[aria-hidden="true"] {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.pc-swipe[data-dragging="true"] .pc-slide {
+  transition: none;
+  user-select: none;
+}
+.pc-slide > .pc-card {
+  width: 100%;
+  box-sizing: border-box;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pc-slide {
+    transition: none;
   }
 }
