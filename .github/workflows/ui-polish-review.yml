@@ -1,8 +1,6 @@
 name: Populated UI review
 on:
   pull_request:
-  push:
-    branches: [fix/ui-polish-and-test-data]
 jobs:
   review:
     runs-on: ubuntu-latest
@@ -19,7 +17,11 @@ jobs:
       - name: Verify the seed and recovery
         run: |
           docker compose run --rm --no-deps seed
+          mkdir -p frontend/test-results/ui-fix-02
+          docker compose run --rm --no-deps -T seed python /review/seed.py --report > /tmp/seed-before.json
           docker compose run --rm --no-deps seed python /review/seed.py --reset
+          docker compose run --rm --no-deps -T seed python /review/seed.py --report > frontend/test-results/ui-fix-02/inventory.json
+          diff -u /tmp/seed-before.json frontend/test-results/ui-fix-02/inventory.json
       - name: Exercise the populated frontend
         working-directory: frontend
         run: |

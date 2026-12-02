@@ -92,6 +92,22 @@
 .app-header {
   container-type: inline-size;
 }
+@container (min-width: 22.26em) and (max-width: 26.9em) {
+  .modes {
+    grid-template-columns: 42% 58%;
+  }
+  .modes::before {
+    width: calc(42% - 3px);
+    transition:
+      width var(--mode-travel) var(--ease),
+      left var(--mode-travel) var(--ease);
+  }
+  .modes[data-mode="hire"]::before {
+    left: 42%;
+    width: calc(58% - 3px);
+    transform: none;
+  }
+}
 @container (max-width: 22.25em) {
   .header-inner {
     grid-template-columns: minmax(0, 1fr);

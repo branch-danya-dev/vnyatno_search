@@ -183,12 +183,35 @@ def populate(db):
     for i,mode in [(0,"work"),(1,"work"),(3,"hire"),(4,"hire")]:
         users[i].api("/me/searches","POST",dict(name="Подборка по направлению",mode=mode,filters={"q":"аналитик"}))
 
+def inventory(db):
+    queries = {
+        "jobs": "SELECT count(*) FROM offers WHERE kind='job' AND status='published'",
+        "external": "SELECT count(*) FROM external_vacancies",
+        "projects": "SELECT count(*) FROM offers WHERE kind='project' AND status='published'",
+        "resumes": "SELECT count(*) FROM resumes WHERE status='published'",
+        "cases": "SELECT count(*) FROM portfolio_cases WHERE status='published'",
+        "teams": "SELECT count(*) FROM teams WHERE status='published'",
+        "chats": "SELECT count(*) FROM conversations WHERE state='active'",
+        "requests": "SELECT count(*) FROM conversations WHERE state='pending'",
+        "formal": "SELECT count(*) FROM interactions",
+        "notifications": "SELECT count(*) FROM notifications",
+        "favorites": "SELECT count(*) FROM favorites",
+        "searches": "SELECT count(*) FROM saved_searches",
+        "agreements": "SELECT count(*) FROM communication_agreements",
+    }
+    sizes={name:db.execute(sql).fetchone()[0] for name,sql in queries.items()}
+    minima=dict(jobs=30,external=20,projects=15,resumes=30,cases=30,teams=5,chats=10,requests=8,formal=20,notifications=15,favorites=15,searches=4,agreements=1)
+    if any(sizes[name]<minimum for name,minimum in minima.items()): raise RuntimeError(f"Incomplete dataset: {sizes}")
+    return sizes
+
 def main():
     if os.getenv("PGDATABASE")!="vnyatno_ui_review" or os.getenv("BOT_TOKEN")!=TOKEN or os.getenv("BILLING_ENV")!="emulator": raise RuntimeError("Isolated review database required")
     with psycopg.connect(autocommit=True) as db:
         if db.execute("SELECT current_database(),current_user").fetchone()!=("vnyatno_ui_review","reviewer"): raise RuntimeError("Wrong database identity")
         db.execute("SELECT pg_advisory_lock(660202)")
         marker=db.execute("SELECT ready FROM review_control.dataset WHERE version=1").fetchone()
+        if "--report" in sys.argv:
+            print(json.dumps(inventory(db))); return
         if marker and marker[0] and "--reset" not in sys.argv:
             print("Dataset already ready."); return
         if db.execute("SELECT EXISTS(SELECT 1 FROM participant_accounts WHERE telegram_id NOT BETWEEN %s AND %s)",(BASE,BASE+len(NAMES)-1)).fetchone()[0]:
@@ -203,6 +226,7 @@ def main():
             if db.execute("SELECT EXISTS(SELECT 1 FROM participant_accounts)").fetchone()[0]: raise RuntimeError("Existing unmarked data")
             db.execute("INSERT INTO review_control.dataset VALUES(1,false)")
         populate(db)
+        print(inventory(db))
         db.execute("UPDATE review_control.dataset SET ready=true")
         print("Review dataset ready.")
 
