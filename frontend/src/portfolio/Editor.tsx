@@ -6,6 +6,7 @@ import { json } from "../interaction/model";
 import { useTelegramBack } from "../telegram/useTelegramBack";
 import { useRememberDraft } from "../ui/drafts";
 import { EditorFlow, useEditorSection } from "../ui/EditorFlow";
+import { Button, Input, Select } from "../ui/FormControls";
 import { TextField } from "../ui/TextField";
 import { useDraftAutosave } from "../ui/useDraftAutosave";
 import { useDraftGuard } from "../ui/useDraftGuard";
@@ -56,7 +57,7 @@ function FileChoice({
   return (
     <label className="record-field">
       {label}
-      <select
+      <Select
         aria-label={label}
         value={value || ""}
         onChange={(e) => change(e.target.value || null)}
@@ -67,7 +68,7 @@ function FileChoice({
             {a.mime === "image/jpeg" ? "Изображение" : "Видео"} · {a.id.slice(0, 8)}
           </option>
         ))}
-      </select>
+      </Select>
     </label>
   );
 }
@@ -181,19 +182,19 @@ function Blocks({
                   {(b.assets || []).map((id, j) => (
                     <div key={id} className="record-actions">
                       <span>Изображение · {id.slice(0, 8)}</span>
-                      <button
+                      <Button
                         type="button"
                         disabled={j === 0}
                         onClick={() => patch({ assets: move(b.assets || [], j, -1) })}
                       >
                         Выше
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         type="button"
                         onClick={() => patch({ assets: b.assets?.filter((a) => a !== id) })}
                       >
                         Убрать
-                      </button>
+                      </Button>
                     </div>
                   ))}
                 </div>
@@ -210,29 +211,29 @@ function Blocks({
               <Field label="Подпись" value={b.caption} onChange={(caption) => patch({ caption })} />
             )}
             <div className="record-actions">
-              <button
+              <Button
                 type="button"
                 className="button quiet"
                 disabled={!i}
                 onClick={() => change(move(items, i, -1))}
               >
                 Выше
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 className="button quiet"
                 disabled={i === items.length - 1}
                 onClick={() => change(move(items, i, 1))}
               >
                 Ниже
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 className="button quiet"
                 onClick={() => change(items.filter((v) => v.id !== b.id))}
               >
                 Удалить блок
-              </button>
+              </Button>
             </div>
           </section>
         );
@@ -240,7 +241,7 @@ function Blocks({
       <div className="record-actions">
         <label className="record-field">
           {nested ? "Материал этапа" : "Тип блока"}
-          <select
+          <Select
             aria-label={nested ? "Материал этапа" : "Тип блока"}
             value={kind}
             onChange={(e) => pick(e.target.value as Kind)}
@@ -252,16 +253,16 @@ function Blocks({
                   {kinds[k]}
                 </option>
               ))}
-          </select>
+          </Select>
         </label>
-        <button
+        <Button
           type="button"
           className="button outline"
           disabled={items.length >= (nested ? 40 : 100)}
           onClick={() => change([...items, fresh(kind)])}
         >
           {nested ? "Добавить материал этапа" : "Добавить блок"}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -463,13 +464,13 @@ function CaseEditor({ cid }: { cid: string }) {
   return (
     <div className="scroll-area">
       <main className="team-public record-workspace">
-        <button type="button" className="button quiet" onClick={back}>
+        <Button type="button" className="button quiet" onClick={back}>
           {preview && !initialPreview ? "← К редактору" : "← Мои кейсы"}
-        </button>
+        </Button>
         {error && (
           <p role="alert">
             {error}{" "}
-            <button
+            <Button
               type="button"
               onClick={() => {
                 if (
@@ -480,7 +481,7 @@ function CaseEditor({ cid }: { cid: string }) {
               }}
             >
               Обновить
-            </button>
+            </Button>
           </p>
         )}
         {row && form ? (
@@ -510,7 +511,7 @@ function CaseEditor({ cid }: { cid: string }) {
                   "Материалы",
                   creating ? "Результаты и этапы" : "Результаты",
                   "Предпросмотр",
-                  ...(creating ? [] : ["Этапы работы"]),
+                  ...(creating ? [] : ["Этапы работы", "Настройки публикации"]),
                 ]}
                 step={step}
                 dirty={dirty}
@@ -519,7 +520,9 @@ function CaseEditor({ cid }: { cid: string }) {
                 choose={choose}
                 save={() => void save()}
               >
-                {step === 5 ? (
+                {step === 7 ? (
+                  <p>{statuses[row.status]}</p>
+                ) : step === 5 ? (
                   <Body id={cid} d={form} />
                 ) : (
                   <>
@@ -577,7 +580,7 @@ function CaseEditor({ cid }: { cid: string }) {
                           />
                           <label className="record-field">
                             Состояние работы
-                            <select
+                            <Select
                               aria-label="Состояние работы"
                               value={form.work_state}
                               onChange={(e) =>
@@ -589,7 +592,7 @@ function CaseEditor({ cid }: { cid: string }) {
                                   {n}
                                 </option>
                               ))}
-                            </select>
+                            </Select>
                           </label>
                         </>
                       )}
@@ -598,7 +601,7 @@ function CaseEditor({ cid }: { cid: string }) {
                           <h2>Материалы</h2>
                           <label className="record-field">
                             Загрузить материал
-                            <input
+                            <Input
                               type="file"
                               accept="image/jpeg,image/png,video/mp4"
                               onChange={(e) => {
@@ -616,7 +619,7 @@ function CaseEditor({ cid }: { cid: string }) {
                                 {a.id.slice(0, 8)} · {Math.ceil(a.size / 1024)} КБ
                               </span>
                               {!a.in_use && (
-                                <button
+                                <Button
                                   type="button"
                                   disabled={selectedAssets.has(a.id)}
                                   onClick={() =>
@@ -633,7 +636,7 @@ function CaseEditor({ cid }: { cid: string }) {
                                   }
                                 >
                                   Удалить файл
-                                </button>
+                                </Button>
                               )}
                             </div>
                           ))}
@@ -670,16 +673,16 @@ function CaseEditor({ cid }: { cid: string }) {
               </EditorFlow>
             )}
             {initialPreview && preview && row.status !== "archived" && (
-              <button type="button" className="button outline" onClick={() => show(false)}>
+              <Button type="button" className="button outline" onClick={() => show(false)}>
                 Редактировать
-              </button>
+              </Button>
             )}
             {!preview && (
               <div className="record-actions">
                 {actions[row.status]
                   .filter((a) => a !== "publish" || !creating || step === 5)
                   .map((a) => (
-                    <button
+                    <Button
                       type="button"
                       className="button outline"
                       key={a}
@@ -687,16 +690,16 @@ function CaseEditor({ cid }: { cid: string }) {
                       onClick={() => void action(a)}
                     >
                       {labels[a]}
-                    </button>
+                    </Button>
                   ))}
-                <button
+                <Button
                   type="button"
                   className="button quiet"
                   disabled={busy}
                   onClick={() => void action("delete")}
                 >
                   Удалить кейс
-                </button>
+                </Button>
               </div>
             )}
             {dirty && <p>Есть несохранённые изменения.</p>}

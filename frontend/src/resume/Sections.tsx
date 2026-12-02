@@ -1,4 +1,5 @@
 import { createContext, type ReactNode, useContext } from "react";
+import { Button, Checkbox, Select } from "../ui/FormControls";
 import { TextField as Field } from "../ui/TextField";
 import { employment, formats, newJob, newStudy, periods, type ResumeData } from "./model";
 
@@ -16,12 +17,7 @@ function Check({
 }) {
   return (
     <label className="resume-check">
-      <input
-        type="checkbox"
-        checked={checked}
-        disabled={disabled}
-        onChange={(e) => set(e.target.checked)}
-      />
+      <Checkbox checked={checked} disabled={disabled} onChange={(e) => set(e.target.checked)} />
       {label}
     </label>
   );
@@ -79,18 +75,18 @@ function Items<T>({
             (p) => set(items.map((r, i) => (i === index ? { ...r, ...p } : r))),
             index,
           )}
-          <button
+          <Button
             className="button quiet"
             type="button"
             onClick={() => set(items.filter((_, i) => i !== index))}
           >
             Убрать запись
-          </button>
+          </Button>
         </fieldset>
       ))}
-      <button className="button outline" type="button" onClick={() => set([...items, newItem()])}>
+      <Button className="button outline" type="button" onClick={() => set([...items, newItem()])}>
         {add}
-      </button>
+      </Button>
     </>
   );
 }
@@ -199,18 +195,18 @@ export function Sections({
         />
         <label className="resume-field">
           <span id="salary-tax-label">Налоги</span>
-          <select
+          <Select
             aria-labelledby="salary-tax-label"
             value={d.tax}
             onChange={(e) => change({ tax: e.target.value as "gross" | "net" })}
           >
             <option value="net">После вычета налогов</option>
             <option value="gross">До вычета налогов</option>
-          </select>
+          </Select>
         </label>
         <label className="resume-field">
           <span id="salary-period">Период оплаты</span>
-          <select
+          <Select
             aria-labelledby="salary-period"
             value={d.salary_period ?? ""}
             onChange={(e) =>
@@ -221,7 +217,7 @@ export function Sections({
             {periods.map((p) => (
               <option key={p}>{p}</option>
             ))}
-          </select>
+          </Select>
         </label>
         <Choices
           title="Тип занятости"
@@ -237,7 +233,7 @@ export function Sections({
         />
         <label className="resume-field">
           <span id="relocation-label">Готовность к переезду</span>
-          <select
+          <Select
             aria-labelledby="relocation-label"
             value={d.relocation === null ? "" : String(d.relocation)}
             onChange={(e) =>
@@ -247,7 +243,7 @@ export function Sections({
             <option value="">Не указана</option>
             <option value="true">Готов(а)</option>
             <option value="false">Не готов(а)</option>
-          </select>
+          </Select>
         </label>
       </Section>
       <Section title="Опыт">

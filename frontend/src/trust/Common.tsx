@@ -4,6 +4,7 @@ import { usePrivateRequest } from "../api/private";
 import { useAccount } from "../api/session";
 import { json, useRead, useSubmit } from "../interaction/model";
 import { useTelegramBack } from "../telegram/useTelegramBack";
+import { Button, Select, Textarea } from "../ui/FormControls";
 import {
   api,
   categories,
@@ -25,9 +26,9 @@ export function Frame({ heading, children }: { heading: string; children: ReactN
   return (
     <div className="scroll-area">
       <main className="team-public record-workspace">
-        <button type="button" className="button quiet" onClick={back}>
+        <Button type="button" className="button quiet" onClick={back}>
           ← Назад
-        </button>
+        </Button>
         <h1>{heading}</h1>
         {children}
       </main>
@@ -39,9 +40,9 @@ export function Feedback({ error, retry }: { error?: string; retry?: () => void 
     <p role="alert">
       {error}{" "}
       {retry && (
-        <button type="button" className="button quiet" onClick={retry}>
+        <Button type="button" className="button quiet" onClick={retry}>
           Повторить
-        </button>
+        </Button>
       )}
     </p>
   ) : null;
@@ -65,9 +66,9 @@ export function Write({
       }}
     >
       {children}
-      <button disabled={s.busy} className="button outline" type="submit">
+      <Button disabled={s.busy} className="button outline" type="submit">
         {s.busy ? "Отправка…" : label}
-      </button>
+      </Button>
       <Feedback error={s.error} />
     </form>
   );
@@ -112,7 +113,7 @@ function ReportForm({ kind, id, available = true }: ReportProps) {
               {kind === "interaction" && (
                 <label>
                   Объект жалобы
-                  <select
+                  <Select
                     aria-label="Объект жалобы"
                     value={type}
                     onChange={(e) => {
@@ -122,12 +123,12 @@ function ReportForm({ kind, id, available = true }: ReportProps) {
                   >
                     <option value="interaction">Взаимодействие</option>
                     <option value="participant">Действия другого участника</option>
-                  </select>
+                  </Select>
                 </label>
               )}
               <label>
                 Причина жалобы
-                <select
+                <Select
                   aria-label="Причина жалобы"
                   value={category}
                   onChange={(e) => reason(e.target.value)}
@@ -137,11 +138,11 @@ function ReportForm({ kind, id, available = true }: ReportProps) {
                       {categoryTitle(type, k)}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
               <label>
                 Описание (по желанию)
-                <textarea
+                <Textarea
                   aria-label="Описание (по желанию)"
                   maxLength={2000}
                   value={description}
@@ -247,7 +248,7 @@ function TeamTrustView({ id, manage = false, compact = false }: TeamTrustProps) 
               >
                 <label>
                   Подтверждающие сведения
-                  <textarea
+                  <Textarea
                     aria-label="Подтверждающие сведения"
                     minLength={3}
                     maxLength={2000}
@@ -299,14 +300,14 @@ export function Paging({
   return (
     <div className="record-actions">
       {page > 1 && (
-        <button type="button" className="button quiet" onClick={() => set(page - 1)}>
+        <Button type="button" className="button quiet" onClick={() => set(page - 1)}>
           Предыдущая
-        </button>
+        </Button>
       )}
       {more && (
-        <button type="button" className="button quiet" onClick={() => set(page + 1)}>
+        <Button type="button" className="button quiet" onClick={() => set(page + 1)}>
           Следующая
-        </button>
+        </Button>
       )}
     </div>
   );

@@ -6,6 +6,7 @@ import { TransitionNotice } from "../billing/Links";
 import { date, json, useRead, useSubmit } from "../interaction/model";
 import { Feedback, Frame } from "../trust/Common";
 import { Switch } from "../ui/Controls";
+import { Button, Input, Select } from "../ui/FormControls";
 import { Pages } from "./Searches";
 
 const base = "/api/v1/me/notifications";
@@ -44,7 +45,7 @@ export function Notices() {
       <TransitionNotice />
       <Link to="/notification-settings">Настройки доставки</Link>
       <div className="record-actions">
-        <select
+        <Select
           aria-label="Состояние прочтения"
           value={state}
           onChange={(e) => {
@@ -55,8 +56,8 @@ export function Notices() {
           <option value="all">Все события</option>
           <option value="unread">Непрочитанные</option>
           <option value="read">Прочитанные</option>
-        </select>
-        <button
+        </Select>
+        <Button
           type="button"
           className="button quiet"
           onClick={() =>
@@ -67,7 +68,7 @@ export function Notices() {
           }
         >
           Прочитать все
-        </button>
+        </Button>
       </div>
       <Feedback error={r.error || op.error} />
       {r.data?.length === 0 && <p>Здесь пока нет событий.</p>}
@@ -196,12 +197,12 @@ function SettingsForm({
       {(["work", "hire"] as const).map((k) => (
         <label key={k}>
           {k === "work" ? "Подборки работы" : "Подборки специалистов"}
-          <select value={p[k]} onChange={(e) => change({ [k]: e.target.value })}>
+          <Select value={p[k]} onChange={(e) => change({ [k]: e.target.value })}>
             <option value="off">Отключено</option>
             <option value="immediate">Сразу</option>
             <option value="daily">Раз в день</option>
             <option value="weekly">Раз в неделю</option>
-          </select>
+          </Select>
         </label>
       ))}
       {(
@@ -217,7 +218,7 @@ function SettingsForm({
       {!reachable && <p>Для доставки в Telegram откройте бота и нажмите /start.</p>}
       <label>
         Часовой пояс
-        <input
+        <Input
           required
           value={p.timezone}
           onChange={(e) => change({ timezone: e.target.value })}
@@ -239,7 +240,7 @@ function SettingsForm({
       {(["quiet_from", "quiet_to"] as const).map((k) => (
         <label key={k}>
           {k === "quiet_from" ? "Тихие часы с" : "Тихие часы до"}
-          <select
+          <Select
             value={p[k] ?? ""}
             onChange={(e) => change({ [k]: e.target.value === "" ? null : Number(e.target.value) })}
           >
@@ -249,12 +250,12 @@ function SettingsForm({
                 {String(h).padStart(2, "0")}:00
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       ))}
-      <button className="button" type="submit" disabled={op.busy}>
+      <Button className="button" type="submit" disabled={op.busy}>
         Сохранить настройки
-      </button>
+      </Button>
       <Feedback error={op.error} />
       {saved && <p role="status">Настройки сохранены.</p>}
     </form>
@@ -305,9 +306,9 @@ export function NotificationMonitor() {
             ))}
           </dl>
           {d.role === "admin" && (
-            <button type="button" onClick={() => void cmd(d.paused ? "resume" : "pause")}>
+            <Button type="button" onClick={() => void cmd(d.paused ? "resume" : "pause")}>
               {d.paused ? "Возобновить обработку" : "Приостановить обработку"}
-            </button>
+            </Button>
           )}
           {d.failures.map((f) => (
             <p key={f.id}>
@@ -315,9 +316,9 @@ export function NotificationMonitor() {
               {d.role === "admin" &&
                 f.state === "failed" &&
                 ["rate_limit", "connection", "upstream", "configuration"].includes(f.error) && (
-                  <button type="button" onClick={() => void cmd("retry", f.id)}>
+                  <Button type="button" onClick={() => void cmd("retry", f.id)}>
                     Повторить задание
-                  </button>
+                  </Button>
                 )}
             </p>
           ))}

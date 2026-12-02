@@ -4,6 +4,7 @@ import { problem } from "../api/private";
 import { type Counts, useRead } from "../interaction/model";
 import { CandidateLink } from "../interaction/Workspace";
 import type { TeamSummary } from "../team/model";
+import { Button } from "../ui/FormControls";
 import { useOffers } from "./api";
 import { Choice } from "./Fields";
 import {
@@ -120,7 +121,7 @@ export function Hiring({ team }: { team: TeamSummary }) {
         Управлять командами
       </Link>
       <div>
-        <button
+        <Button
           type="button"
           className="button primary"
           disabled={busy}
@@ -128,14 +129,14 @@ export function Hiring({ team }: { team: TeamSummary }) {
           onClick={() => choose(!creating)}
         >
           Создать предложение
-        </button>
+        </Button>
       </div>
       {creating && (
         <fieldset className="record-editor">
           <legend>Тип предложения</legend>
           <div className="record-actions">
             {(Object.keys(kinds) as Kind[]).map((k) => (
-              <button
+              <Button
                 type="button"
                 className="button outline"
                 key={k}
@@ -143,7 +144,7 @@ export function Hiring({ team }: { team: TeamSummary }) {
                 onClick={() => create(k)}
               >
                 {kinds[k]}
-              </button>
+              </Button>
             ))}
           </div>
         </fieldset>
@@ -157,7 +158,7 @@ export function Hiring({ team }: { team: TeamSummary }) {
       {error && (
         <p role="alert">
           {error}{" "}
-          <button
+          <Button
             type="button"
             className="button quiet"
             onClick={() => {
@@ -166,7 +167,7 @@ export function Hiring({ team }: { team: TeamSummary }) {
             }}
           >
             Обновить
-          </button>
+          </Button>
         </p>
       )}
       {!rows && !error && <p role="status">Загрузка предложений…</p>}
@@ -182,9 +183,9 @@ export function Hiring({ team }: { team: TeamSummary }) {
           <OfferCard row={r} />
           <CandidateLink tid={team.id} oid={r.id} counts={counts.data} />
           {counts.error && (
-            <button type="button" className="button quiet" onClick={counts.refresh}>
+            <Button type="button" className="button quiet" onClick={counts.refresh}>
               Обновить показатели
-            </button>
+            </Button>
           )}
           <p>
             {expired(r) ? "Срок истёк" : statusLabel[r.status]} · Публикация: {day(r.published_at)}{" "}
@@ -207,7 +208,7 @@ export function Hiring({ team }: { team: TeamSummary }) {
           </div>
           <div className="record-actions">
             {allowed[r.status].map((a) => (
-              <button
+              <Button
                 type="button"
                 key={a}
                 className="button outline"
@@ -218,16 +219,16 @@ export function Hiring({ team }: { team: TeamSummary }) {
                 onClick={() => action(r, a)}
               >
                 {actions[a]}
-              </button>
+              </Button>
             ))}
-            <button
+            <Button
               type="button"
               disabled={busy}
               className="button quiet"
               onClick={() => remove(r)}
             >
               Удалить
-            </button>
+            </Button>
           </div>
         </article>
       ))}

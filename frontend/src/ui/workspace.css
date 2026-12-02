@@ -267,3 +267,44 @@
 .ui-section-index svg {
   flex: none;
 }
+
+:is(.app, .ui-playground) .ui-stepper input {
+  border-radius: 0;
+  border: 0;
+  border-inline: var(--border);
+  background: transparent;
+}
+
+:where(.app, .ui-playground) :where([data-ui-button="default"]) {
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: var(--r-control);
+  color: var(--ink);
+  font-weight: 480;
+}
+:where(.app, .ui-playground) :where([data-ui-button]):active:not(:disabled) {
+  opacity: 0.82;
+}
+:where(.app, .ui-playground) :where([data-ui-field="checkbox"], [data-ui-field="radio"]) {
+  accent-color: var(--accent);
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+:where(.app, .ui-playground) :where(button:disabled) {
+  cursor: default;
+}
+.ui-radio-group {
+  min-width: 0;
+  margin: 0;
+  padding: 8px 12px;
+  border: var(--border);
+  border-radius: var(--r-control);
+}
+.ui-radio-group label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-inline-end: 12px;
+}

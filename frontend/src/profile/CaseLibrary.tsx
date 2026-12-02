@@ -12,6 +12,7 @@ import {
   statuses,
 } from "../portfolio/model";
 import { Binary } from "../portfolio/Views";
+import { Button } from "../ui/FormControls";
 import { PrivateImage } from "../ui/PrivateImage";
 import { Pager, SwipeCard } from "./CollectionControls";
 
@@ -26,7 +27,7 @@ export function AddCase({ select }: { select: (id: string) => void }) {
     loc = useLocation();
   return (
     <>
-      <button
+      <Button
         type="button"
         className="pc-icon pc-primary-icon"
         disabled={op.busy || !request}
@@ -43,7 +44,7 @@ export function AddCase({ select }: { select: (id: string) => void }) {
         }
       >
         <Plus />
-      </button>
+      </Button>
       {op.error && <p role="alert">{op.error}</p>}
     </>
   );
@@ -98,15 +99,15 @@ export function CaseLibrary({
         {items.error ? (
           <p role="alert">
             {items.error}{" "}
-            <button type="button" onClick={items.refresh}>
+            <Button type="button" onClick={items.refresh}>
               Повторить
-            </button>
+            </Button>
           </p>
         ) : !items.data ? (
           <p role="status">Загрузка кейсов…</p>
         ) : (
           items.data.items.map((r: PrivateEntry) => (
-            <button
+            <Button
               type="button"
               className="pc-list-row"
               key={r.id}
@@ -134,12 +135,12 @@ export function CaseLibrary({
                 </small>
               </span>
               <ChevronRight />
-            </button>
+            </Button>
           ))
         )}
         {ids.length > size && (
           <div className="pc-pager">
-            <button
+            <Button
               type="button"
               className="pc-icon"
               aria-label="Предыдущая страница"
@@ -147,11 +148,11 @@ export function CaseLibrary({
               onClick={() => setOffset(page - 1)}
             >
               <ChevronLeft />
-            </button>
+            </Button>
             <small>
               {page} / {Math.ceil(ids.length / size)}
             </small>
-            <button
+            <Button
               type="button"
               className="pc-icon"
               aria-label="Следующая страница"
@@ -159,7 +160,7 @@ export function CaseLibrary({
               onClick={() => setOffset(page + 1)}
             >
               <ChevronRight />
-            </button>
+            </Button>
           </div>
         )}
       </section>
@@ -180,9 +181,9 @@ export function CaseLibrary({
           {detail.error ? (
             <p role="alert">
               {detail.error}{" "}
-              <button type="button" onClick={detail.refresh}>
+              <Button type="button" onClick={detail.refresh}>
                 Повторить
-              </button>
+              </Button>
             </p>
           ) : !r || !d ? (
             <p role="status">Загрузка кейса…</p>

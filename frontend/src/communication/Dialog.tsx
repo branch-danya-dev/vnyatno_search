@@ -5,6 +5,7 @@ import { problem, usePrivateRequest } from "../api/private";
 import { json, useRead, useSubmit } from "../interaction/model";
 import { useTelegramBack } from "../telegram/useTelegramBack";
 import { BottomSheet } from "../ui/BottomSheet";
+import { Button, Input, Select, Textarea } from "../ui/FormControls";
 import {
   type Batch,
   labels,
@@ -179,16 +180,16 @@ function Thread({ id }: { id: string }) {
   return (
     <main className="comm-screen comm-thread">
       <header className="comm-bar">
-        <button type="button" aria-label="Назад" onClick={back}>
+        <Button type="button" aria-label="Назад" onClick={back}>
           <ArrowLeft />
-        </button>
+        </Button>
         <div>
           <h1>{d?.peer.team || d?.peer.name || "Переписка"}</h1>
           {d?.peer.team && <small>{d.peer.name}</small>}
         </div>
-        <button type="button" aria-label="Меню чата" onClick={() => open("menu")}>
+        <Button type="button" aria-label="Меню чата" onClick={() => open("menu")}>
           <MoreHorizontal />
-        </button>
+        </Button>
       </header>
       {d && (
         <section className="comm-context">
@@ -211,9 +212,9 @@ function Thread({ id }: { id: string }) {
         }}
       >
         {events.more && (
-          <button type="button" onClick={() => void events.previous()}>
+          <Button type="button" onClick={() => void events.previous()}>
             Ранее
-          </button>
+          </Button>
         )}
         {events.rows.map((m, i) => {
           const prev = events.rows[i - 1];
@@ -263,16 +264,16 @@ function Thread({ id }: { id: string }) {
               <div className="comm-actions">
                 {((a.state === "proposed" && !a.mine && !a.change_due) ||
                   (a.change_due && !a.proposed_change)) && (
-                  <button type="button" onClick={() => agreement("confirm", a.id, a.revision)}>
+                  <Button type="button" onClick={() => agreement("confirm", a.id, a.revision)}>
                     Подтвердить
-                  </button>
+                  </Button>
                 )}
                 {a.state === "confirmed" && a.responsible && (
-                  <button type="button" onClick={() => agreement("done", a.id, a.revision)}>
+                  <Button type="button" onClick={() => agreement("done", a.id, a.revision)}>
                     Выполнено
-                  </button>
+                  </Button>
                 )}
-                <button
+                <Button
                   type="button"
                   onClick={() => {
                     pick(a.id);
@@ -280,10 +281,10 @@ function Thread({ id }: { id: string }) {
                   }}
                 >
                   Предложить срок
-                </button>
-                <button type="button" onClick={() => agreement("cancel", a.id, a.revision)}>
+                </Button>
+                <Button type="button" onClick={() => agreement("cancel", a.id, a.revision)}>
                   Отменить
-                </button>
+                </Button>
               </div>
             )}
           </section>
@@ -301,20 +302,20 @@ function Thread({ id }: { id: string }) {
             <div className="comm-actions">
               {incoming && pending && (
                 <>
-                  <button type="button" className="comm-pill" onClick={() => act("accept")}>
+                  <Button type="button" className="comm-pill" onClick={() => act("accept")}>
                     {d.overdue ? "Предложить продолжить" : "Начать общение"}
-                  </button>
-                  <button type="button" onClick={() => open("answer")}>
+                  </Button>
+                  <Button type="button" onClick={() => open("answer")}>
                     Ответить на вопрос
-                  </button>
+                  </Button>
                   {!d.extended && !d.overdue && (
-                    <button type="button" onClick={() => open("later")}>
+                    <Button type="button" onClick={() => open("later")}>
                       Ответить позже
-                    </button>
+                    </Button>
                   )}
-                  <button type="button" onClick={() => act("decline")}>
+                  <Button type="button" onClick={() => act("decline")}>
                     Неактуально
-                  </button>
+                  </Button>
                 </>
               )}
               {!incoming && d.state === "closed" && d.context.path && (
@@ -323,14 +324,14 @@ function Thread({ id }: { id: string }) {
                 </Link>
               )}
               {!incoming && d.state === "reconfirm" && (
-                <button type="button" onClick={() => act("accept")}>
+                <Button type="button" onClick={() => act("accept")}>
                   Подтвердить общение
-                </button>
+                </Button>
               )}
               {!incoming && (pending || d.state === "reconfirm") && (
-                <button type="button" onClick={() => act("withdraw")}>
+                <Button type="button" onClick={() => act("withdraw")}>
                   Отозвать запрос
-                </button>
+                </Button>
               )}
             </div>
           </section>
@@ -339,9 +340,9 @@ function Thread({ id }: { id: string }) {
       {(op.error || r.error || events.error) && (
         <p role="alert">
           {op.error || r.error || events.error}{" "}
-          <button type="button" onClick={sync}>
+          <Button type="button" onClick={sync}>
             Обновить
-          </button>
+          </Button>
         </p>
       )}
       {active && (
@@ -359,14 +360,14 @@ function Thread({ id }: { id: string }) {
             });
           }}
         >
-          <button
+          <Button
             type="button"
             aria-label="Предложить договорённость"
             onClick={() => open("agreement")}
           >
             <Plus />
-          </button>
-          <textarea
+          </Button>
+          <Textarea
             aria-label="Сообщение"
             placeholder="Сообщение"
             rows={1}
@@ -377,14 +378,14 @@ function Thread({ id }: { id: string }) {
               renew(crypto.randomUUID());
             }}
           />
-          <button
+          <Button
             type="submit"
             className="comm-send"
             aria-label="Отправить сообщение"
             disabled={!entry.trim() || op.busy}
           >
             <ArrowUp />
-          </button>
+          </Button>
         </form>
       )}
       {panel && (
@@ -392,39 +393,39 @@ function Thread({ id }: { id: string }) {
           <div className="comm-form">
             {panel === "menu" ? (
               <>
-                <button type="button" onClick={() => act("mute", { muted: !d?.muted })}>
+                <Button type="button" onClick={() => act("mute", { muted: !d?.muted })}>
                   {d?.muted ? "Включить уведомления" : "Отключить уведомления"}
-                </button>
+                </Button>
                 {active && (
-                  <button type="button" onClick={() => act("close")}>
+                  <Button type="button" onClick={() => act("close")}>
                     Завершить общение
-                  </button>
+                  </Button>
                 )}
-                <button type="button" onClick={() => open("report")}>
+                <Button type="button" onClick={() => open("report")}>
                   Пожаловаться
-                </button>
-                <button type="button" onClick={() => open("block")}>
+                </Button>
+                <Button type="button" onClick={() => open("block")}>
                   Заблокировать
-                </button>
+                </Button>
               </>
             ) : panel === "block" ? (
-              <button type="button" onClick={() => act("block")}>
+              <Button type="button" onClick={() => act("block")}>
                 Прекратить общение и заблокировать
-              </button>
+              </Button>
             ) : (
               <>
                 {panel === "agreement" && (
                   <>
                     <label>
                       Название
-                      <input value={title} maxLength={150} onChange={(e) => name(e.target.value)} />
+                      <Input value={title} maxLength={150} onChange={(e) => name(e.target.value)} />
                     </label>
                     <label>
                       Ответственная сторона
-                      <select value={who} onChange={(e) => assign(e.target.value)}>
+                      <Select value={who} onChange={(e) => assign(e.target.value)}>
                         <option value="me">Я</option>
                         <option value="peer">Собеседник</option>
-                      </select>
+                      </Select>
                     </label>
                   </>
                 )}
@@ -435,7 +436,7 @@ function Thread({ id }: { id: string }) {
                       : panel === "report"
                         ? "Причина жалобы"
                         : "Описание"}
-                    <textarea
+                    <Textarea
                       maxLength={panel === "agreement" ? 1000 : 4000}
                       value={text}
                       onChange={(e) => write(e.target.value)}
@@ -445,14 +446,14 @@ function Thread({ id }: { id: string }) {
                 {["agreement", "later", "reschedule"].includes(panel) && (
                   <label>
                     Дата и время
-                    <input
+                    <Input
                       type="datetime-local"
                       value={due}
                       onChange={(e) => date(e.target.value)}
                     />
                   </label>
                 )}
-                <button
+                <Button
                   type="button"
                   className="comm-pill"
                   disabled={
@@ -470,7 +471,7 @@ function Thread({ id }: { id: string }) {
                   }
                 >
                   Отправить
-                </button>
+                </Button>
               </>
             )}
             {op.error && <p role="alert">{op.error}</p>}

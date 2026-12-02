@@ -103,3 +103,16 @@ export function prepare(data: ResumeData): ResumeData {
     certificates: lines(data.certificates),
   };
 }
+
+export const actionNames = {
+  publish: "Опубликовать",
+  unpublish: "Снять с публикации",
+  archive: "В архив",
+  restore: "Восстановить",
+  duplicate: "Дублировать",
+};
+export const statusActions: Record<Status, Action[]> = {
+  draft: ["publish", "archive"],
+  published: ["unpublish", "archive"],
+  archived: ["restore"],
+};

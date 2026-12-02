@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { Button, Checkbox, Input } from "./FormControls";
 
 export function Switch({
   label,
@@ -12,8 +13,7 @@ export function Switch({
   return (
     <label className="ui-switch">
       <span>{label}</span>
-      <input
-        type="checkbox"
+      <Checkbox
         role="switch"
         aria-checked={checked}
         checked={checked}
@@ -38,9 +38,9 @@ export function SegmentedControl({
   return (
     <fieldset aria-label={label} className="ui-segments" data-secondary={secondary}>
       {Object.entries(options).map(([key, title]) => (
-        <button type="button" key={key} aria-pressed={key === value} onClick={() => change(key)}>
+        <Button type="button" key={key} aria-pressed={key === value} onClick={() => change(key)}>
           {title}
-        </button>
+        </Button>
       ))}
     </fieldset>
   );
@@ -64,15 +64,15 @@ export function Stepper({
     <div>
       <label htmlFor={id}>{label}</label>
       <div className="ui-stepper">
-        <button
+        <Button
           type="button"
           aria-label="Уменьшить"
           disabled={value !== "" && number <= min}
           onClick={() => change(String(Math.min(max, Math.max(min, (number || min) - 1))))}
         >
           −
-        </button>
-        <input
+        </Button>
+        <Input
           id={id}
           type="number"
           step={1}
@@ -83,14 +83,14 @@ export function Stepper({
           aria-invalid={!value || !Number.isInteger(number) || number < min || number > max}
           onChange={(e) => change(e.target.value)}
         />
-        <button
+        <Button
           type="button"
           aria-label="Увеличить"
           disabled={value !== "" && number >= max}
           onClick={() => change(String(Math.max(min, Math.min(max, (number || min - 1) + 1))))}
         >
           +
-        </button>
+        </Button>
       </div>
     </div>
   );

@@ -1,5 +1,6 @@
 import { ArrowRight, Bookmark as BookmarkIcon, BriefcaseBusiness, MapPin } from "lucide-react";
 import { useId } from "react";
+import { Button } from "../ui/FormControls";
 
 export interface ScreenRecord {
   id: string;
@@ -207,7 +208,7 @@ export function ScreenCard({
           </span>
         </div>
       </a>
-      <button
+      <Button
         className="sc-bookmark"
         type="button"
         aria-label={r.saved ? "Убрать из избранного" : "Сохранить в избранное"}
@@ -220,7 +221,7 @@ export function ScreenCard({
         }}
       >
         <BookmarkIcon size={18} />
-      </button>
+      </Button>
     </article>
   );
 }

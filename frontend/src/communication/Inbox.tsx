@@ -8,6 +8,7 @@ import { useTelegramBack } from "../telegram/useTelegramBack";
 import { BottomSheet } from "../ui/BottomSheet";
 import { SearchInput } from "../ui/CatalogControls";
 import { SegmentedControl, Stepper, Switch } from "../ui/Controls";
+import { Button, Input, Textarea } from "../ui/FormControls";
 import {
   type Capacity,
   type Index,
@@ -61,9 +62,9 @@ export function Start() {
   return (
     <main className="comm-screen">
       <header className="comm-bar">
-        <button type="button" aria-label="Назад" onClick={back}>
+        <Button type="button" aria-label="Назад" onClick={back}>
           <ArrowLeft />
-        </button>
+        </Button>
         <h1>Запрос на общение</h1>
       </header>
       {source.data && (
@@ -101,7 +102,7 @@ export function Start() {
       >
         <label>
           Первое сообщение
-          <textarea
+          <Textarea
             value={value}
             maxLength={4000}
             onChange={(e) => {
@@ -112,7 +113,7 @@ export function Start() {
           />
         </label>
         <p>Получатель увидит сообщение и решит, начинать ли переписку.</p>
-        <button
+        <Button
           type="submit"
           className="comm-pill"
           disabled={
@@ -124,7 +125,7 @@ export function Start() {
           }
         >
           Отправить запрос
-        </button>
+        </Button>
       </form>
       {(op.error || source.error) && <p role="alert">{op.error || source.error}</p>}
     </main>
@@ -140,7 +141,7 @@ export function CapacityPanel({ mode }: { mode: Mode }) {
   if (!c) return null;
   return (
     <>
-      <button
+      <Button
         type="button"
         className="comm-load"
         onClick={() => {
@@ -151,7 +152,7 @@ export function CapacityPanel({ mode }: { mode: Mode }) {
       >
         <SlidersHorizontal size={17} />
         {c.used} из {c.slots} обращений в работе {c.paused ? "· Приём приостановлен" : ""}
-      </button>
+      </Button>
       {open && (
         <BottomSheet title="Входящие обращения" close={() => show(false)}>
           <div className="comm-form">
@@ -169,7 +170,7 @@ export function CapacityPanel({ mode }: { mode: Mode }) {
               max={c.max_slots}
             />
             <Switch label="Приостановить новые обращения" checked={paused} change={pause} />
-            <button
+            <Button
               type="button"
               className="comm-pill"
               disabled={
@@ -191,7 +192,7 @@ export function CapacityPanel({ mode }: { mode: Mode }) {
               }
             >
               Сохранить
-            </button>
+            </Button>
             <Link
               to={"/" + mode + "/chats?bucket=requests&direction=in"}
               onClick={() => show(false)}
@@ -251,9 +252,9 @@ export function Inbox({ mode }: { mode: Mode }) {
       {r.error && (
         <p role="alert">
           {r.error}{" "}
-          <button type="button" onClick={r.refresh}>
+          <Button type="button" onClick={r.refresh}>
             Повторить
-          </button>
+          </Button>
         </p>
       )}
       {r.data?.items.map((i) => (
@@ -286,20 +287,20 @@ export function Inbox({ mode }: { mode: Mode }) {
       )}
       {(page > 1 || r.data?.more) && (
         <div className="comm-tabs">
-          <button
+          <Button
             type="button"
             disabled={page <= 1}
             onClick={() => change("page", String(page - 1))}
           >
             Назад
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             disabled={!r.data?.more}
             onClick={() => change("page", String(page + 1))}
           >
             Дальше
-          </button>
+          </Button>
         </div>
       )}
     </div>
@@ -345,17 +346,17 @@ export function Formal({ id }: { id: string }) {
               <summary>Ответить позже</summary>
               <label>
                 Новый срок
-                <input type="datetime-local" value={due} onChange={(e) => set(e.target.value)} />
+                <Input type="datetime-local" value={due} onChange={(e) => set(e.target.value)} />
               </label>
-              <button type="button" disabled={!due || op.busy} onClick={() => act("later")}>
+              <Button type="button" disabled={!due || op.busy} onClick={() => act("later")}>
                 Предложить срок
-              </button>
+              </Button>
             </details>
           )}
           {d.overdue && ((d.incoming && !d.offered) || (!d.incoming && d.offered && !d.agreed)) && (
-            <button type="button" onClick={() => act(d.incoming ? "resume" : "agree")}>
+            <Button type="button" onClick={() => act(d.incoming ? "resume" : "agree")}>
               {d.incoming ? "Предложить продолжить" : "Согласиться продолжить"}
-            </button>
+            </Button>
           )}
         </>
       )}

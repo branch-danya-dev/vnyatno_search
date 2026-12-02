@@ -1,6 +1,7 @@
 import { ArrowLeft, ChevronRight } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
+import { Button } from "./FormControls";
 
 export function EditorFlow({
   title,
@@ -41,13 +42,13 @@ export function EditorFlow({
       {step === 0 ? (
         <div className="ui-section-index">
           {labels.map((label, i) => (
-            <button type="button" key={label} aria-label={label} onClick={() => choose(i + 1)}>
+            <Button type="button" key={label} aria-label={label} onClick={() => choose(i + 1)}>
               <span>
                 {label}
                 {summaries?.[i] && <small>{summaries[i]}</small>}
               </span>
               <ChevronRight aria-hidden="true" size={16} />
-            </button>
+            </Button>
           ))}
         </div>
       ) : (
@@ -64,14 +65,14 @@ export function EditorFlow({
               </div>
             </>
           ) : (
-            <button
+            <Button
               type="button"
               className="button quiet"
               disabled={busy}
               onClick={() => choose(0)}
             >
               <ArrowLeft size={16} />К разделам
-            </button>
+            </Button>
           )}
           <h2 tabIndex={-1} ref={titleRef}>
             {labels[step - 1]}
@@ -81,43 +82,43 @@ export function EditorFlow({
           </div>
           <div className="record-actions">
             {creating && step > 1 && (
-              <button
+              <Button
                 className="button outline"
                 type="button"
                 disabled={busy}
                 onClick={() => choose(step - 1)}
               >
                 Назад
-              </button>
+              </Button>
             )}
             {creating && step < labels.length && (
-              <button
+              <Button
                 className="button primary"
                 type="button"
                 disabled={busy}
                 onClick={() => choose(step + 1)}
               >
                 Далее
-              </button>
+              </Button>
             )}
             {creating && step === labels.length && (
-              <button
+              <Button
                 className="button primary"
                 type="button"
                 disabled={busy}
                 onClick={() => choose(0)}
               >
                 Завершить создание
-              </button>
+              </Button>
             )}
-            <button
+            <Button
               className="button outline"
               type="button"
               disabled={busy || !dirty}
               onClick={save}
             >
               {creating ? "Сохранить черновик" : "Сохранить изменения"}
-            </button>
+            </Button>
           </div>
         </>
       )}

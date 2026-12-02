@@ -5,6 +5,7 @@ import { WriteLink } from "../communication/Inbox";
 import { lastPath } from "../navigation/history";
 import { useTelegramBack } from "../telegram/useTelegramBack";
 import { ReportMenu, TeamTrust } from "../trust/Common";
+import { Button } from "../ui/FormControls";
 import { useTeams } from "./api";
 import type { PageData, Team } from "./model";
 import { TeamEditor } from "./TeamEditor";
@@ -57,9 +58,9 @@ export function TeamRecord({ id, view }: { id: string; view: "edit" | "preview" 
       return (
         <p role="alert">
           {error}{" "}
-          <button className="button quiet" type="button" onClick={() => setRetry((x) => x + 1)}>
+          <Button className="button quiet" type="button" onClick={() => setRetry((x) => x + 1)}>
             Повторить
-          </button>
+          </Button>
         </p>
       );
     if (!row) return <p role="status">Загрузка команды…</p>;
@@ -106,9 +107,9 @@ export function PublishedTeam() {
   return (
     <div className="scroll-area">
       <main className="team-public">
-        <button type="button" className="button quiet" onClick={back}>
+        <Button type="button" className="button quiet" onClick={back}>
           ← Назад
-        </button>
+        </Button>
         {tid && <TeamRecord key={tid} id={tid} view="published" />}
       </main>
     </div>

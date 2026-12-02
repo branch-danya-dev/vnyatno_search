@@ -2,6 +2,7 @@ import { useState } from "react";
 import { date, json, useRead, useSubmit } from "../interaction/model";
 import { Pages } from "../recommendations/Searches";
 import { Feedback, Frame } from "../trust/Common";
+import { Button, Checkbox, Input, Textarea } from "../ui/FormControls";
 import type { Payment, Ticket, Version } from "./Billing";
 
 const api = "/api/v1/trust/staff/billing";
@@ -92,7 +93,7 @@ export function Finance() {
             {d.version && <p>Текущая стоимость · {d.version.price} Stars</p>}
             <label>
               Стоимость в Stars
-              <input
+              <Input
                 type="number"
                 min="1"
                 max="10000"
@@ -103,7 +104,7 @@ export function Finance() {
             </label>
             <label>
               Описание
-              <input
+              <Input
                 minLength={3}
                 maxLength={255}
                 required
@@ -113,16 +114,16 @@ export function Finance() {
             </label>
             <label>
               Условия приобретения
-              <textarea
+              <Textarea
                 minLength={10}
                 required
                 value={terms}
                 onChange={(e) => setTerms(e.target.value)}
               />
             </label>
-            <button type="submit" disabled={op.busy}>
+            <Button type="submit" disabled={op.busy}>
               Создать версию тарифа
-            </button>
+            </Button>
           </form>
           <ConfigForm
             cfg={d.config}
@@ -154,7 +155,7 @@ export function Finance() {
                 <>
                   <label>
                     Ответ или основание
-                    <input
+                    <Input
                       value={reasons[t.id] ?? ""}
                       onChange={(e) => edit({ ...reasons, [t.id]: e.target.value })}
                     />
@@ -163,7 +164,7 @@ export function Finance() {
                     ? ["refund", "reply"]
                     : ["reply"]
                   ).map((action) => (
-                    <button
+                    <Button
                       type="button"
                       disabled={op.busy || (reasons[t.id]?.length ?? 0) < 3}
                       key={action}
@@ -174,7 +175,7 @@ export function Finance() {
                       }
                     >
                       {action === "refund" ? "Подтвердить возврат" : "Ответить участнику"}
-                    </button>
+                    </Button>
                   ))}
                 </>
               ) : (
@@ -198,13 +199,13 @@ export function Finance() {
             {d.config.last_reconciled ? date(d.config.last_reconciled) : "Ещё не выполнялась"}
             {d.config.balance !== null && ` · Баланс ${d.config.balance} Stars`}
           </p>
-          <button
+          <Button
             type="button"
             disabled={op.busy}
             onClick={() => void submit("/reconcile", "POST")}
           >
             Выполнить сверку
-          </button>
+          </Button>
           {d.issues.map((i) => (
             <p key={i.code + i.reference}>
               {i.code} · {i.reference}
@@ -265,40 +266,28 @@ function ConfigForm({
     >
       <h2>Доступность</h2>
       <label>
-        <input
-          type="checkbox"
-          checked={visible}
-          onChange={(e) => change({ available: e.target.checked })}
-        />{" "}
+        <Checkbox checked={visible} onChange={(e) => change({ available: e.target.checked })} />{" "}
         Тариф доступен для покупки
       </label>
       <label>
-        <input
-          type="checkbox"
-          checked={sales}
-          onChange={(e) => change({ sales: e.target.checked })}
-        />{" "}
-        Продажа новых подписок
+        <Checkbox checked={sales} onChange={(e) => change({ sales: e.target.checked })} /> Продажа
+        новых подписок
       </label>
       <label>
-        <input
-          type="checkbox"
-          checked={enforce}
-          onChange={(e) => change({ enforce: e.target.checked })}
-        />{" "}
+        <Checkbox checked={enforce} onChange={(e) => change({ enforce: e.target.checked })} />{" "}
         Применять платные права
       </label>
       <label>
         Начало ограничений
-        <input
+        <Input
           type="datetime-local"
           value={when}
           onChange={(e) => change({ when: e.target.value })}
         />
       </label>
-      <button type="submit" disabled={busy}>
+      <Button type="submit" disabled={busy}>
         Сохранить доступность
-      </button>
+      </Button>
     </form>
   );
 }

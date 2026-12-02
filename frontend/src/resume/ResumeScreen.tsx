@@ -4,11 +4,20 @@ import { fieldErrors } from "../api/private";
 import { useTelegramBack } from "../telegram/useTelegramBack";
 import { useRememberDraft } from "../ui/drafts";
 import { EditorFlow, useEditorSection } from "../ui/EditorFlow";
+import { Button, Input } from "../ui/FormControls";
 import { FieldErrors, type FieldIssue } from "../ui/fieldErrors";
 import { useDraftAutosave } from "../ui/useDraftAutosave";
 import { useDraftGuard } from "../ui/useDraftGuard";
 import { problem, useResumeClient } from "./api";
-import { prepare, type Resume, type ResumeData, statuses } from "./model";
+import {
+  type Action,
+  actionNames,
+  prepare,
+  type Resume,
+  type ResumeData,
+  statusActions,
+  statuses,
+} from "./model";
 import { Photo } from "./Photo";
 import { Preview } from "./Preview";
 import { Sections } from "./Sections";
@@ -156,6 +165,23 @@ export function ResumeScreen({ profile, preview }: { profile: string; preview: b
       setValidation([]);
     }
   }
+  async function statusAction(action: Action) {
+    if (!api || !row || dirty || pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      const updated = await api.action(row, action);
+      setRow(updated);
+      setForm(updated.data);
+      setMessage(statuses[updated.status]);
+    } catch (e) {
+      setError(problem(e));
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  }
   async function photo(file: File | null) {
     if (!api || !row || pending.current) return;
     if (file && file.size > 5 * 1024 * 1024) {
@@ -185,7 +211,7 @@ export function ResumeScreen({ profile, preview }: { profile: string; preview: b
         {error && (
           <p role="alert">
             {error}{" "}
-            <button
+            <Button
               type="button"
               className="button quiet"
               onClick={() => {
@@ -196,7 +222,7 @@ export function ResumeScreen({ profile, preview }: { profile: string; preview: b
               }}
             >
               Обновить
-            </button>
+            </Button>
           </p>
         )}
         {!api ? (
@@ -229,6 +255,7 @@ export function ResumeScreen({ profile, preview }: { profile: string; preview: b
                       "Компетенции",
                       "Прикреплённые кейсы",
                       "Дополнительные сведения",
+                      "Настройки публикации",
                     ]
               }
               summaries={[
@@ -240,6 +267,7 @@ export function ResumeScreen({ profile, preview }: { profile: string; preview: b
                 form.skills.join(" · "),
                 "Портфолио в резюме",
                 form.extra,
+                statuses[row.status],
               ]}
               creating={creating}
               step={step}
@@ -248,18 +276,35 @@ export function ResumeScreen({ profile, preview }: { profile: string; preview: b
               choose={choose}
               save={() => void save()}
             >
-              {step === 5 ? (
+              {step === 9 ? (
+                <section className="record-block">
+                  <p>{statuses[row.status]}</p>
+                  <div className="record-actions">
+                    {statusActions[row.status].map((a) => (
+                      <Button
+                        type="button"
+                        className="button outline"
+                        key={a}
+                        disabled={busy || dirty}
+                        onClick={() => void statusAction(a)}
+                      >
+                        {actionNames[a]}
+                      </Button>
+                    ))}
+                  </div>
+                </section>
+              ) : step === 5 ? (
                 <>
                   <Preview row={{ ...row, data: form }} />
                   {row.status === "draft" && (
-                    <button
+                    <Button
                       type="button"
                       className="button primary"
                       disabled={busy}
                       onClick={() => void save(step, true)}
                     >
                       Опубликовать резюме
-                    </button>
+                    </Button>
                   )}
                 </>
               ) : (
@@ -284,7 +329,7 @@ export function ResumeScreen({ profile, preview }: { profile: string; preview: b
                           <Photo row={row} />
                           <label className="resume-field">
                             {row.has_photo ? "Заменить фотографию" : "Загрузить фотографию"}
-                            <input
+                            <Input
                               type="file"
                               accept="image/jpeg,image/png"
                               onChange={(e) => {
@@ -296,13 +341,13 @@ export function ResumeScreen({ profile, preview }: { profile: string; preview: b
                           </label>
                           <small>JPEG или PNG, до 5 МБ и 16 Мп.</small>
                           {row.has_photo && (
-                            <button
+                            <Button
                               className="button quiet"
                               type="button"
                               onClick={() => photo(null)}
                             >
                               Удалить фотографию
-                            </button>
+                            </Button>
                           )}
                         </>
                       }

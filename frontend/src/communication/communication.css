@@ -137,7 +137,7 @@
   font: inherit;
   color: inherit;
   background: transparent;
-  border: 1px solid var(--cm-line, var(--line));
+  border: 1px solid var(--line);
   border-radius: 12px;
   padding: 10px;
   box-sizing: border-box;
@@ -155,7 +155,7 @@
   min-height: 40px;
   padding: 6px 11px;
   background: transparent;
-  border: 1px solid var(--cm-line, var(--line));
+  border: 1px solid var(--line);
   border-radius: 14px;
   font: inherit;
   color: inherit;
@@ -250,8 +250,8 @@
 .comm-screen .comm-pill,
 .comm-form .comm-pill,
 .comm-compose .comm-send {
-  background: var(--cm-accent, #283e31);
-  color: var(--cm-bg, #fff);
+  background: var(--accent);
+  color: var(--on-accent);
   border-radius: 24px;
   padding: 9px 16px;
 }

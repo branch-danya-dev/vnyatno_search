@@ -10,6 +10,7 @@ import { json, useRead, useSubmit } from "../interaction/model";
 import type { OfferHit } from "../offer/model";
 import { VacancyCard } from "../offer/VacancyCard";
 import { Feedback, Frame } from "../trust/Common";
+import { Button, Checkbox, Input, Select } from "../ui/FormControls";
 
 type Mode = "work" | "hire";
 interface Draft {
@@ -71,7 +72,7 @@ export function SavedControls({
   return (
     <div className="saved-filters">
       <div className="saved-tools">
-        <button
+        <Button
           className="button quiet"
           type="button"
           onClick={() => {
@@ -91,8 +92,8 @@ export function SavedControls({
         >
           <BookmarkPlus size={16} aria-hidden="true" />
           Сохранить фильтры
-        </button>
-        <button
+        </Button>
+        <Button
           className="button quiet"
           type="button"
           aria-expanded={list}
@@ -100,20 +101,20 @@ export function SavedControls({
         >
           <Folders size={16} aria-hidden="true" />
           Мои фильтры
-        </button>
+        </Button>
       </div>
       {list && (
         <div className="saved-options">
           <Feedback error={rows.error} retry={rows.refresh} />
           {rows.data?.map((row) => (
-            <button
+            <Button
               type="button"
               className="button outline"
               key={row.id}
               onClick={() => select(row)}
             >
               {row.name}
-            </button>
+            </Button>
           ))}
           {rows.data?.length === 0 && <p>Сохранённых фильтров пока нет.</p>}
           <Pages page={page} next={rows.data?.length === 30} set={setPage} />
@@ -158,13 +159,13 @@ export function Pages({
 }) {
   return page > 1 || next ? (
     <div className="record-actions">
-      <button type="button" disabled={page === 1} onClick={() => set(page - 1)}>
+      <Button type="button" disabled={page === 1} onClick={() => set(page - 1)}>
         Предыдущая
-      </button>
+      </Button>
       <span>Страница {page}</span>
-      <button type="button" disabled={!next} onClick={() => set(page + 1)}>
+      <Button type="button" disabled={!next} onClick={() => set(page + 1)}>
         Следующая
-      </button>
+      </Button>
     </div>
   ) : null;
 }
@@ -240,7 +241,7 @@ function Editor({
       >
         <label>
           Название поиска
-          <input
+          <Input
             required
             maxLength={100}
             value={draft.name}
@@ -249,7 +250,7 @@ function Editor({
         </label>
         <label>
           Поисковый запрос
-          <input
+          <Input
             maxLength={160}
             value={q}
             onChange={(e) => patch({ filters: { ...draft.filters, q: e.target.value } })}
@@ -257,7 +258,7 @@ function Editor({
         </label>
         <label>
           {draft.mode === "work" ? "Основа подборки · резюме" : "Основа подборки · предложение"}
-          <select
+          <Select
             value={draft.source ?? ""}
             onChange={(e) => patch({ source: e.target.value || null })}
           >
@@ -267,12 +268,12 @@ function Editor({
                 {x.title || "Без названия"}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         {draft.mode === "work" && (
           <label>
             Вид предложения
-            <select
+            <Select
               value={kind || ""}
               onChange={(e) => {
                 const f = { ...draft.filters };
@@ -284,25 +285,20 @@ function Editor({
               <option value="">Все предложения</option>
               <option value="job">Работа</option>
               <option value="project">Проекты</option>
-            </select>
+            </Select>
           </label>
         )}
-        <button type="button" className="button outline" onClick={() => show(true)}>
+        <Button type="button" className="button outline" onClick={() => show(true)}>
           Условия поиска · {Object.keys(rest).length}
-        </button>
+        </Button>
         <label>
-          <input
-            type="checkbox"
-            checked={draft.active}
-            onChange={(e) => patch({ active: e.target.checked })}
-          />{" "}
+          <Checkbox checked={draft.active} onChange={(e) => patch({ active: e.target.checked })} />{" "}
           {draft.mode === "work" ? "Следить за новыми вакансиями" : "Следить за новыми резюме"}
         </label>
         {draft.active && (
           <>
             <label>
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={draft.notify}
                 onChange={(e) => patch({ notify: e.target.checked })}
               />{" "}
@@ -312,13 +308,13 @@ function Editor({
           </>
         )}
         <Feedback error={op.error || r.error} />
-        <button className="button" disabled={op.busy} type="submit">
+        <Button className="button" disabled={op.busy} type="submit">
           Сохранить
-        </button>
+        </Button>
       </form>
       {sid &&
         (remove ? (
-          <button
+          <Button
             type="button"
             onClick={() =>
               void op.run(async () => {
@@ -328,11 +324,11 @@ function Editor({
             }
           >
             Подтвердить удаление
-          </button>
+          </Button>
         ) : (
-          <button type="button" className="button quiet" onClick={() => confirm(true)}>
+          <Button type="button" className="button quiet" onClick={() => confirm(true)}>
             Удалить поиск
-          </button>
+          </Button>
         ))}
       {panel && (
         <FilterPanel

@@ -8,6 +8,7 @@ import type { Resume } from "../resume/model";
 import { Preview } from "../resume/Preview";
 import { useTelegramBack } from "../telegram/useTelegramBack";
 import { ReportMenu } from "../trust/Common";
+import { Button, Checkbox, Input, Textarea } from "../ui/FormControls";
 import {
   type Action,
   actionNames,
@@ -150,13 +151,13 @@ export function Inbox({ team = false }: { team?: boolean }) {
   return (
     <div className="scroll-area">
       <main className="team-public record-workspace">
-        <button type="button" className="button quiet" onClick={back}>
+        <Button type="button" className="button quiet" onClick={back}>
           ← Назад
-        </button>
+        </Button>
         <h1>{team ? "Кандидаты по предложению" : "Отклики и приглашения"}</h1>
         <div className="record-actions">
           {Object.entries(tabs).map(([k, label]) => (
-            <button
+            <Button
               type="button"
               className="button outline"
               key={k}
@@ -164,15 +165,15 @@ export function Inbox({ team = false }: { team?: boolean }) {
               onClick={() => setParams({ bucket: k })}
             >
               {label}
-            </button>
+            </Button>
           ))}
         </div>
         {error ? (
           <p role="alert">
             {error}{" "}
-            <button type="button" onClick={refresh}>
+            <Button type="button" onClick={refresh}>
               Повторить
-            </button>
+            </Button>
           </p>
         ) : !request ? (
           <p>Откройте приложение через Telegram.</p>
@@ -212,7 +213,7 @@ export function Inbox({ team = false }: { team?: boolean }) {
                     r.actions
                       .filter((a) => a === "review" || a === "accept")
                       .map((a) => (
-                        <button
+                        <Button
                           className="button outline"
                           type="button"
                           disabled={send.busy}
@@ -230,21 +231,21 @@ export function Inbox({ team = false }: { team?: boolean }) {
                           }
                         >
                           {actionLabel(a, r)}
-                        </button>
+                        </Button>
                       ))}
                 </div>
               </article>
             ))}
             <div className="record-actions">
               {page > 1 && (
-                <button type="button" onClick={() => setParams({ bucket, page: String(page - 1) })}>
+                <Button type="button" onClick={() => setParams({ bucket, page: String(page - 1) })}>
                   Предыдущая
-                </button>
+                </Button>
               )}
               {page * data.size < data.total && (
-                <button type="button" onClick={() => setParams({ bucket, page: String(page + 1) })}>
+                <Button type="button" onClick={() => setParams({ bucket, page: String(page + 1) })}>
                   Следующая
-                </button>
+                </Button>
               )}
             </div>
           </>
@@ -252,9 +253,9 @@ export function Inbox({ team = false }: { team?: boolean }) {
         {send.error && (
           <p role="alert">
             {send.error}{" "}
-            <button type="button" onClick={refresh}>
+            <Button type="button" onClick={refresh}>
               Обновить
-            </button>
+            </Button>
           </p>
         )}
       </main>
@@ -285,9 +286,9 @@ export function Interaction() {
   return (
     <div className="scroll-area">
       <main className="team-public record-workspace">
-        <button className="button quiet" type="button" onClick={back}>
+        <Button className="button quiet" type="button" onClick={back}>
           ← Назад
-        </button>
+        </Button>
         {r ? (
           <>
             {state?.existing && (
@@ -302,9 +303,9 @@ export function Interaction() {
         ) : error ? (
           <p role="alert">
             {error}{" "}
-            <button type="button" onClick={refresh}>
+            <Button type="button" onClick={refresh}>
               Повторить
-            </button>
+            </Button>
           </p>
         ) : (
           <p role="status">
@@ -364,14 +365,14 @@ function DetailBody({ r, refresh }: { r: Detail; refresh: () => void }) {
       ) : null}
       {r.side === "employer" && (
         <section>
-          <button
+          <Button
             className="button outline"
             type="button"
             aria-expanded={showPortfolio}
             onClick={() => showWorks(!showPortfolio)}
           >
             Портфолио кандидата
-          </button>
+          </Button>
           {showPortfolio && (
             <Collection mode="hire" path={`/api/v1/interactions/${r.id}/portfolio`} />
           )}
@@ -390,8 +391,7 @@ function DetailBody({ r, refresh }: { r: Detail; refresh: () => void }) {
                 <Preview row={own.data} />
               </details>
               <label>
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={consent}
                   onChange={(e) => agree(e.target.checked ? (own.data?.revision ?? null) : null)}
                 />{" "}
@@ -406,12 +406,12 @@ function DetailBody({ r, refresh }: { r: Detail; refresh: () => void }) {
       {(r.actions.includes("decline") || r.actions.includes("close")) && (
         <label className="record-field">
           Комментарий при отказе или закрытии (по желанию)
-          <textarea value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} />
+          <Textarea value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} />
         </label>
       )}
       <div className="record-actions">
         {r.actions.map((a) => (
-          <button
+          <Button
             type="button"
             className="button outline"
             key={a}
@@ -425,7 +425,7 @@ function DetailBody({ r, refresh }: { r: Detail; refresh: () => void }) {
             }
           >
             {actionLabel(a, r)}
-          </button>
+          </Button>
         ))}
       </div>
       {r.status === "discussion" && (
@@ -454,7 +454,7 @@ function DetailBody({ r, refresh }: { r: Detail; refresh: () => void }) {
           >
             <label className="record-field">
               Ваш Telegram username
-              <input
+              <Input
                 value={username}
                 required
                 pattern="@?[A-Za-z][A-Za-z0-9_]{3,30}[A-Za-z0-9]"
@@ -463,28 +463,28 @@ function DetailBody({ r, refresh }: { r: Detail; refresh: () => void }) {
               />
             </label>
             <p>Контакт увидит только вторая сторона этого обсуждения.</p>
-            <button className="button outline" type="submit" disabled={send.busy}>
+            <Button className="button outline" type="submit" disabled={send.busy}>
               Передать мой контакт
-            </button>
+            </Button>
           </form>
           {r.contacts.some((c) => c.side === r.side) && (
-            <button
+            <Button
               type="button"
               className="button quiet"
               disabled={send.busy}
               onClick={() => update("/contact", "PUT", { username: null })}
             >
               Отозвать контакт
-            </button>
+            </Button>
           )}
         </section>
       )}
       {send.error && (
         <p role="alert">
           {send.error}{" "}
-          <button type="button" onClick={refresh}>
+          <Button type="button" onClick={refresh}>
             Обновить
-          </button>
+          </Button>
         </p>
       )}
       <section className="record-block">

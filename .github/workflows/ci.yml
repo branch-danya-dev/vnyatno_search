@@ -25,6 +25,7 @@ jobs:
       - run: npm run build
       - name: Install Chromium for the screen-card review
         run: npx --no-install playwright install chromium
+      - run: node tests/ui-fix/verify.mjs
       - run: node tests/screen-review/verify.mjs
       - uses: actions/upload-artifact@v7.0.2
         with:

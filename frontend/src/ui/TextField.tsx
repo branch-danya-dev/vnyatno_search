@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { Input, Textarea } from "./FormControls";
 import { type FieldPath, useFieldError } from "./fieldErrors";
 export function TextField({
   label,
@@ -36,9 +37,9 @@ export function TextField({
     <label htmlFor={id} className="record-field">
       <span id={`${id}-label`}>{label}</span>
       {long ? (
-        <textarea {...props} rows={3} onChange={(e) => set(e.target.value)} />
+        <Textarea {...props} rows={3} onChange={(e) => set(e.target.value)} />
       ) : (
-        <input {...props} type={type} onChange={(e) => set(e.target.value)} />
+        <Input {...props} type={type} onChange={(e) => set(e.target.value)} />
       )}
       {error ? (
         <small id={`${id}-error`} className="field-error">

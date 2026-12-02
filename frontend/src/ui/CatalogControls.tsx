@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Button, Input } from "./FormControls";
 import { Icon } from "./Icon";
 
 export function SearchInput({
@@ -17,7 +18,7 @@ export function SearchInput({
   return (
     <label className="search-field">
       <Icon name="search" />
-      <input
+      <Input
         type="search"
         maxLength={maxLength}
         aria-label={label}
@@ -48,7 +49,7 @@ export function SearchBar({
   return (
     <div className="search-row">
       <SearchInput {...{ label, placeholder, value, change }} />
-      <button
+      <Button
         className="filter"
         type="button"
         aria-label="Расширенные фильтры"
@@ -58,7 +59,7 @@ export function SearchBar({
         onClick={open}
       >
         <Icon name="filter" />
-      </button>
+      </Button>
     </div>
   );
 }
@@ -72,8 +73,8 @@ export function FilterChip({
   children: ReactNode;
 }) {
   return (
-    <button type="button" className="button filter-tab" aria-pressed={active} onClick={choose}>
+    <Button type="button" className="button filter-tab" aria-pressed={active} onClick={choose}>
       <span>{children}</span>
-    </button>
+    </Button>
   );
 }

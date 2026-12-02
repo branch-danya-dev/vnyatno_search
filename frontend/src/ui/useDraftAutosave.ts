@@ -6,7 +6,21 @@ export function useDraftAutosave(form: object | null, enabled: boolean, commit: 
   const persist = useEffectEvent(commit);
   useEffect(() => {
     if (!enabled || !form) return;
-    const timeout = setTimeout(persist, 2500);
-    return () => clearTimeout(timeout);
+    let saved = false;
+    const flush = () => {
+      if (!saved) {
+        saved = true;
+        persist();
+      }
+    };
+    const timeout = setTimeout(flush, 2500);
+    const hide = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+    document.addEventListener("visibilitychange", hide);
+    return () => {
+      clearTimeout(timeout);
+      document.removeEventListener("visibilitychange", hide);
+    };
   }, [form, enabled]);
 }

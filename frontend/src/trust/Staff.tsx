@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { useAccount } from "../api/session";
 import { FinanceLink } from "../billing/Links";
 import { json, useRead } from "../interaction/model";
+import { Button, Input, Select, Textarea } from "../ui/FormControls";
 import { Feedback, Frame, LimitCard, Paging, Summary, Write } from "./Common";
 import {
   api,
@@ -55,7 +56,7 @@ export function Staff() {
       {read.data && <Link to="/trust/staff/sources">Источники вакансий</Link>}
       <fieldset className="filter-tabs" aria-label="Раздел модерации">
         {(Object.keys(tabs) as (keyof typeof tabs)[]).map((k) => (
-          <button
+          <Button
             type="button"
             className="button filter-tab"
             key={k}
@@ -68,14 +69,14 @@ export function Staff() {
             }}
           >
             {tabs[k]}
-          </button>
+          </Button>
         ))}
       </fieldset>
       {tab !== "limits" && tab !== "audit" && (
         <>
           <label>
             Номер или код категории
-            <input
+            <Input
               type="search"
               maxLength={80}
               value={q}
@@ -87,7 +88,7 @@ export function Staff() {
           </label>
           <label>
             Статус обращения
-            <select
+            <Select
               aria-label="Статус обращения"
               value={status}
               onChange={(e) => {
@@ -101,7 +102,7 @@ export function Staff() {
                   {title(s)}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         </>
       )}
@@ -192,7 +193,7 @@ function Actions({ row, refresh }: { row?: Detail; refresh: () => void }) {
     <>
       <label>
         Основание решения
-        <textarea
+        <Textarea
           aria-label="Основание решения"
           required
           minLength={3}
@@ -223,18 +224,18 @@ function Actions({ row, refresh }: { row?: Detail; refresh: () => void }) {
         >
           <label>
             Решение
-            <select aria-label="Решение" value={chosen} onChange={(e) => set(e.target.value)}>
+            <Select aria-label="Решение" value={chosen} onChange={(e) => set(e.target.value)}>
               {available.map((k) => (
                 <option value={k} key={k}>
                   {title(k)}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           {chosen === "verified" && (
             <label>
               Объём подтверждения
-              <select
+              <Select
                 aria-label="Объём подтверждения"
                 value={scope}
                 onChange={(e) => confirm(e.target.value)}
@@ -248,7 +249,7 @@ function Actions({ row, refresh }: { row?: Detail; refresh: () => void }) {
                     {title(k)}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           )}
         </Write>
@@ -271,7 +272,7 @@ function Actions({ row, refresh }: { row?: Detail; refresh: () => void }) {
         >
           <label>
             Мера
-            <select
+            <Select
               aria-label="Мера"
               value={row.target_kind === "external" ? "hide" : kind}
               onChange={(e) => measure(e.target.value)}
@@ -292,11 +293,11 @@ function Actions({ row, refresh }: { row?: Detail; refresh: () => void }) {
                   {title(k)}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <label>
             Действует до
-            <input
+            <Input
               aria-label="Действует до"
               type="datetime-local"
               value={end}
@@ -422,7 +423,7 @@ function RequestView({ rid, staff }: { rid: string; staff: boolean }) {
             >
               <label>
                 Уточнение
-                <textarea
+                <Textarea
                   aria-label="Уточнение"
                   minLength={3}
                   maxLength={2000}

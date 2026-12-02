@@ -16,6 +16,7 @@ import { TeamRecord } from "../team/TeamRecord";
 import { NewTeam, TeamWorkspace } from "../team/TeamWorkspace";
 import { useTelegramBack } from "../telegram/useTelegramBack";
 import { AboutDialog } from "./AboutDialog";
+import { Button } from "./FormControls";
 import { Icon } from "./Icon";
 import { ModeSwitch } from "./ModeSwitch";
 
@@ -133,13 +134,13 @@ export function Shell({
           <aside className="left-rail">
             <div className="rail-inner">
               <SectionNav badge={badge} mode={mode} layout="side" />
-              <button
+              <Button
                 type="button"
                 className="button quiet about-link"
                 onClick={(event) => openDialog("О приложении", event.currentTarget)}
               >
                 Как это работает
-              </button>
+              </Button>
             </div>
           </aside>
           <main

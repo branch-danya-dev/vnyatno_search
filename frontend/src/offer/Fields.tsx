@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { Checkbox, Select } from "../ui/FormControls";
 import type { FieldPath } from "../ui/fieldErrors";
 import { TextField } from "../ui/TextField";
 
@@ -48,7 +49,7 @@ export function Choice<K extends string>({
   return (
     <label className="record-field" htmlFor={id}>
       <span id={`${id}-label`}>{label}</span>
-      <select
+      <Select
         aria-labelledby={`${id}-label`}
         id={id}
         value={value ?? ""}
@@ -60,7 +61,7 @@ export function Choice<K extends string>({
             {name}
           </option>
         ))}
-      </select>
+      </Select>
     </label>
   );
 }
@@ -75,7 +76,7 @@ export function Check({
 }) {
   return (
     <label className="resume-check">
-      <input type="checkbox" checked={value} onChange={(e) => set(e.target.checked)} /> {label}
+      <Checkbox checked={value} onChange={(e) => set(e.target.checked)} /> {label}
     </label>
   );
 }

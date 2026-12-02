@@ -47,12 +47,12 @@
   background: var(--surface);
   min-width: 0;
 }
-.pg-card h2 {
+.pg-card > h2 {
   font-size: 0.875rem;
   color: var(--muted);
   font-weight: 500;
 }
-.pg-card h3 {
+.pg-card > h3 {
   font-size: 1.6rem;
   letter-spacing: -0.045em;
   font-weight: 430;
@@ -62,4 +62,8 @@
 }
 .pg-content > .scroll-area {
   overflow: visible;
+}
+
+.pg-grid[data-list="true"] {
+  grid-template-columns: 1fr;
 }

@@ -9,6 +9,7 @@ import { ResumeScreen } from "../../src/resume/ResumeScreen";
 import { BottomSheet } from "../../src/ui/BottomSheet";
 import { SegmentedControl, Switch } from "../../src/ui/Controls";
 import { DraftStore } from "../../src/ui/drafts";
+import { Input, RadioGroup } from "../../src/ui/FormControls";
 import { ModeSwitch } from "../../src/ui/ModeSwitch";
 import { TextField } from "../../src/ui/TextField";
 import { loginFixture } from "../loginFixture";
@@ -50,6 +51,7 @@ function Frame() {
   );
 }
 function Home() {
+  const [list, setList] = useState(false);
   const nav = useNavigate(),
     [mode, setMode] = useState<"work" | "hire">("work"),
     [note, setNote] = useState(""),
@@ -59,7 +61,7 @@ function Home() {
     <>
       <h1>Проверка интерфейса</h1>
       <p>Демонстрационные записи можно менять. Прогресс хранится во вкладке.</p>
-      <div className="pg-grid">
+      <div className="pg-grid" data-list={list}>
         <section className="pg-card">
           <h2>Резюме</h2>
           <p>Ирина Серова</p>
@@ -110,6 +112,16 @@ function Home() {
       </section>
       <section className="pg-card">
         <h2>Элементы формы</h2>
+        <RadioGroup label="Представление">
+          <label>
+            <Input type="radio" name="display" checked={!list} onChange={() => setList(false)} />
+            Карточки
+          </label>
+          <label>
+            <Input type="radio" name="display" checked={list} onChange={() => setList(true)} />
+            Список
+          </label>
+        </RadioGroup>
         <TextField label="Профессиональное описание" long limit={80} set={setNote} value={note} />
         <Switch label="Уведомления" checked={enabled} change={toggle} />
         <button type="button" className="button outline" onClick={() => show(true)}>

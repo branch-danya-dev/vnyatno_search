@@ -14,9 +14,18 @@ import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useSubmit } from "../interaction/model";
 import { useResumeClient } from "../resume/api";
-import { type Action, formats, type ResumeData, type Summary, statuses } from "../resume/model";
+import {
+  type Action,
+  statusActions as allowed,
+  formats,
+  actionNames as names,
+  type ResumeData,
+  type Summary,
+  statuses,
+} from "../resume/model";
 import { Photo } from "../resume/Photo";
 import { BottomSheet } from "../ui/BottomSheet";
+import { Button } from "../ui/FormControls";
 import { Pager, SwipeCard } from "./CollectionControls";
 export type ProfileResume = Summary & {
   attached: number;
@@ -38,18 +47,6 @@ export type ProfileResume = Summary & {
   >;
 };
 export type Overview = { resumes: ProfileResume[]; case_ids: string[]; additional: boolean };
-const names = {
-  publish: "Опубликовать",
-  unpublish: "Снять с публикации",
-  archive: "В архив",
-  restore: "Восстановить",
-  duplicate: "Дублировать",
-};
-const allowed: Record<Summary["status"], Action[]> = {
-  draft: ["publish", "archive"],
-  published: ["unpublish", "archive"],
-  archived: ["restore"],
-};
 const moneySymbols: Record<string, string> = { RUB: "₽", USD: "$", EUR: "€" };
 export function ResumeCollection({
   data,
@@ -140,19 +137,19 @@ export function ResumeCollection({
       {list && rows.length > 1 ? (
         <section className="pc-list pc-view" aria-label="Список резюме">
           {rows.map((r, i) => (
-            <button type="button" className="pc-list-row" key={r.id} onClick={() => choose(i)}>
+            <Button type="button" className="pc-list-row" key={r.id} onClick={() => choose(i)}>
               <FileText />
               <span>
                 <strong>{r.position || "Резюме без названия"}</strong>
                 <small>{statuses[r.status]}</small>
               </span>
               <ArrowRight />
-            </button>
+            </Button>
           ))}
-          <button type="button" className="pc-list-row" onClick={() => choose(rows.length)}>
+          <Button type="button" className="pc-list-row" onClick={() => choose(rows.length)}>
             <Plus />
             Ещё одно резюме
-          </button>
+          </Button>
         </section>
       ) : (
         <>
@@ -203,14 +200,14 @@ export function ResumeCollection({
                   </Link>
                   <div className="pc-actions">
                     <small>Обновлено {new Date(row.updated_at).toLocaleDateString("ru-RU")}</small>
-                    <button
+                    <Button
                       type="button"
                       className="pc-icon"
                       aria-label="Управление резюме"
                       onClick={() => setMenu(true)}
                     >
                       <MoreHorizontal />
-                    </button>
+                    </Button>
                     {row.status !== "archived" && (
                       <Link
                         className="pc-icon"
@@ -259,13 +256,13 @@ export function ResumeCollection({
                 <div className="pc-add-foot">
                   {!rows.length || data.additional ? (
                     <>
-                      <button type="button" className="pc-pill" disabled={op.busy} onClick={create}>
+                      <Button type="button" className="pc-pill" disabled={op.busy} onClick={create}>
                         Создать резюме
-                      </button>
+                      </Button>
                       {!!rows.length && (
-                        <button type="button" className="pc-text-btn" onClick={() => setCopy(true)}>
+                        <Button type="button" className="pc-text-btn" onClick={() => setCopy(true)}>
                           Создать на основе другого
-                        </button>
+                        </Button>
                       )}
                     </>
                   ) : (
@@ -283,10 +280,10 @@ export function ResumeCollection({
           {!!rows.length && (
             <Pager total={rows.length + 1} index={index} move={(step) => choose(index + step)}>
               {!newCard && (
-                <button type="button" className="pc-text-btn" onClick={() => choose(rows.length)}>
+                <Button type="button" className="pc-text-btn" onClick={() => choose(rows.length)}>
                   <Plus />
                   Ещё резюме
-                </button>
+                </Button>
               )}
             </Pager>
           )}
@@ -297,11 +294,11 @@ export function ResumeCollection({
           <div className="pc-menu">
             <Link to={"/profile/resumes/" + row.id + "/portfolio"}>Работы в резюме</Link>
             {allowed[row.status].map((a) => (
-              <button type="button" key={a} disabled={op.busy} onClick={() => action(row, a)}>
+              <Button type="button" key={a} disabled={op.busy} onClick={() => action(row, a)}>
                 {names[a]}
-              </button>
+              </Button>
             ))}
-            <button
+            <Button
               type="button"
               disabled={op.busy}
               onClick={() => {
@@ -313,10 +310,10 @@ export function ResumeCollection({
               }}
             >
               Дублировать
-            </button>
-            <button type="button" disabled={op.busy} onClick={() => action(row, "delete")}>
+            </Button>
+            <Button type="button" disabled={op.busy} onClick={() => action(row, "delete")}>
               Удалить
-            </button>
+            </Button>
             {op.error && <p role="alert">{op.error}</p>}
           </div>
         </BottomSheet>
@@ -325,7 +322,7 @@ export function ResumeCollection({
         <BottomSheet title="Выберите исходное резюме" close={() => setCopy(false)}>
           <div className="pc-menu">
             {rows.map((r) => (
-              <button
+              <Button
                 type="button"
                 disabled={op.busy}
                 key={r.id}
@@ -333,7 +330,7 @@ export function ResumeCollection({
               >
                 <Copy />
                 {r.position || "Резюме без названия"}
-              </button>
+              </Button>
             ))}
             {op.error && <p role="alert">{op.error}</p>}
           </div>

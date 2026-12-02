@@ -15,6 +15,7 @@ import { type Counts, useRead } from "../interaction/model";
 import { useTelegramBack } from "../telegram/useTelegramBack";
 import { BottomSheet } from "../ui/BottomSheet";
 import { EmptyState } from "../ui/EmptyState";
+import { Button } from "../ui/FormControls";
 import { AccountSettings } from "./AccountSettings";
 import { AddCase, CaseLibrary } from "./CaseLibrary";
 import { type Overview, ResumeCollection } from "./ResumeCollection";
@@ -179,31 +180,31 @@ function Workspace({ owner, name, title }: { owner: string; name: string; title:
             {!!counts.data?.unread && <span className="pc-count">{counts.data.unread}</span>}
           </Link>
           {data && data.resumes.length > 1 && (
-            <button
+            <Button
               type="button"
               className="pc-icon"
               aria-label={pos.resumeList ? "Карточки резюме" : "Список резюме"}
               onClick={() => update({ resumeList: !pos.resumeList })}
             >
               {pos.resumeList ? <GalleryHorizontalEnd /> : <List />}
-            </button>
+            </Button>
           )}
-          <button
+          <Button
             type="button"
             className="pc-icon"
             aria-label="Настройки аккаунта"
             onClick={() => setSettings(true)}
           >
             <Settings2 />
-          </button>
+          </Button>
         </header>
         <ResumeReturn />
         {error && (
           <p role="alert">
             {name} · {error}{" "}
-            <button type="button" onClick={() => setTick((n) => n + 1)}>
+            <Button type="button" onClick={() => setTick((n) => n + 1)}>
               Повторить
-            </button>
+            </Button>
           </p>
         )}
         {data ? (
@@ -219,46 +220,46 @@ function Workspace({ owner, name, title }: { owner: string; name: string; title:
         ) : (
           !error && <p role="status">{name} · Загрузка профиля…</p>
         )}
-        <button type="button" className="pc-library-link" onClick={() => section(true)}>
+        <Button type="button" className="pc-library-link" onClick={() => section(true)}>
           <Layers2 />
           <span>Кейсы</span>
           <small>{data ? ids.length : ""}</small>
           <span className="pc-icon">
             <ArrowRight />
           </span>
-        </button>
+        </Button>
       </div>
       <div className="pc-pane pc-library" inert={!cases} aria-hidden={!cases}>
         <header className="pc-bar">
-          <button
+          <Button
             type="button"
             className="pc-icon"
             aria-label="Назад в профиль"
             onClick={() => section(false)}
           >
             <ArrowLeft />
-          </button>
+          </Button>
           <h1 tabIndex={-1} ref={casesTitle}>
             Кейсы {data && <small>{ids.length}</small>}
           </h1>
           {ids.length > 0 && (
-            <button
+            <Button
               type="button"
               className="pc-icon"
               aria-label={pos.caseList ? "Карточки кейсов" : "Список кейсов"}
               onClick={() => update({ caseList: !pos.caseList })}
             >
               {pos.caseList ? <GalleryHorizontalEnd /> : <List />}
-            </button>
+            </Button>
           )}
           <AddCase select={(work) => update({ work })} />
         </header>
         {error && (
           <p role="alert">
             {error}{" "}
-            <button type="button" onClick={() => setTick((n) => n + 1)}>
+            <Button type="button" onClick={() => setTick((n) => n + 1)}>
               Повторить
-            </button>
+            </Button>
           </p>
         )}
         <CaseLibrary
