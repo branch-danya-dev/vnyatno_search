@@ -73,9 +73,7 @@ def detail(conn, owner, cid, private):
         else ""
     )
     row = conn.execute(
-        "SELECT "
-        + progress
-        + "id,revision,status,data,published_at,updated_at,owner_id=%s AS own "
+        "SELECT " + progress + "id,revision,status,data,published_at,updated_at,owner_id=%s AS own "
         "FROM portfolio_cases WHERE id=%s AND "
         + ("owner_id=%s" if private else "id IN (SELECT id FROM trust_public_cases)"),
         (owner, cid, owner) if private else (owner, cid),
