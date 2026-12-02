@@ -10,6 +10,7 @@ import { ResumeScreen } from "../../src/resume/ResumeScreen";
 import { BottomSheet } from "../../src/ui/BottomSheet";
 import { SegmentedControl, Switch } from "../../src/ui/Controls";
 import { DraftStore } from "../../src/ui/drafts";
+import { FileUpload } from "../../src/ui/FileUpload";
 import { Input, RadioGroup } from "../../src/ui/FormControls";
 import { ModeSwitch } from "../../src/ui/ModeSwitch";
 import { TextField } from "../../src/ui/TextField";
@@ -122,6 +123,15 @@ function Home() {
           </label>
         </RadioGroup>
         <TextField label="Профессиональное описание" long limit={80} set={setNote} value={note} />
+        <FileUpload
+          label="Проверить изображение"
+          accept="image/jpeg,image/png"
+          upload={async (file) => {
+            const bitmap = await createImageBitmap(file);
+            bitmap.close();
+            return true;
+          }}
+        />
         <Switch label="Уведомления" checked={enabled} change={toggle} />
         <button type="button" className="button outline" onClick={() => show(true)}>
           Открыть панель

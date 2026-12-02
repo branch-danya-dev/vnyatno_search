@@ -80,8 +80,14 @@ export function SwipeCard({
         }
         finish();
       }}
-      onPointerCancelCapture={finish}
-      onLostPointerCapture={finish}
+      onPointerCancelCapture={(e) => {
+        if (pointer.current?.id === e.pointerId) finish();
+      }}
+      onLostPointerCapture={(e) => {
+        // A touch starts with implicit capture on the child under the finger.
+        // Its loss bubbles here when the carousel takes over the same pointer.
+        if (e.target === e.currentTarget && pointer.current?.id === e.pointerId) finish();
+      }}
       onClickCapture={(e) => {
         if (e.detail && suppress.current) {
           e.preventDefault();

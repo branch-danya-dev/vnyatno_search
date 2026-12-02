@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir, rename, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { chromium, webkit, expect } from "@playwright/test";
+import { chromium, expect, webkit } from "@playwright/test";
 
 const origin = process.env.REVIEW_ORIGIN || "http://127.0.0.1:8091";
 const out = resolve("test-results/ui-fix-02");
@@ -95,12 +95,18 @@ async function profile(p, ctx, theme) {
   await expect(active.locator("h2")).toHaveText(old);
   await btn(p, "Ещё резюме").click();
   await expect(active.getByText("Ещё одно резюме", { exact: true })).toBeVisible();
-  const inset = await active.evaluate((el) => {
-    const pane = el.closest(".pc-workspace").getBoundingClientRect(),
-      r = el.getBoundingClientRect();
-    return [r.left - pane.left, pane.right - r.right];
-  });
-  assert.ok(Math.abs(inset[0] - inset[1]) <= 1, JSON.stringify(inset));
+  const insets = () =>
+    active.evaluate((el) => {
+      const pane = el.closest(".pc-workspace").getBoundingClientRect(),
+        r = el.getBoundingClientRect();
+      return [r.left - pane.left, pane.right - r.right];
+    });
+  await expect
+    .poll(async () => {
+      const [left, right] = await insets();
+      return Math.abs(left - right);
+    })
+    .toBeLessThanOrEqual(1);
   await shot(p, theme + "-additional-resume");
   await p.getByRole("button", { name: /^Кейсы/ }).click();
   const cases = p.getByRole("region", { name: "Карточки кейсов" });
