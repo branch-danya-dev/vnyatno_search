@@ -238,6 +238,7 @@ export function TeamEditor({ initial }: { initial: Team }) {
             />
             <FileUpload
               label={team.has_logo ? "Заменить логотип" : "Загрузить логотип"}
+              hasFile={team.has_logo}
               accept="image/jpeg,image/png"
               upload={logo}
             />

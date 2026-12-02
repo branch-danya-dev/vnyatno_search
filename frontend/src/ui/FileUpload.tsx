@@ -6,13 +6,16 @@ export function FileUpload({
   label,
   accept,
   upload,
+  hasFile = true,
 }: {
   label: string;
   accept: string;
   upload: (file: File) => Promise<boolean>;
+  hasFile?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
-  const [state, setState] = useState<"idle" | "busy" | "done" | "error">("idle");
+  const [attempt, setState] = useState<"idle" | "busy" | "done" | "error">("idle");
+  const state = attempt === "done" && !hasFile ? "idle" : attempt;
   const hint = useId();
   const Icon = state === "busy" ? LoaderCircle : state === "done" ? Check : Upload;
   return (

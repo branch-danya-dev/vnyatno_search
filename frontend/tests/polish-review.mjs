@@ -148,6 +148,7 @@ async function profilePrimary(p, theme) {
   await btn(p, "Создать резюме").click();
   const next = btn(p, "Далее");
   await p.getByLabel("Имя", { exact: true }).fill("Семён");
+  const draftId = new URL(p.url()).pathname.split("/").at(-2);
   await p.getByLabel("Фамилия", { exact: true }).fill("Речной");
   await p.getByLabel("Желаемая должность", { exact: true }).fill("Аналитик процессов");
   await next.scrollIntoViewIfNeeded();
@@ -177,6 +178,13 @@ async function profilePrimary(p, theme) {
   await shot(p, theme + "-profile-primary");
   await next.click();
   await expect(p.getByRole("heading", { name: "Опыт и навыки" })).toBeVisible();
+  await p.getByRole("link", { name: "← Мои резюме" }).click();
+  const draft = p.locator(".pc-home .pc-slide:not([inert]) [data-profile-resume]");
+  await expect(draft).toHaveAttribute("data-profile-resume", draftId);
+  await draft.getByRole("button", { name: "Управление резюме" }).click();
+  p.once("dialog", (dialog) => dialog.accept());
+  await btn(p, "Удалить").click();
+  await expect(draft).not.toHaveAttribute("data-profile-resume", draftId);
 }
 try {
   for (const theme of ["light", "dark"]) {
@@ -264,7 +272,10 @@ try {
       ),
     });
     await expect(p.locator(".file-upload")).toHaveAttribute("data-state", "done");
+    await p.locator(".file-upload-trigger").scrollIntoViewIfNeeded();
     await shot(p, theme + "-upload");
+    await btn(p, "Удалить фотографию").click();
+    await expect(p.locator(".file-upload")).toHaveAttribute("data-state", "idle");
     await profilePrimary(p, theme);
     await ctx.close();
     await rename(await p.video().path(), resolve(out, theme + "-gestures.webm"));
@@ -290,9 +301,11 @@ try {
     await start(p, 1, "dark");
     const card = p.locator('.pc-home .pc-slide[aria-hidden="false"]');
     await expect(card.locator("h2")).toBeVisible();
-    const old = await card.locator("h2").innerText();
+    const resume = card.locator("[data-profile-resume]");
+    const old = await resume.getAttribute("data-profile-resume");
+    assert.ok(old);
     await btn(p, "Следующая карточка").click();
-    await expect(card.locator("h2")).not.toHaveText(old);
+    await expect(resume).not.toHaveAttribute("data-profile-resume", old);
     assert.ok(
       (await card.evaluate((el) => getComputedStyle(el).transitionDuration))
         .split(",")

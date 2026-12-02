@@ -29,7 +29,7 @@ jobs:
           npx --no-install playwright install --with-deps chromium webkit
           node tests/polish-review.mjs
       - name: Assemble component screenshots
-        run: docker compose run --rm --no-deps -T -v "$PWD/frontend/test-results/ui-fix-02:/evidence" seed python /review/contact_sheet.py
+        run: docker compose run --rm --no-deps -T --user "$(id -u):$(id -g)" -v "$PWD/frontend/test-results/ui-fix-02:/evidence" seed python /review/contact_sheet.py
       - if: failure()
         run: docker compose logs --tail 65 seed backend review-host frontend
       - if: always()

@@ -619,6 +619,7 @@ function CaseEditor({ cid }: { cid: string }) {
                           <h2>Материалы</h2>
                           <FileUpload
                             label="Загрузить материал"
+                            hasFile={row.assets.length > 0}
                             accept="image/jpeg,image/png,video/mp4"
                             upload={upload}
                           />

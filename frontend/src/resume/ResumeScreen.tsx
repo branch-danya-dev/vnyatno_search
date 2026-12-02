@@ -332,6 +332,7 @@ export function ResumeScreen({ profile, preview }: { profile: string; preview: b
                           <Photo row={row} />
                           <FileUpload
                             label={row.has_photo ? "Заменить фотографию" : "Загрузить фотографию"}
+                            hasFile={row.has_photo}
                             accept="image/jpeg,image/png"
                             upload={photo}
                           />
