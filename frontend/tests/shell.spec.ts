@@ -110,11 +110,11 @@ test("Telegram SDK theme, safe area, stable viewport and authentication retry", 
   await page.getByRole("button", { name: "Повторить" }).click();
   const activeMode = page.getByRole("button", { name: "Ищу работу", pressed: true });
   const activeTab = page.getByRole("navigation").locator('a[aria-current="page"]');
-  await expect(page.locator(".app")).toHaveCSS("background-color", "rgb(17, 17, 17)");
-  await expect(activeMode).toHaveCSS("color", "rgb(17, 17, 17)");
-  await expect(activeTab).toHaveCSS("color", "rgb(245, 245, 245)");
-  await expect(page.locator("body")).toHaveAttribute("data-header", "#111111");
-  await expect(page.locator("body")).toHaveAttribute("data-bottom", "#111111");
+  await expect(page.locator(".app")).toHaveCSS("background-color", "rgb(20, 22, 23)");
+  await expect(activeMode).toHaveCSS("color", "rgb(242, 243, 239)");
+  await expect(activeTab).toHaveCSS("color", "rgb(242, 243, 239)");
+  await expect(page.locator("body")).toHaveAttribute("data-header", "#141617");
+  await expect(page.locator("body")).toHaveAttribute("data-bottom", "#141617");
   await expect(page.locator(".app")).toHaveCSS("height", "700px");
   await expect(page.locator(".app")).toHaveCSS("padding-top", "20px");
   await page.evaluate(() => {
@@ -123,12 +123,12 @@ test("Telegram SDK theme, safe area, stable viewport and authentication retry", 
     window.dispatchEvent(new Event("themeChanged"));
   });
   await expect(page.locator("html")).toHaveAttribute("data-telegram-theme", "light");
-  await expect(page.locator(".app")).toHaveCSS("background-color", "rgb(247, 247, 245)");
-  await expect(activeMode).toHaveCSS("color", "rgb(255, 255, 255)");
-  await expect(activeTab).toHaveCSS("color", "rgb(17, 17, 17)");
-  await expect(page.locator("body")).toHaveAttribute("data-header", "#f7f7f5");
-  await expect(page.locator("body")).toHaveAttribute("data-background", "#f7f7f5");
-  await expect(page.locator("body")).toHaveAttribute("data-bottom", "#f7f7f5");
+  await expect(page.locator(".app")).toHaveCSS("background-color", "rgb(238, 240, 237)");
+  await expect(activeMode).toHaveCSS("color", "rgb(32, 42, 37)");
+  await expect(activeTab).toHaveCSS("color", "rgb(32, 42, 37)");
+  await expect(page.locator("body")).toHaveAttribute("data-header", "#eef0ed");
+  await expect(page.locator("body")).toHaveAttribute("data-background", "#eef0ed");
+  await expect(page.locator("body")).toHaveAttribute("data-bottom", "#eef0ed");
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect.poll(() => requests).toBe(2);
 });
@@ -143,7 +143,7 @@ test("ordinary browser follows system theme and keeps navigation available at 32
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Сохранённое");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   await expect(page.getByRole("navigation")).toBeInViewport();
-  await expect(page.locator(".app")).toHaveCSS("background-color", "rgb(17, 17, 17)");
+  await expect(page.locator(".app")).toHaveCSS("background-color", "rgb(20, 22, 23)");
   await page.emulateMedia({ colorScheme: "light" });
-  await expect(page.locator(".app")).toHaveCSS("background-color", "rgb(247, 247, 245)");
+  await expect(page.locator(".app")).toHaveCSS("background-color", "rgb(238, 240, 237)");
 });

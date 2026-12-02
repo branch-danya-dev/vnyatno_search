@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { fieldErrors, problem } from "../api/private";
 import { useAccount } from "../api/session";
 import { useRememberDraft } from "../ui/drafts";
+import { Button, Input, Select } from "../ui/FormControls";
 import { FieldErrors, type FieldIssue } from "../ui/fieldErrors";
 import { PrivateImage } from "../ui/PrivateImage";
 import { TextField } from "../ui/TextField";
@@ -108,22 +109,22 @@ export function TeamEditor({ initial }: { initial: Team }) {
           {kinds[form.kind]} · {statuses[team.status]}
         </p>
         <div className="record-actions">
-          <button
+          <Button
             className="button primary"
             type="button"
             onClick={() => save()}
             disabled={!dirty || busy}
           >
             Сохранить
-          </button>
-          <button
+          </Button>
+          <Button
             className="button outline"
             type="button"
             onClick={() => save(true)}
             disabled={busy}
           >
             {dirty ? "Сохранить и посмотреть" : "Предпросмотр"}
-          </button>
+          </Button>
         </div>
         {message && <p role="status">{message}</p>}
         {error && (
@@ -176,7 +177,7 @@ export function TeamEditor({ initial }: { initial: Team }) {
                 />
                 <label className="record-field">
                   <span id="team-stage-label">Стадия</span>
-                  <select
+                  <Select
                     aria-labelledby="team-stage-label"
                     value={form.stage ?? ""}
                     onChange={(e) => {
@@ -192,7 +193,7 @@ export function TeamEditor({ initial }: { initial: Team }) {
                         {label}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </label>
                 {form.kind === "startup" ? (
                   <TextField
@@ -234,7 +235,7 @@ export function TeamEditor({ initial }: { initial: Team }) {
             />
             <label className="record-field">
               {team.has_logo ? "Заменить логотип" : "Загрузить логотип"}
-              <input
+              <Input
                 type="file"
                 accept="image/jpeg,image/png"
                 onChange={(e) => {
@@ -246,9 +247,9 @@ export function TeamEditor({ initial }: { initial: Team }) {
             </label>
             <small>JPEG или PNG, до 5 МБ и 16 Мп.</small>
             {team.has_logo && (
-              <button className="button quiet" type="button" onClick={() => logo(null)}>
+              <Button className="button quiet" type="button" onClick={() => logo(null)}>
                 Удалить логотип
-              </button>
+              </Button>
             )}
           </div>
         </fieldset>

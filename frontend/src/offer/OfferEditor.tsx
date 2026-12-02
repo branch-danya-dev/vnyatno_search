@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { fieldErrors, problem } from "../api/private";
 import { useAccount } from "../api/session";
 import { useRememberDraft } from "../ui/drafts";
+import { Button } from "../ui/FormControls";
 import { FieldErrors, type FieldIssue } from "../ui/fieldErrors";
 import { useDraftGuard } from "../ui/useDraftGuard";
 import { useOffers } from "./api";
@@ -121,17 +122,17 @@ export function OfferEditor({ initial }: { initial: Offer }) {
         {kinds[d.kind]} · {row.team_name || "Команда без названия"}
       </p>
       <div className="record-actions">
-        <button
+        <Button
           className="button primary"
           type="button"
           disabled={!dirty || busy}
           onClick={() => save(false)}
         >
           Сохранить
-        </button>
-        <button className="button outline" type="button" disabled={busy} onClick={() => save(true)}>
+        </Button>
+        <Button className="button outline" type="button" disabled={busy} onClick={() => save(true)}>
           {dirty ? "Сохранить и посмотреть" : "Предпросмотр"}
-        </button>
+        </Button>
       </div>
       {msg && <p role="status">{msg}</p>}
       {error && <p role="alert">{error}</p>}
@@ -230,7 +231,7 @@ export function OfferEditor({ initial }: { initial: Offer }) {
                     }
                   />
                 ))}
-                <button
+                <Button
                   type="button"
                   className="button quiet"
                   onClick={() => {
@@ -239,10 +240,10 @@ export function OfferEditor({ initial }: { initial: Offer }) {
                   }}
                 >
                   Удалить этап
-                </button>
+                </Button>
               </fieldset>
             ))}
-            <button
+            <Button
               className="button outline"
               type="button"
               onClick={() => {
@@ -254,7 +255,7 @@ export function OfferEditor({ initial }: { initial: Offer }) {
               }}
             >
               Добавить этап
-            </button>
+            </Button>
           </Section>
           <Section name="Тестовое задание">
             <Choice

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Button } from "../ui/FormControls";
 import { problem, useResumeClient } from "./api";
 import { type Action, type Summary, statuses } from "./model";
 import "../ui/records.css";
@@ -72,16 +73,16 @@ export function ResumeList() {
       {error && (
         <p role="alert">
           {error}{" "}
-          <button className="button quiet" type="button" onClick={() => setReload((x) => x + 1)}>
+          <Button className="button quiet" type="button" onClick={() => setReload((x) => x + 1)}>
             Обновить список
-          </button>
+          </Button>
         </p>
       )}
       {rows === null && !error && <p role="status">Загрузка резюме…</p>}
       {rows?.length === 0 && <p>У вас пока нет резюме.</p>}
-      <button type="button" disabled={busy} className="button primary" onClick={() => run()}>
+      <Button type="button" disabled={busy} className="button primary" onClick={() => run()}>
         Создать резюме
-      </button>
+      </Button>
       {rows?.map((row) => (
         <article key={row.id} className="resume-card">
           <h3>{row.position || "Без названия"}</h3>
@@ -112,7 +113,7 @@ export function ResumeList() {
                     (a === "restore" && row.status === "archived"),
                 )
                 .map((a) => (
-                  <button
+                  <Button
                     key={a}
                     disabled={busy}
                     className="button outline"
@@ -120,16 +121,16 @@ export function ResumeList() {
                     onClick={() => run(row, a)}
                   >
                     {actions[a]}
-                  </button>
+                  </Button>
                 ))}
-              <button
+              <Button
                 type="button"
                 className="button quiet"
                 disabled={busy}
                 onClick={() => run(row, "delete")}
               >
                 Удалить
-              </button>
+              </Button>
             </div>
           </details>
         </article>

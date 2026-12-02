@@ -65,7 +65,7 @@ export async function captureCatalogs(browser, current, baseline, launch) {
                 reading.page <= 1 && reading.panel <= 1,
                 JSON.stringify({ screen, width, ...reading }),
               );
-              assert.match(reading.font, /Manrope/);
+              assert.match(reading.font, /Onest/);
             }
           }
           await page.setViewportSize({ width: 390, height: 844 });

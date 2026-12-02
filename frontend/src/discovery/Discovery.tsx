@@ -9,6 +9,7 @@ import { SavedControls } from "../recommendations/Searches";
 import { employment, formats, type ResumeData } from "../resume/model";
 import { Photo } from "../resume/Photo";
 import { FilterChip, SearchBar } from "../ui/CatalogControls";
+import { Button, Select } from "../ui/FormControls";
 import { FilterPanel } from "./FilterPanel";
 import {
   type Catalog,
@@ -276,14 +277,14 @@ function CatalogPage({ catalog, storageKey }: { catalog: Catalog; storageKey: st
             </FilterChip>
           ))}
           {!work && (
-            <button
+            <Button
               className="button filter-tab"
               type="button"
               aria-pressed={false}
               onClick={() => navigate("/hire/specialists?view=cases")}
             >
               Кейсы
-            </button>
+            </Button>
           )}
         </fieldset>
       </div>
@@ -292,7 +293,7 @@ function CatalogPage({ catalog, storageKey }: { catalog: Catalog; storageKey: st
         (choices?.length ? (
           <label className="record-field">
             <span id="source-name">{work ? "Подборка по резюме" : "Подборка по предложению"}</span>
-            <select
+            <Select
               aria-labelledby="source-name"
               value={ctx.source || ""}
               onChange={(e) => change({ source: e.target.value })}
@@ -303,39 +304,39 @@ function CatalogPage({ catalog, storageKey }: { catalog: Catalog; storageKey: st
                   {v.title || "Резюме без названия"}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         ) : null)}
       {sourceError && ctx.tab === "personal" && (
         <p role="alert">
           {sourceError}{" "}
-          <button type="button" className="button quiet" onClick={() => retry((x) => x + 1)}>
+          <Button type="button" className="button quiet" onClick={() => retry((x) => x + 1)}>
             Обновить подборку
-          </button>
+          </Button>
         </p>
       )}
       {ctx.tab === "personal" && ctx.personalKind && (
-        <button
+        <Button
           className="button outline"
           type="button"
           onClick={() => change({ personalKind: undefined })}
         >
           {ctx.personalKind === "job" ? "Работа" : "Проекты"} ×
-        </button>
+        </Button>
       )}
       {!!Object.keys(ctx.filters).length && (
         <div className="record-actions">
           {definitions.map(
             (f) =>
               ctx.filters[f.key] && (
-                <button
+                <Button
                   className="button outline"
                   type="button"
                   key={f.key}
                   onClick={() => remove(f.key)}
                 >
                   {f.label} · {f.options?.[ctx.filters[f.key]] || ctx.filters[f.key]} ×
-                </button>
+                </Button>
               ),
           )}
         </div>
@@ -345,9 +346,9 @@ function CatalogPage({ catalog, storageKey }: { catalog: Catalog; storageKey: st
       ) : error ? (
         <div role="alert">
           {error}{" "}
-          <button type="button" className="button quiet" onClick={() => retry((x) => x + 1)}>
+          <Button type="button" className="button quiet" onClick={() => retry((x) => x + 1)}>
             Повторить
-          </button>
+          </Button>
         </div>
       ) : (
         <>
@@ -396,25 +397,25 @@ function CatalogPage({ catalog, storageKey }: { catalog: Catalog; storageKey: st
             )}
           {!waiting && !loading && result && result.total > result.size && (
             <div className="record-actions">
-              <button
+              <Button
                 className="button outline"
                 type="button"
                 disabled={ctx.page <= 1}
                 onClick={() => change({ page: ctx.page - 1 })}
               >
                 Предыдущая
-              </button>
+              </Button>
               <span>
                 Страница {ctx.page} из {Math.ceil(result.total / result.size)}
               </span>
-              <button
+              <Button
                 className="button outline"
                 type="button"
                 disabled={ctx.page * result.size >= result.total}
                 onClick={() => change({ page: ctx.page + 1 })}
               >
                 Следующая
-              </button>
+              </Button>
             </div>
           )}
         </>

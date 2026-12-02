@@ -7,6 +7,7 @@ import { StartLink } from "../interaction/Composer";
 import { lastPath } from "../navigation/history";
 import { useTelegramBack } from "../telegram/useTelegramBack";
 import { ReportMenu, TeamTrust } from "../trust/Common";
+import { Button } from "../ui/FormControls";
 import { useOffers } from "./api";
 import { type Offer, type Page, recordPath } from "./model";
 import { OfferEditor } from "./OfferEditor";
@@ -74,9 +75,9 @@ export function OfferRecord({ view }: { view: "edit" | "preview" | "public" }) {
   ) : error ? (
     <p role="alert">
       {error}{" "}
-      <button className="button quiet" type="button" onClick={() => retry((x) => x + 1)}>
+      <Button className="button quiet" type="button" onClick={() => retry((x) => x + 1)}>
         Обновить
-      </button>
+      </Button>
     </p>
   ) : !row ? (
     <p role="status">Загрузка предложения…</p>
@@ -110,9 +111,9 @@ export function OfferRecord({ view }: { view: "edit" | "preview" | "public" }) {
   ) : (
     <div className="scroll-area">
       <main className="team-public">
-        <button className="button quiet" type="button" onClick={back}>
+        <Button className="button quiet" type="button" onClick={back}>
           ← Назад
-        </button>
+        </Button>
         {content}
         {oid && <ReportMenu kind="offer" id={oid} available={!!row && !error && !!api} />}
       </main>

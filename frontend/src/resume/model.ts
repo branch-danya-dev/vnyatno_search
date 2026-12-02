@@ -74,6 +74,7 @@ export interface Summary {
   published_at: string | null;
 }
 export interface Resume extends Summary {
+  creation_step?: number;
   data: ResumeData;
   experience_months: number;
 }
@@ -102,3 +103,16 @@ export function prepare(data: ResumeData): ResumeData {
     certificates: lines(data.certificates),
   };
 }
+
+export const actionNames = {
+  publish: "Опубликовать",
+  unpublish: "Снять с публикации",
+  archive: "В архив",
+  restore: "Восстановить",
+  duplicate: "Дублировать",
+};
+export const statusActions: Record<Status, Action[]> = {
+  draft: ["publish", "archive"],
+  published: ["unpublish", "archive"],
+  archived: ["restore"],
+};

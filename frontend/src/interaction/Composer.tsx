@@ -6,6 +6,7 @@ import type { Resume, Status } from "../resume/model";
 import { statuses } from "../resume/model";
 import { Preview } from "../resume/Preview";
 import { useTelegramBack } from "../telegram/useTelegramBack";
+import { Button, Select, Textarea } from "../ui/FormControls";
 import { endpoint, expected, json, type Snapshot, useRead, useSubmit } from "./model";
 
 interface Choice {
@@ -35,9 +36,9 @@ export function StartLink({ id, apply }: { id: string; apply: boolean }) {
   );
   if (error)
     return (
-      <button className="button quiet" type="button" onClick={refresh}>
+      <Button className="button quiet" type="button" onClick={refresh}>
         Проверить доступные действия
-      </button>
+      </Button>
     );
   return data && !data.own ? (
     <Link className="button primary" to={apply ? `/offers/${id}/apply` : `/resumes/${id}/invite`}>
@@ -114,18 +115,18 @@ export function Composer({ apply }: { apply: boolean }) {
   return (
     <div className="scroll-area">
       <main className="team-public record-workspace">
-        <button className="button quiet" type="button" onClick={back}>
+        <Button className="button quiet" type="button" onClick={back}>
           ← Назад
-        </button>
+        </Button>
         <h1>{apply ? "Отклик на предложение" : "Приглашение специалиста"}</h1>
         {!request ? (
           <p>Откройте приложение через Telegram.</p>
         ) : error ? (
           <p role="alert">
             {error}{" "}
-            <button type="button" onClick={refresh}>
+            <Button type="button" onClick={refresh}>
               Обновить
-            </button>
+            </Button>
           </p>
         ) : !data ? (
           <p role="status">Загрузка…</p>
@@ -136,7 +137,7 @@ export function Composer({ apply }: { apply: boolean }) {
             {!apply && teams.size > 0 && (
               <label className="record-field">
                 Команда
-                <select
+                <Select
                   aria-label="Команда"
                   value={tid ?? ""}
                   onChange={(e) => {
@@ -149,7 +150,7 @@ export function Composer({ apply }: { apply: boolean }) {
                       {name}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
             )}
             {apply && !cv ? (
@@ -187,7 +188,7 @@ export function Composer({ apply }: { apply: boolean }) {
                   <>
                     <label className="record-field">
                       Резюме для отправки
-                      <select
+                      <Select
                         aria-label="Резюме для отправки"
                         value={cv.id}
                         onChange={(e) => {
@@ -200,16 +201,16 @@ export function Composer({ apply }: { apply: boolean }) {
                             {r.position} · {statuses[r.status]}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     </label>
                     <p>{expected(cv.salary, cv.currency, cv.tax, cv.salary_period)}</p>
-                    <button
+                    <Button
                       className="button quiet"
                       type="button"
                       onClick={() => preview(!showPreview)}
                     >
                       {showPreview ? "Скрыть резюме" : "Предпросмотр резюме"}
-                    </button>
+                    </Button>
                     {showPreview &&
                       (own.data ? (
                         <Preview row={own.data} />
@@ -221,7 +222,7 @@ export function Composer({ apply }: { apply: boolean }) {
                   <>
                     <label className="record-field">
                       Предложение
-                      <select
+                      <Select
                         aria-label="Предложение"
                         value={chosen.id}
                         onChange={(e) => setOffer(e.target.value)}
@@ -231,7 +232,7 @@ export function Composer({ apply }: { apply: boolean }) {
                             {o.data.title}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     </label>
                   </>
                 )}
@@ -241,7 +242,7 @@ export function Composer({ apply }: { apply: boolean }) {
                 </details>
                 <label className="record-field">
                   Сообщение (по желанию)
-                  <textarea
+                  <Textarea
                     maxLength={1000}
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
@@ -252,9 +253,9 @@ export function Composer({ apply }: { apply: boolean }) {
                     ? `Команда «${chosen.team_name}» получит эту версию резюме без фотографии. Она доступна команде до завершения взаимодействия, в том числе после снятия резюме с публикации. В истории останется краткая карточка.`
                     : "Специалист получит приглашение с этими условиями и сможет принять его или отказаться."}
                 </p>
-                <button className="button primary" disabled={send.busy} type="submit">
+                <Button className="button primary" disabled={send.busy} type="submit">
                   {apply ? "Подтвердить отправку отклика" : "Отправить приглашение"}
-                </button>
+                </Button>
               </form>
             )}
           </>
@@ -262,9 +263,9 @@ export function Composer({ apply }: { apply: boolean }) {
         {send.error && (
           <p role="alert">
             {send.error}{" "}
-            <button type="button" onClick={refresh}>
+            <Button type="button" onClick={refresh}>
               Обновить данные
-            </button>
+            </Button>
           </p>
         )}
       </main>

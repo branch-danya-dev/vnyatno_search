@@ -32,6 +32,7 @@ async function basic(page, origin, title, direction) {
       ? "Исследование очереди обращений и проверка изменений процесса."
       : "Прототип отчёта для еженедельной встречи команды.",
   );
+  await btn(page, "Далее").click();
   await field(page, "Ваша роль или вклад").fill("Автор исследования и материалов");
   await field(page, "Компетенции через запятую").fill("SQL,Аналитика");
   return page.url().split("/").at(-2);
@@ -51,7 +52,7 @@ async function stage(page, name, description) {
   return s;
 }
 async function save(page) {
-  await btn(page, "Сохранить кейс").click();
+  await page.getByRole("button", { name: /^Сохранить (черновик|изменения)$/ }).click();
   await page.getByText("Кейс сохранён.", { exact: true }).waitFor();
 }
 async function chart(page) {
@@ -94,6 +95,12 @@ export async function exercisePortfolio(candidate, employer, origin, ca, em) {
   const analytic = await basic(candidate, origin, "Сроки решения заявок", "Сервисная аналитика");
   await block(candidate, "text");
   await field(candidate, "Текст блока").fill("Изучили обращения двух линий поддержки.");
+  await block(candidate, "text");
+  const extra = candidate.getByRole("region", { name: "Текст 2", exact: true });
+  await field(extra, "Текст блока").fill("Промежуточная заметка");
+  await btn(extra, "Удалить блок").click();
+  await btn(candidate, "Далее").click();
+  await btn(candidate, "Далее").click();
   await stage(candidate, "Диагностика", "Проверили очереди и регламент передачи.");
   const last = await stage(candidate, "Пилот", "Сравнили медиану времени решения.");
   await field(last, "Материал этапа").selectOption("metric");
@@ -101,10 +108,6 @@ export async function exercisePortfolio(candidate, employer, origin, ca, em) {
   await field(last, "Название показателя").fill("Сокращение времени");
   await field(last, "Значение").fill("−34");
   await field(last, "Единица измерения").fill("%");
-  await block(candidate, "text");
-  const extra = candidate.getByRole("region", { name: "Текст 4", exact: true });
-  await field(extra, "Текст блока").fill("Промежуточная заметка");
-  await btn(extra, "Удалить блок").click();
   const stageAt = (n) => candidate.getByRole("region", { name: "Этап " + n, exact: true });
   await btn(stageAt(3).locator(":scope > .record-actions"), "Выше").click();
   assert.equal(await field(stageAt(2), "Название этапа").inputValue(), "Пилот");
@@ -112,6 +115,7 @@ export async function exercisePortfolio(candidate, employer, origin, ca, em) {
   await save(candidate);
   await field(candidate, "Название показателя").scrollIntoViewIfNeeded();
   await shot(candidate, "01-editor");
+  await btn(candidate, "Далее").click();
   await btn(candidate, "Опубликовать").click();
   await btn(candidate, "Снять с публикации").waitFor();
   await candidate.goto(origin + "/work/profile");
@@ -142,6 +146,7 @@ export async function exercisePortfolio(candidate, employer, origin, ca, em) {
   await btn(employer, "Портфолио кандидата").click();
   await link(employer, "Сроки решения заявок").waitFor();
   const visual = await basic(candidate, origin, "Визуальный отчёт", "Информационный дизайн");
+  await btn(candidate, "Далее").click();
   await field(candidate, "Загрузить материал").setInputFiles({
     name: "report.png",
     mimeType: "image/png",
@@ -149,12 +154,15 @@ export async function exercisePortfolio(candidate, employer, origin, ca, em) {
   });
   await candidate.getByText("Материал загружен. Выберите его в блоке или обложке.").waitFor();
   await field(candidate, "Обложка").selectOption({ index: 1 });
-  await stage(candidate, "Эскиз", "Согласованы шкала и сетка отчёта.");
   await block(candidate, "image");
   await field(candidate, "Файл изображения").selectOption({ index: 1 });
+  await btn(candidate, "Далее").click();
+  await stage(candidate, "Эскиз", "Согласованы шкала и сетка отчёта.");
   await save(candidate);
+  await btn(candidate, "Далее").click();
   await btn(candidate, "Опубликовать").click();
   await btn(candidate, "Снять с публикации").waitFor();
+  await candidate.getByRole("button", { name: /^Этапы работы/ }).click();
   await stage(candidate, "Проверка прототипа", "Проверили читаемость с руководителями.");
   await save(candidate);
   await employer.goto(origin + "/hire/specialists");

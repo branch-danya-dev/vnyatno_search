@@ -10,6 +10,7 @@ import type { Entry } from "../portfolio/model";
 import { Card, Pages } from "../portfolio/Views";
 import { Pager, SwipeCard } from "../profile/CollectionControls";
 import { EmptyState } from "../ui/EmptyState";
+import { Button, Input, Select } from "../ui/FormControls";
 import { Icon } from "../ui/Icon";
 import { root, useFavorites } from "./store";
 
@@ -53,7 +54,7 @@ function SavedRemove({
     submit = useSubmit();
   return (
     <div className="favorite-action">
-      <button
+      <Button
         type="button"
         className="button outline favorite-mark"
         title="Убрать из избранного"
@@ -68,7 +69,7 @@ function SavedRemove({
         }
       >
         <Icon name="bookmark" />
-      </button>
+      </Button>
       {submit.error && <span role="alert">{submit.error}</span>}
     </div>
   );
@@ -230,7 +231,7 @@ function Shelf({ mode, storageKey }: { mode: Mode; storageKey: string }) {
       {removed && (
         <div role="status">
           Убрано из сохранённого{" "}
-          <button
+          <Button
             type="button"
             disabled={undo.busy}
             onClick={() =>
@@ -242,14 +243,14 @@ function Shelf({ mode, storageKey }: { mode: Mode; storageKey: string }) {
             }
           >
             Отменить
-          </button>
+          </Button>
           {undo.error}
         </div>
       )}
       <div className="catalog-controls">
         <label className="search-field">
           <Icon name="search" />
-          <input
+          <Input
             type="search"
             aria-label="Поиск в избранном"
             placeholder="Поиск в избранном"
@@ -260,7 +261,7 @@ function Shelf({ mode, storageKey }: { mode: Mode; storageKey: string }) {
         </label>
         <fieldset className="filter-tabs" aria-label="Тип материала">
           {Object.entries(categories[mode]).map(([category, label]) => (
-            <button
+            <Button
               type="button"
               className="button filter-tab"
               key={category}
@@ -268,19 +269,19 @@ function Shelf({ mode, storageKey }: { mode: Mode; storageKey: string }) {
               onClick={() => update({ category })}
             >
               {label}
-            </button>
+            </Button>
           ))}
         </fieldset>
       </div>
       <label className="record-field">
         <span>Сортировка</span>
-        <select
+        <Select
           value={filters.sort}
           onChange={(e) => update({ sort: e.target.value === "old" ? "old" : "new" })}
         >
           <option value="new">Сначала новые</option>
           <option value="old">Сначала старые</option>
-        </select>
+        </Select>
       </label>
       {!request ? (
         <>
@@ -290,9 +291,9 @@ function Shelf({ mode, storageKey }: { mode: Mode; storageKey: string }) {
       ) : error ? (
         <div role="alert">
           {error}{" "}
-          <button type="button" className="button quiet" onClick={refresh}>
+          <Button type="button" className="button quiet" onClick={refresh}>
             Повторить
-          </button>
+          </Button>
         </div>
       ) : waiting || !data ? (
         <p role="status">{page > 1 ? "Загрузка страницы…" : "Загрузка избранного…"}</p>
@@ -305,9 +306,9 @@ function Shelf({ mode, storageKey }: { mode: Mode; storageKey: string }) {
       ) : (
         <>
           <p role="status">Найдено: {data.total}</p>
-          <button type="button" className="button quiet" onClick={() => showDeck(!deck)}>
+          <Button type="button" className="button quiet" onClick={() => showDeck(!deck)}>
             {deck ? "Компактный список" : "Полноэкранные карточки"}
-          </button>
+          </Button>
           {deck && data.items[current] ? (
             <div className="saved-deck">
               <SwipeCard label="Сохранённые карточки" move={move}>

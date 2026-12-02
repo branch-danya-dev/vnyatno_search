@@ -65,14 +65,16 @@
 .case-metric strong {
   font-size: 1.55rem;
 }
-.case-viewer {
+.dialog.case-viewer {
+  width: min(94vw, 900px);
   max-width: 94vw;
-  max-height: 90dvh;
-  border: 0;
-  border-radius: 12px;
-  padding: 12px;
-  background: var(--surface, #fff);
-  color: var(--ink, #222);
+  max-height: min(90dvh, var(--visible-height, 100dvh));
+  padding: 0;
+  overflow: auto;
+  background: var(--surface);
+  color: var(--ink);
+  border: var(--border);
+  border-radius: var(--r-card);
 }
 .case-viewer img {
   max-width: 86vw;

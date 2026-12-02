@@ -5,6 +5,7 @@ import { read as discoveryContext } from "../discovery/filters";
 import { useRead } from "../interaction/model";
 import { BottomSheet } from "../ui/BottomSheet";
 import { FilterChip, SearchBar } from "../ui/CatalogControls";
+import { Button, Input, Select } from "../ui/FormControls";
 import type { Page } from "./model";
 import { Card, Pages } from "./Views";
 
@@ -102,21 +103,21 @@ export function Feed({ hire = false }: { hire?: boolean }) {
         <fieldset className="filter-tabs" aria-label="Категории кейсов">
           {hire ? (
             <>
-              <button
+              <Button
                 className="button filter-tab"
                 type="button"
                 onClick={() => navigate("/hire/specialists")}
               >
                 Резюме
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 className="button filter-tab"
                 aria-pressed="true"
                 onClick={() => change("tab", "all")}
               >
                 Кейсы
-              </button>
+              </Button>
             </>
           ) : (
             Object.entries(tabs).map(([v, n]) => (
@@ -153,7 +154,7 @@ export function Feed({ hire = false }: { hire?: boolean }) {
               ].map(([k, n]) => (
                 <label key={k} className="record-field">
                   {n}
-                  <input
+                  <Input
                     type={["since", "until"].includes(k) ? "date" : "text"}
                     value={draft.get(k) || ""}
                     onChange={(e) => field(k, e.target.value)}
@@ -163,49 +164,49 @@ export function Feed({ hire = false }: { hire?: boolean }) {
               {tab !== "ongoing" && tab !== "finished" && (
                 <label className="record-field">
                   Состояние работы
-                  <select
+                  <Select
                     value={draft.get("state") || ""}
                     onChange={(e) => field("state", e.target.value)}
                   >
                     <option value="">Любое</option>
                     <option value="ongoing">В процессе</option>
                     <option value="finished">Завершено</option>
-                  </select>
+                  </Select>
                 </label>
               )}
               <label className="record-field">
                 Материалы
-                <select
+                <Select
                   value={draft.get("visual") || ""}
                   onChange={(e) => field("visual", e.target.value)}
                 >
                   <option value="">Любые</option>
                   <option value="true">С визуальными материалами</option>
                   <option value="false">Только текст и показатели</option>
-                </select>
+                </Select>
               </label>
               <label className="record-field">
                 Сортировка
-                <select
+                <Select
                   value={draft.get("sort") || "relevance"}
                   onChange={(e) => field("sort", e.target.value)}
                 >
                   <option value="relevance">По релевантности</option>
                   <option value="new">Сначала новые</option>
-                </select>
+                </Select>
               </label>
             </div>
             <div className="record-actions">
-              <button
+              <Button
                 className="button outline"
                 type="button"
                 onClick={() => setDraft(new URLSearchParams())}
               >
                 Сбросить фильтры
-              </button>
-              <button type="submit" className="button primary">
+              </Button>
+              <Button type="submit" className="button primary">
                 Применить
-              </button>
+              </Button>
             </div>
           </form>
         </BottomSheet>
@@ -213,7 +214,7 @@ export function Feed({ hire = false }: { hire?: boolean }) {
       {tab === "personal" && !!sources?.resumes.length && (
         <label className="record-field">
           Подборка по резюме
-          <select
+          <Select
             aria-label="Подборка кейсов по резюме"
             value={source || "all"}
             onChange={(e) => change("source", e.target.value)}
@@ -224,15 +225,15 @@ export function Feed({ hire = false }: { hire?: boolean }) {
                 {r.title || "Резюме без названия"}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       )}
       {error ? (
         <p role="alert">
           {error}{" "}
-          <button type="button" onClick={refresh}>
+          <Button type="button" onClick={refresh}>
             Повторить
-          </button>
+          </Button>
         </p>
       ) : data ? (
         <>

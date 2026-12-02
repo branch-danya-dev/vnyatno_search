@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { createContext, type ReactNode, useContext } from "react";
+import { Button, Checkbox, Select } from "../ui/FormControls";
 import { TextField as Field } from "../ui/TextField";
 import { employment, formats, newJob, newStudy, periods, type ResumeData } from "./model";
 
@@ -16,12 +17,7 @@ function Check({
 }) {
   return (
     <label className="resume-check">
-      <input
-        type="checkbox"
-        checked={checked}
-        disabled={disabled}
-        onChange={(e) => set(e.target.checked)}
-      />
+      <Checkbox checked={checked} disabled={disabled} onChange={(e) => set(e.target.checked)} />
       {label}
     </label>
   );
@@ -79,38 +75,44 @@ function Items<T>({
             (p) => set(items.map((r, i) => (i === index ? { ...r, ...p } : r))),
             index,
           )}
-          <button
+          <Button
             className="button quiet"
             type="button"
             onClick={() => set(items.filter((_, i) => i !== index))}
           >
             Убрать запись
-          </button>
+          </Button>
         </fieldset>
       ))}
-      <button className="button outline" type="button" onClick={() => set([...items, newItem()])}>
+      <Button className="button outline" type="button" onClick={() => set([...items, newItem()])}>
         {add}
-      </button>
+      </Button>
     </>
   );
 }
-function Section({
-  title,
-  children,
-  first = false,
-}: {
-  title: string;
-  children: ReactNode;
-  first?: boolean;
-}) {
+const VisibleSections = createContext<readonly string[]>([]);
+const groups = [
+  ["Основная информация", "Специализация"],
+  ["Опыт", "Компетенции"],
+  ["Условия работы"],
+  ["Образование", "Языки", "Дополнительная информация"],
+];
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  if (!useContext(VisibleSections).includes(title)) return null;
   return (
-    <details className="resume-section" open={first}>
-      <summary>{title}</summary>
+    <section className="resume-section">
+      <h3>{title}</h3>
       <div className="resume-fields">{children}</div>
-    </details>
+    </section>
   );
 }
-export function Sections({ data: d, change, photo }: { photo: ReactNode } & Props) {
+export function Sections({
+  data: d,
+  change,
+  photo,
+  step,
+  creating,
+}: { photo: ReactNode; step: number; creating: boolean } & Props) {
   const text = (
     key:
       | "first_name"
@@ -148,12 +150,25 @@ export function Sections({ data: d, change, photo }: { photo: ReactNode } & Prop
     />
   );
   return (
-    <>
-      <Section title="Основная информация" first>
+    <VisibleSections.Provider
+      value={
+        creating
+          ? (groups[step - 1] ?? [])
+          : ([
+              groups[0],
+              ["Опыт"],
+              groups[2],
+              ["Образование", "Языки"],
+              [],
+              ["Компетенции"],
+              [],
+              ["Дополнительная информация"],
+            ][step - 1] ?? [])
+      }
+    >
+      <Section title="Основная информация">
         {text("first_name", "Имя")}
         {text("last_name", "Фамилия")}
-        {text("city", "Город")}
-        {text("about", "О себе", true)}
         {photo}
       </Section>
       <Section title="Специализация">
@@ -162,6 +177,7 @@ export function Sections({ data: d, change, photo }: { photo: ReactNode } & Prop
         {text("level", "Уровень квалификации")}
       </Section>
       <Section title="Условия работы">
+        {text("city", "Город")}
         <Field
           label="Ожидаемый доход"
           path={["salary"]}
@@ -179,18 +195,18 @@ export function Sections({ data: d, change, photo }: { photo: ReactNode } & Prop
         />
         <label className="resume-field">
           <span id="salary-tax-label">Налоги</span>
-          <select
+          <Select
             aria-labelledby="salary-tax-label"
             value={d.tax}
             onChange={(e) => change({ tax: e.target.value as "gross" | "net" })}
           >
             <option value="net">После вычета налогов</option>
             <option value="gross">До вычета налогов</option>
-          </select>
+          </Select>
         </label>
         <label className="resume-field">
           <span id="salary-period">Период оплаты</span>
-          <select
+          <Select
             aria-labelledby="salary-period"
             value={d.salary_period ?? ""}
             onChange={(e) =>
@@ -201,7 +217,7 @@ export function Sections({ data: d, change, photo }: { photo: ReactNode } & Prop
             {periods.map((p) => (
               <option key={p}>{p}</option>
             ))}
-          </select>
+          </Select>
         </label>
         <Choices
           title="Тип занятости"
@@ -217,7 +233,7 @@ export function Sections({ data: d, change, photo }: { photo: ReactNode } & Prop
         />
         <label className="resume-field">
           <span id="relocation-label">Готовность к переезду</span>
-          <select
+          <Select
             aria-labelledby="relocation-label"
             value={d.relocation === null ? "" : String(d.relocation)}
             onChange={(e) =>
@@ -227,7 +243,7 @@ export function Sections({ data: d, change, photo }: { photo: ReactNode } & Prop
             <option value="">Не указана</option>
             <option value="true">Готов(а)</option>
             <option value="false">Не готов(а)</option>
-          </select>
+          </Select>
         </label>
       </Section>
       <Section title="Опыт">
@@ -299,7 +315,10 @@ export function Sections({ data: d, change, photo }: { photo: ReactNode } & Prop
           </Items>
         )}
       </Section>
-      <Section title="Компетенции">{lines("skills", "Навыки, по одному на строке")}</Section>
+      <Section title="Компетенции">
+        {text("about", "О себе", true)}
+        {lines("skills", "Навыки, по одному на строке")}
+      </Section>
       <Section title="Образование">
         <Items
           items={d.education}
@@ -376,6 +395,6 @@ export function Sections({ data: d, change, photo }: { photo: ReactNode } & Prop
         {lines("links", "Ссылки HTTP или HTTPS, по одной на строке")}
         {text("extra", "Дополнительные сведения", true)}
       </Section>
-    </>
+    </VisibleSections.Provider>
   );
 }

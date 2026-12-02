@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { problem } from "../api/private";
 import { Hiring } from "../offer/Hiring";
 import { TeamTrust } from "../trust/Common";
+import { Button, Select } from "../ui/FormControls";
 import { PrivateImage } from "../ui/PrivateImage";
 import { useDraftGuard } from "../ui/useDraftGuard";
 import { teamUrl, useTeams } from "./api";
@@ -85,9 +86,9 @@ export function TeamWorkspace({ hiring = false }: { hiring?: boolean }) {
       {error && (
         <p role="alert">
           {error}{" "}
-          <button className="button quiet" type="button" onClick={load}>
+          <Button className="button quiet" type="button" onClick={load}>
             Обновить
-          </button>
+          </Button>
         </p>
       )}
       {!state && !error && <p role="status">Загрузка команд…</p>}
@@ -102,7 +103,7 @@ export function TeamWorkspace({ hiring = false }: { hiring?: boolean }) {
         <>
           <label className="record-field">
             <span id="active-team-label">Активная команда</span>
-            <select
+            <Select
               aria-labelledby="active-team-label"
               value={current.id}
               disabled={busy}
@@ -117,7 +118,7 @@ export function TeamWorkspace({ hiring = false }: { hiring?: boolean }) {
                   {t.status === "archived" ? " · В архиве" : ""}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <article className="record-card">
             <PrivateImage
@@ -152,45 +153,45 @@ export function TeamWorkspace({ hiring = false }: { hiring?: boolean }) {
                 </div>
                 <div className="record-actions">
                   {current.status === "draft" && (
-                    <button
+                    <Button
                       className="button primary"
                       disabled={busy}
                       type="button"
                       onClick={() => change("publish")}
                     >
                       Опубликовать
-                    </button>
+                    </Button>
                   )}
                   {current.status === "published" && (
-                    <button
+                    <Button
                       className="button outline"
                       disabled={busy}
                       type="button"
                       onClick={() => change("unpublish")}
                     >
                       Снять с публикации
-                    </button>
+                    </Button>
                   )}
                   {current.status === "archived" ? (
-                    <button
+                    <Button
                       className="button outline"
                       disabled={busy}
                       type="button"
                       onClick={() => change("restore")}
                     >
                       Восстановить
-                    </button>
+                    </Button>
                   ) : (
-                    <button
+                    <Button
                       className="button quiet"
                       disabled={busy}
                       type="button"
                       onClick={() => change("archive")}
                     >
                       В архив
-                    </button>
+                    </Button>
                   )}
-                  <button
+                  <Button
                     className="button quiet"
                     disabled={busy}
                     type="button"
@@ -204,7 +205,7 @@ export function TeamWorkspace({ hiring = false }: { hiring?: boolean }) {
                     }}
                   >
                     Удалить
-                  </button>
+                  </Button>
                 </div>
               </>
             )}
@@ -255,7 +256,7 @@ export function NewTeam() {
         <legend>Тип команды</legend>
         <div className="record-actions">
           {(Object.keys(kinds) as (keyof typeof kinds)[]).map((k) => (
-            <button
+            <Button
               key={k}
               className="button outline"
               disabled={!api || busy}
@@ -263,7 +264,7 @@ export function NewTeam() {
               onClick={() => create(k)}
             >
               {kinds[k]}
-            </button>
+            </Button>
           ))}
         </div>
       </fieldset>

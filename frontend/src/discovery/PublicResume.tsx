@@ -8,6 +8,7 @@ import { Collection } from "../portfolio/Views";
 import { Preview, type ResumePage } from "../resume/Preview";
 import { useTelegramBack } from "../telegram/useTelegramBack";
 import { ReportMenu } from "../trust/Common";
+import { Button } from "../ui/FormControls";
 export function PublicResume() {
   const mode = useFavoriteMode();
   const { rid } = useParams(),
@@ -51,37 +52,37 @@ export function PublicResume() {
   return (
     <div className="scroll-area">
       <main className="team-public">
-        <button className="button quiet" type="button" onClick={back}>
+        <Button className="button quiet" type="button" onClick={back}>
           ← Назад
-        </button>
+        </Button>
         {!request ? (
           <p>Откройте резюме через Telegram.</p>
         ) : error ? (
           <div role="alert">
             {error}{" "}
-            <button type="button" className="button quiet" onClick={() => retry((x) => x + 1)}>
+            <Button type="button" className="button quiet" onClick={() => retry((x) => x + 1)}>
               Обновить
-            </button>
+            </Button>
           </div>
         ) : row ? (
           <>
             <div className="record-actions">
-              <button
+              <Button
                 type="button"
                 className="button outline"
                 aria-pressed={!portfolio}
                 onClick={() => showPortfolio(false)}
               >
                 Резюме
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 className="button outline"
                 aria-pressed={portfolio}
                 onClick={() => showPortfolio(true)}
               >
                 Портфолио
-              </button>
+              </Button>
             </div>
             {portfolio ? (
               <Collection mode={mode} key={rid} path={`/api/v1/resumes/${rid}/portfolio`} />

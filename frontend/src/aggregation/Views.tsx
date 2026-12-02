@@ -6,6 +6,7 @@ import { json, useRead } from "../interaction/model";
 import { day, type OfferHit } from "../offer/model";
 import { OfferCard } from "../offer/OfferPage";
 import { Feedback, Frame, ReportMenu, Write } from "../trust/Common";
+import { Button, Input } from "../ui/FormControls";
 
 type Vacancy = {
   id: string;
@@ -193,7 +194,7 @@ function SourcePanel({
         <Write label="Сохранить период" run={() => apply("schedule")}>
           <label>
             Период обновления, ч
-            <input
+            <Input
               type="number"
               min="1"
               max="168"
@@ -204,9 +205,9 @@ function SourcePanel({
           </label>
         </Write>
       )}
-      <button type="button" className="button quiet" onClick={() => change({ open: !open })}>
+      <Button type="button" className="button quiet" onClick={() => change({ open: !open })}>
         История запусков
-      </button>
+      </Button>
       {open && (
         <>
           <Feedback error={runs.error} retry={runs.refresh} />
@@ -215,14 +216,14 @@ function SourcePanel({
           ))}
           {runs.data?.length === 0 && <p>Запусков пока нет.</p>}
           {page > 1 && (
-            <button type="button" onClick={() => change({ page: page - 1 })}>
+            <Button type="button" onClick={() => change({ page: page - 1 })}>
               Назад
-            </button>
+            </Button>
           )}
           {runs.data?.length === 30 && (
-            <button type="button" onClick={() => change({ page: page + 1 })}>
+            <Button type="button" onClick={() => change({ page: page + 1 })}>
               Дальше
-            </button>
+            </Button>
           )}
         </>
       )}

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { json, useRead, useSubmit } from "../interaction/model";
 import { useTelegramBack } from "../telegram/useTelegramBack";
+import { Button } from "../ui/FormControls";
 import { move, ownPath, type Page, statuses } from "./model";
 import { Pages } from "./Views";
 
@@ -33,9 +34,9 @@ export function ResumeLinks() {
   return (
     <div className="scroll-area">
       <main className="team-public record-workspace">
-        <button type="button" className="button quiet" onClick={back}>
+        <Button type="button" className="button quiet" onClick={back}>
           ← Назад
-        </button>
+        </Button>
         <h1>Портфолио в резюме</h1>
         <p>Выбранные работы отображаются первыми. Другим участникам видны опубликованные кейсы.</p>
         {current && (
@@ -47,26 +48,26 @@ export function ResumeLinks() {
                 <li key={r.id}>
                   {r.title || "Без названия"} · {statuses[r.status]}
                   <div className="record-actions">
-                    <button
+                    <Button
                       type="button"
                       disabled={i === 0}
                       onClick={() => update(move(current.items, i, -1))}
                     >
                       Выше
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="button"
                       disabled={i === current.items.length - 1}
                       onClick={() => update(move(current.items, i, 1))}
                     >
                       Ниже
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="button"
                       onClick={() => update(current.items.filter((v) => v.id !== r.id))}
                     >
                       Открепить
-                    </button>
+                    </Button>
                   </div>
                 </li>
               ))}
@@ -76,7 +77,7 @@ export function ResumeLinks() {
               .filter((r) => !current.items.some((v) => v.id === r.id))
               .map((r) => (
                 <div key={r.id}>
-                  <button
+                  <Button
                     className="button outline"
                     type="button"
                     onClick={() =>
@@ -87,11 +88,11 @@ export function ResumeLinks() {
                     }
                   >
                     Прикрепить · {r.card.title || "Без названия"}
-                  </button>
+                  </Button>
                 </div>
               ))}
             {choices.data && <Pages {...choices.data} change={setPage} />}
-            <button
+            <Button
               type="button"
               disabled={!edit || send.busy}
               className="button primary"
@@ -109,14 +110,14 @@ export function ResumeLinks() {
               }
             >
               Сохранить подборку
-            </button>
+            </Button>
           </>
         )}
         {!request && <p>Откройте приложение через Telegram.</p>}
         {(error || send.error || choices.error) && (
           <p role="alert">
             {error || send.error || choices.error}{" "}
-            <button
+            <Button
               type="button"
               onClick={() => {
                 if (!edit || window.confirm("Загрузить сохранённую подборку?")) {
@@ -127,7 +128,7 @@ export function ResumeLinks() {
               }}
             >
               Обновить
-            </button>
+            </Button>
           </p>
         )}
         {notice && <p role="status">{notice}</p>}

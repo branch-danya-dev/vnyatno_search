@@ -35,8 +35,14 @@ def read_private(cid: UUID, owner: Member):
 
 
 @router.put(CASE)
-def save(cid: UUID, data: CaseData, version: Version, owner: Member):
-    return repo.save(owner.telegram_id, cid, version, data)
+def save(
+    cid: UUID,
+    data: CaseData,
+    version: Version,
+    owner: Member,
+    step: Annotated[int | None, Query(ge=0, le=5)] = None,
+):
+    return repo.save(owner.telegram_id, cid, version, data, step)
 
 
 @router.post(CASE + "/actions/{action}")

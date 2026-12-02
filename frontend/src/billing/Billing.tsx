@@ -4,6 +4,7 @@ import { date, json, useRead, useSubmit } from "../interaction/model";
 import { Pages } from "../recommendations/Searches";
 import { telegramApp } from "../telegram/webapp";
 import { Feedback, Frame } from "../trust/Common";
+import { Button, Checkbox, Select, Textarea } from "../ui/FormControls";
 
 const api = "/api/v1/billing";
 export interface Version {
@@ -139,7 +140,7 @@ export function Billing({
       <Feedback error={r.error || pay.error || op.error || tickets.error} />
       {notice && <p role="status">{notice}</p>}
       {delayedOrder && (
-        <button
+        <Button
           type="button"
           className="button outline"
           onClick={() => {
@@ -149,7 +150,7 @@ export function Billing({
           }}
         >
           Проверить оплату
-        </button>
+        </Button>
       )}
       {r.data && view !== "support" && (
         <>
@@ -212,7 +213,7 @@ export function Billing({
               </p>
               {s.state === "active" &&
                 ["unknown", "uncertain", "requested"].includes(s.cancellation ?? "") && (
-                  <button
+                  <Button
                     type="button"
                     className="button outline"
                     disabled={op.busy}
@@ -228,7 +229,7 @@ export function Billing({
                     {s.cancellation === "unknown"
                       ? "Отключить автопродление"
                       : "Повторить отключение автопродления"}
-                  </button>
+                  </Button>
                 )}
             </article>
           )}
@@ -270,14 +271,14 @@ export function Billing({
           >
             <label>
               Тема
-              <select value={topic} onChange={(e) => setTopic(e.target.value)}>
+              <Select value={topic} onChange={(e) => setTopic(e.target.value)}>
                 <option value="question">Вопрос</option>
                 <option value="refund">Запрос возврата</option>
-              </select>
+              </Select>
             </label>
             <label>
               Платёж
-              <select
+              <Select
                 aria-label="Платёж"
                 value={charge}
                 required={topic === "refund"}
@@ -289,11 +290,11 @@ export function Billing({
                     {date(p.paid_at)} · {p.amount} Stars · {p.charge.slice(-8)}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label>
               Текст обращения
-              <textarea
+              <Textarea
                 required
                 minLength={3}
                 maxLength={1500}
@@ -301,9 +302,9 @@ export function Billing({
                 onChange={(e) => setBody(e.target.value)}
               />
             </label>
-            <button className="button" disabled={op.busy} type="submit">
+            <Button className="button" disabled={op.busy} type="submit">
               Отправить обращение
-            </button>
+            </Button>
           </form>
           {tickets.data?.map((t) => (
             <article className="record-card" key={t.id}>
@@ -336,10 +337,10 @@ function Checkout({
   return (
     <div className="record-fields">
       <label>
-        <input type="checkbox" checked={consent} onChange={(e) => agree(e.target.checked)} />{" "}
-        Принимаю условия и регулярное списание {version.price} Stars каждые 30 дней
+        <Checkbox checked={consent} onChange={(e) => agree(e.target.checked)} /> Принимаю условия и
+        регулярное списание {version.price} Stars каждые 30 дней
       </label>
-      <button
+      <Button
         type="button"
         disabled={!consent || op.busy || waiting}
         className="button"
@@ -360,7 +361,7 @@ function Checkout({
         }
       >
         Оформить подписку
-      </button>
+      </Button>
       <Feedback error={op.error} />
     </div>
   );

@@ -1,6 +1,7 @@
 from psycopg.types.json import Jsonb
 
 from app.api.errors import ApiError
+from app.db.creation import advance
 from app.discovery.repository import snapshot
 from app.interaction.repository import authorized
 from app.portfolio.models import (
@@ -65,8 +66,14 @@ def editable(row):
 
 
 def detail(conn, owner, cid, private):
+    progress = (
+        "coalesce((SELECT s.step FROM case_creation s WHERE s.record_id=portfolio_cases.id),0) "
+        "AS creation_step,"
+        if private
+        else ""
+    )
     row = conn.execute(
-        "SELECT id,revision,status,data,published_at,updated_at,owner_id=%s AS own "
+        "SELECT " + progress + "id,revision,status,data,published_at,updated_at,owner_id=%s AS own "
         "FROM portfolio_cases WHERE id=%s AND "
         + ("owner_id=%s" if private else "id IN (SELECT id FROM trust_public_cases)"),
         (owner, cid, owner) if private else (owner, cid),
@@ -109,17 +116,19 @@ def create(owner):
             "INSERT INTO portfolio_cases(owner_id,data,card) VALUES(%s,%s,%s) RETURNING id",
             (owner, Jsonb(data.model_dump(mode="json")), Jsonb(card(data))),
         ).fetchone()["id"]
+        conn.execute("INSERT INTO case_creation VALUES (%s,1)", (cid,))
         return detail(conn, owner, cid, True)
 
 
-def save(owner, cid, version, data):
+def save(owner, cid, version, data, step=None):
     refs = data.sources()
     with transaction() as conn:
         row = owned(conn, owner, cid, version)
         editable(row)
         indexable(data)
-        if row["status"] == "published":
+        if row["status"] == "published" or step == 0:
             publishable(data)
+        advance(conn, "case_creation", cid, step)
         assets = conn.execute(
             "SELECT id,mime FROM portfolio_assets WHERE case_id=%s", (cid,)
         ).fetchall()
@@ -155,6 +164,7 @@ def act(owner, cid, version, action, confirmed):
                     422, "confirm_publication", "Подтвердите публикацию под указанным именем."
                 )
             publishable(CaseData.model_validate(row["data"]))
+            advance(conn, "case_creation", cid, 0)
         conn.execute(
             "UPDATE portfolio_cases SET status=%s,published_at=CASE WHEN %s THEN now() END,"
             + BUMP

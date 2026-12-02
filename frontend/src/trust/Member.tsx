@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAccount } from "../api/session";
 import { json, useRead } from "../interaction/model";
+import { Button, Textarea } from "../ui/FormControls";
 import { Feedback, Frame, LimitCard, Paging, Summary, Write } from "./Common";
 import { api, type Limit, type Page, type RequestRow } from "./model";
 export function TrustHome() {
@@ -64,7 +65,7 @@ function TrustHomeView() {
           ) : (
             home.data.limits.map((l) => (
               <LimitCard row={l} key={l.id}>
-                <button
+                <Button
                   className="button quiet"
                   type="button"
                   onClick={() => {
@@ -74,7 +75,7 @@ function TrustHomeView() {
                   }}
                 >
                   Обжаловать
-                </button>
+                </Button>
                 {appeal === l.id && (
                   <Write
                     label="Отправить обжалование"
@@ -90,7 +91,7 @@ function TrustHomeView() {
                   >
                     <label>
                       Основание пересмотра
-                      <textarea
+                      <Textarea
                         aria-label="Основание пересмотра"
                         required
                         minLength={3}

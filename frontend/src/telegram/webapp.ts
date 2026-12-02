@@ -40,7 +40,7 @@ export function setTelegramSurface(app: WebApp) {
   const root = document.documentElement;
   const surface = root.hasAttribute("data-welcome")
     ? "#0d0d0d"
-    : getComputedStyle(root).getPropertyValue("--canvas").trim();
+    : getComputedStyle(root).getPropertyValue("--work-canvas").trim();
   if (app.isVersionAtLeast("6.1")) app.setBackgroundColor(surface);
   if (app.isVersionAtLeast("6.9")) app.setHeaderColor(surface);
   if (app.isVersionAtLeast("7.10")) app.setBottomBarColor(surface);

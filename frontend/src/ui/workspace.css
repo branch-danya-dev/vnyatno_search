@@ -1,0 +1,310 @@
+.app,
+.ui-playground {
+  font: 400 var(--body) / 1.45 var(--font);
+  color: var(--ink);
+  background: var(--canvas);
+}
+:is(.app, .ui-playground) :where(button, select, textarea, input, dialog) {
+  font-family: var(--font);
+  color: inherit;
+}
+:is(.app, .ui-playground)
+  :is(
+    input:not(
+      [type="checkbox"],
+      [type="radio"],
+      [type="file"],
+      [type="search"],
+      [type="range"],
+      [type="color"],
+      [type="hidden"]
+    ),
+    textarea,
+    select
+  ):not(.ui-stepper input) {
+  max-width: 100%;
+  min-width: 0;
+  min-height: var(--field);
+  border: var(--border);
+  border-radius: var(--r-control);
+  padding: 8px 12px;
+  background-color: var(--surface);
+  color: var(--ink);
+  font-size: 1rem;
+}
+:is(.app, .ui-playground) :is(select, input[type="checkbox"], input[type="radio"]) {
+  accent-color: var(--accent);
+}
+:is(.app, .ui-playground) :is(input, textarea, select, button, a, summary):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+:is(.app, .ui-playground) [aria-invalid="true"] {
+  border-color: light-dark(#aa3540, #ef9c9b);
+}
+:is(.app, .ui-playground)
+  :where(.record-card, .resume-section, .record-block, .comm-row, .comm-context, .comm-state) {
+  border-radius: var(--r-card);
+}
+.ui-switch {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.ui-switch input[type="checkbox"] {
+  appearance: none;
+  width: 40px !important;
+  min-width: 40px;
+  height: 24px !important;
+  min-height: 24px !important;
+  margin: 0;
+  border-radius: 99px;
+  border: var(--border);
+  background: var(--track);
+  position: relative;
+  cursor: pointer;
+}
+.ui-switch input::after {
+  content: "";
+  position: absolute;
+  inset: 3px auto auto 3px;
+  width: 16px;
+  height: 16px;
+  background: var(--muted);
+  border-radius: 50%;
+  transition: transform var(--motion) var(--ease);
+}
+.ui-switch input:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.ui-switch input:checked::after {
+  transform: translateX(16px);
+  background: var(--on-accent);
+}
+.ui-stepper {
+  display: grid;
+  grid-template-columns: 44px minmax(48px, 72px) 44px;
+  align-items: center;
+  width: fit-content;
+  border: var(--border);
+  border-radius: var(--r-control);
+  overflow: clip;
+}
+.ui-stepper button,
+.ui-stepper input {
+  min-height: 44px;
+  text-align: center;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  width: 100%;
+  padding: 0;
+}
+.ui-stepper input {
+  appearance: textfield;
+  border-inline: var(--border);
+}
+.ui-stepper input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.ui-stepper button {
+  font-size: 20px;
+}
+.ui-segments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 0;
+  min-width: 0;
+}
+.ui-segments button {
+  border: 1px solid transparent;
+  min-height: 44px;
+  border-radius: var(--capsule);
+  padding: 4px 12px;
+  font: inherit;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+.ui-segments [aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.ui-segments[data-secondary="true"] {
+  border-bottom: var(--border);
+  gap: 0;
+}
+.ui-segments[data-secondary="true"] button {
+  border-radius: 0;
+  padding-inline: 8px;
+  font-size: 0.8rem;
+}
+.ui-segments[data-secondary="true"] [aria-pressed="true"] {
+  background: transparent;
+  color: var(--ink);
+  border-bottom-color: currentColor;
+}
+.ui-sheet-body {
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 12px 16px max(16px, var(--bottom));
+}
+.ui-sheet-body:has(> .sheet-form) {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+.discovery-sheet {
+  max-height: min(90dvh, var(--visible-height, 100dvh), 800px);
+}
+.discovery-sheet .sheet-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 12px 4px 16px;
+}
+.sheet-heading .header-icon {
+  width: 44px;
+  height: 44px;
+  background: radial-gradient(circle closest-side, var(--soft) 74%, transparent 77%);
+}
+.app .comm-form .ui-stepper button {
+  border: 0;
+  padding: 0;
+  border-radius: 0;
+  min-width: 0;
+}
+.ui-flow {
+  display: grid;
+  gap: 12px;
+}
+.ui-flow h2 {
+  font-size: 1.2rem;
+  font-weight: 500;
+  line-height: 1.25;
+}
+.ui-flow small {
+  color: var(--muted);
+}
+.ui-progress {
+  display: flex;
+  gap: 4px;
+}
+.ui-progress i {
+  flex: 1;
+  height: 3px;
+  border-radius: 4px;
+  background: var(--line);
+}
+.ui-progress i[data-done="true"] {
+  background: var(--accent);
+}
+.ui-section-index {
+  display: grid;
+  gap: 8px;
+}
+.ui-section-index button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: start;
+  padding: 12px 16px;
+  min-height: 48px;
+  border: var(--border);
+  border-radius: var(--r-control);
+  background: var(--surface);
+}
+.ui-flow-page {
+  min-width: 0;
+  animation: ui-flow-enter 240ms var(--ease);
+}
+.ui-flow-page[data-back="true"] {
+  --travel: -14px;
+}
+@keyframes ui-flow-enter {
+  from {
+    opacity: 0;
+    transform: translateX(var(--travel, 14px));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-flow-page,
+  .ui-switch input::after {
+    animation: none;
+    transition: none;
+  }
+}
+
+.ui-segments {
+  margin: 0;
+  border: 0;
+}
+.ui-segments[data-secondary="true"] {
+  border-bottom: var(--border);
+}
+
+.ui-section-index button > span {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.ui-section-index button small {
+  font-weight: 400;
+}
+.ui-section-index svg {
+  flex: none;
+}
+
+:is(.app, .ui-playground) .ui-stepper input {
+  border-radius: 0;
+  border: 0;
+  border-inline: var(--border);
+  background: transparent;
+}
+
+:where(.app, .ui-playground) :where([data-ui-button="default"]) {
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: var(--r-control);
+  color: var(--ink);
+  font-weight: 480;
+}
+:where(.app, .ui-playground) :where([data-ui-button]):active:not(:disabled) {
+  opacity: 0.82;
+}
+:where(.app, .ui-playground) :where([data-ui-field="checkbox"], [data-ui-field="radio"]) {
+  accent-color: var(--accent);
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+:where(.app, .ui-playground) :where(button:disabled) {
+  cursor: default;
+}
+.ui-radio-group {
+  min-width: 0;
+  margin: 0;
+  padding: 8px 12px;
+  border: var(--border);
+  border-radius: var(--r-control);
+}
+.ui-radio-group label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-inline-end: 12px;
+}

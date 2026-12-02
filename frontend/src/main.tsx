@@ -32,6 +32,7 @@ import "@fontsource-variable/manrope";
 import "./styles.css";
 import "./ui/shell.css";
 import { fitViewport } from "./telegram/viewport";
+import "./ui/workspace.css";
 
 const Billing = lazy(() => import("./billing/Billing").then((m) => ({ default: m.Billing })));
 const Finance = lazy(() => import("./billing/Finance").then((m) => ({ default: m.Finance })));

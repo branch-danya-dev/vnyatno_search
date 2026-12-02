@@ -1,33 +1,10 @@
-.comm-screen,
-.comm-index,
-.comm-form {
-  font-family: Onest, system-ui, sans-serif;
-}
-.comm-screen,
-.comm-index {
-  --cm-bg: #edf0ed;
-  --cm-surface: #fafbf8;
-  --cm-text: #222923;
-  --cm-muted: #535f57;
-  --cm-line: #cbd2cc;
-  --cm-accent: #293c30;
-  color: var(--cm-text);
-}
-[data-telegram-theme="dark"] :is(.comm-index, .comm-screen) {
-  --cm-bg: #151718;
-  --cm-surface: #222425;
-  --cm-text: #f2f4ef;
-  --cm-muted: #b2b9b3;
-  --cm-line: #393e3b;
-  --cm-accent: #e5e9e3;
-}
 .comm-screen {
   width: min(100%, 720px);
   height: 100%;
   margin: auto;
   box-sizing: border-box;
   overflow: auto;
-  background: var(--cm-bg);
+  background: var(--canvas);
   padding: 12px max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
@@ -64,8 +41,8 @@
 .comm-state {
   display: grid;
   gap: 5px;
-  border: 1px solid var(--cm-line);
-  background: var(--cm-surface);
+  border: 1px solid var(--line);
+  background: var(--surface);
   border-radius: 18px;
   padding: 14px 16px;
   color: inherit;
@@ -110,7 +87,7 @@
 .comm-system,
 .comm-step small,
 .comm-empty {
-  color: var(--cm-muted);
+  color: var(--muted);
 }
 .comm-screen :is(h1, h2, p),
 .comm-index p {
@@ -137,9 +114,9 @@
   height: 44px;
   display: grid;
   place-items: center;
-  border: 1px solid var(--cm-line);
+  border: 1px solid var(--line);
   border-radius: 50%;
-  background: var(--cm-surface);
+  background: var(--surface);
   color: inherit;
 }
 .comm-screen :is(a, button),
@@ -160,7 +137,7 @@
   font: inherit;
   color: inherit;
   background: transparent;
-  border: 1px solid var(--cm-line, var(--line));
+  border: 1px solid var(--line);
   border-radius: 12px;
   padding: 10px;
   box-sizing: border-box;
@@ -178,7 +155,7 @@
   min-height: 40px;
   padding: 6px 11px;
   background: transparent;
-  border: 1px solid var(--cm-line, var(--line));
+  border: 1px solid var(--line);
   border-radius: 14px;
   font: inherit;
   color: inherit;
@@ -190,7 +167,7 @@
   border: 0;
 }
 .comm-search {
-  border-bottom: 1px solid var(--cm-line);
+  border-bottom: 1px solid var(--line);
   padding: 0 6px;
 }
 .comm-tabs,
@@ -203,8 +180,8 @@
   border-color: transparent;
 }
 .comm-tabs button[aria-pressed="true"] {
-  border-color: var(--cm-line);
-  background: var(--cm-surface);
+  border-color: var(--line);
+  background: var(--surface);
 }
 .comm-thread {
   overflow: hidden;
@@ -238,22 +215,22 @@
   width: fit-content;
   max-width: 85%;
   overflow-wrap: anywhere;
-  background: var(--cm-surface);
-  border: 1px solid var(--cm-line);
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 16px 16px 16px 3px;
   padding: 8px 12px;
 }
 .comm-msg.mine {
   margin-left: auto;
   border-radius: 16px 16px 3px 16px;
-  background: var(--cm-bg);
+  background: var(--canvas);
 }
 .comm-msg p {
   white-space: pre-wrap;
 }
 .comm-msg time {
   display: block;
-  color: var(--cm-muted);
+  color: var(--muted);
   text-align: right;
 }
 .comm-system,
@@ -273,8 +250,8 @@
 .comm-screen .comm-pill,
 .comm-form .comm-pill,
 .comm-compose .comm-send {
-  background: var(--cm-accent, #283e31);
-  color: var(--cm-bg, #fff);
+  background: var(--accent);
+  color: var(--on-accent);
   border-radius: 24px;
   padding: 9px 16px;
 }

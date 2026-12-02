@@ -13,6 +13,7 @@ import { useAccount } from "../api/session";
 import { json } from "../interaction/model";
 import { lastPath } from "../navigation/history";
 import type { Mode } from "../navigation/sections";
+import { Button } from "../ui/FormControls";
 import { Icon } from "../ui/Icon";
 
 export type Kind = "external" | "offer" | "resume" | "portfolio_case";
@@ -207,7 +208,7 @@ export function Bookmark({ mode, kind, id }: { mode: Mode; kind: Kind; id: strin
   const label = mark.saved ? "Убрать из избранного" : "Сохранить в избранное";
   return (
     <div className="favorite-action">
-      <button
+      <Button
         type="button"
         className="button outline favorite-mark"
         title={label}
@@ -217,13 +218,13 @@ export function Bookmark({ mode, kind, id }: { mode: Mode; kind: Kind; id: strin
         onClick={() => void store.toggle(mode, target)}
       >
         <Icon name="bookmark" />
-      </button>
+      </Button>
       {mark.error && (
         <span role="alert">
           {mark.error}{" "}
-          <button type="button" onClick={() => store.retry(mode, target)}>
+          <Button type="button" onClick={() => store.retry(mode, target)}>
             Проверить состояние
-          </button>
+          </Button>
         </span>
       )}
     </div>

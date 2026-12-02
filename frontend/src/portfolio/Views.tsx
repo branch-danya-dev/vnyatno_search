@@ -8,6 +8,8 @@ import { useRead } from "../interaction/model";
 import type { Mode } from "../navigation/sections";
 import { useTelegramBack } from "../telegram/useTelegramBack";
 import { ReportMenu } from "../trust/Common";
+import { Button } from "../ui/FormControls";
+import { Modal } from "../ui/Modal";
 import {
   type Block,
   type Case,
@@ -68,9 +70,7 @@ function Photo({
   const url = publicPath + "/" + cid + "/media/" + aid;
   const [view, setView] = useState(false),
     [visible, mark] = useState(false),
-    anchor = useRef<HTMLSpanElement>(null),
-    dialog = useRef<HTMLDialogElement>(null);
-  useTelegramBack(() => setView(false), 4, view);
+    anchor = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     if (!anchor.current) return;
     const obs = new IntersectionObserver(
@@ -85,31 +85,29 @@ function Photo({
     obs.observe(anchor.current);
     return () => obs.disconnect();
   }, []);
-  useEffect(() => {
-    if (view) dialog.current?.showModal();
-  }, [view]);
   const image = visible ? <Binary url={url + "?thumb=true"} alt={caption} /> : null;
   return (
     <span className="case-picture" ref={anchor}>
       {interactive ? (
-        <button
+        <Button
           type="button"
           className="case-image-button"
           aria-label={"Открыть изображение · " + caption}
           onClick={() => setView(true)}
         >
           {image}
-        </button>
+        </Button>
       ) : (
         image
       )}
       {view && (
-        <dialog className="case-viewer" ref={dialog} onClose={() => setView(false)}>
-          <button type="button" className="button outline" onClick={() => dialog.current?.close()}>
-            Закрыть
-          </button>
+        <Modal
+          className="case-viewer"
+          title={caption || "Изображение"}
+          close={() => setView(false)}
+        >
           <Binary url={url} alt={caption} />
-        </dialog>
+        </Modal>
       )}
     </span>
   );
@@ -139,9 +137,9 @@ function Movie({ cid, b }: { cid: string; b: Block }) {
       video
     />
   ) : (
-    <button type="button" className="button outline" onClick={() => set(true)}>
+    <Button type="button" className="button outline" onClick={() => set(true)}>
       Смотреть видео{b.caption ? " · " + b.caption : ""}
-    </button>
+    </Button>
   );
 }
 export function Metric({ b }: { b: Block }) {
@@ -162,6 +160,13 @@ function Content({ cid, blocks }: { cid: string; blocks: Block[] }) {
       {blocks.map((b) => {
         switch (b.kind) {
           case "text":
+            if (b.purpose === "result")
+              return (
+                <section key={b.id}>
+                  <h2>Результат</h2>
+                  <p className="case-text">{b.text}</p>
+                </section>
+              );
             return (
               <p key={b.id} className="case-text">
                 {b.text}
@@ -275,14 +280,14 @@ export function Pages({
   return (
     <div className="record-actions">
       {page > 1 && (
-        <button className="button outline" type="button" onClick={() => change(page - 1)}>
+        <Button className="button outline" type="button" onClick={() => change(page - 1)}>
           Предыдущая
-        </button>
+        </Button>
       )}
       {page * size < total && (
-        <button className="button outline" type="button" onClick={() => change(page + 1)}>
+        <Button className="button outline" type="button" onClick={() => change(page + 1)}>
           Следующая
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -323,23 +328,23 @@ export function CasePage() {
   return (
     <div className="scroll-area">
       <main className="team-public record-workspace">
-        <button type="button" className="button quiet" onClick={back}>
+        <Button type="button" className="button quiet" onClick={back}>
           ← Назад
-        </button>
+        </Button>
         {data ? (
           <>
             <Body id={data.id} d={data.data} />
             {data.status === "published" && (
               <Bookmark mode={mode} kind="portfolio_case" id={data.id} />
             )}
-            <button
+            <Button
               type="button"
               className="button outline"
               aria-expanded={works}
               onClick={() => showWorks(!works)}
             >
               Все работы автора
-            </button>
+            </Button>
             {works && (
               <Collection mode={mode} key={data.id} path={publicPath + "/" + data.id + "/author"} />
             )}

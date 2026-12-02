@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useRead, useSubmit } from "../interaction/model";
+import { Button } from "../ui/FormControls";
 import { ownPath, type Page } from "./model";
 import { Card, Pages } from "./Views";
 export function MyCases() {
@@ -14,7 +15,7 @@ export function MyCases() {
     <section className="resume-list" aria-label="Мои кейсы">
       <h2>Мои кейсы</h2>
       <div className="record-actions">
-        <button
+        <Button
           type="button"
           className="button outline"
           disabled={!r.request || op.busy}
@@ -27,8 +28,8 @@ export function MyCases() {
           }
         >
           Добавить кейс
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
           className="button quiet"
           aria-expanded={open}
@@ -40,16 +41,16 @@ export function MyCases() {
           }}
         >
           Управление кейсами
-        </button>
+        </Button>
       </div>
       {op.error && <p role="alert">{op.error}</p>}
       {open &&
         (r.error ? (
           <p role="alert">
             {r.error}{" "}
-            <button type="button" onClick={r.refresh}>
+            <Button type="button" onClick={r.refresh}>
               Повторить
-            </button>
+            </Button>
           </p>
         ) : r.data ? (
           <>

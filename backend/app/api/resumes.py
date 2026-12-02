@@ -36,8 +36,14 @@ def read(rid: UUID, owner: Member) -> Resume:
 
 
 @router.put("/{rid}")
-def save(rid: UUID, version: Version, data: ResumeData, owner: Member) -> Resume:
-    return repo.save(owner.telegram_id, rid, version, data)
+def save(
+    rid: UUID,
+    version: Version,
+    data: ResumeData,
+    owner: Member,
+    step: Annotated[int | None, Query(ge=0, le=5)] = None,
+) -> Resume:
+    return repo.save(owner.telegram_id, rid, version, data, step)
 
 
 @router.post("/{rid}/actions/{action}")

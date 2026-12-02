@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { useRead } from "../interaction/model";
 import { BottomSheet } from "../ui/BottomSheet";
+import { Button, Input, Select } from "../ui/FormControls";
 import { type Catalog, type Filters, fields, invalid, normalize } from "./filters";
 
 const filterGroups: [string, string[]][] = [
@@ -109,7 +110,7 @@ export function FilterPanel({
                           <label className="record-field" htmlFor={`input-${key}`} key={key}>
                             <span id={`filter-${key}`}>{label}</span>
                             {options ? (
-                              <select
+                              <Select
                                 id={`input-${key}`}
                                 aria-labelledby={`filter-${key}`}
                                 value={values[key] || (key === "sort" ? "relevance" : "")}
@@ -125,9 +126,9 @@ export function FilterPanel({
                                     {name}
                                   </option>
                                 ))}
-                              </select>
+                              </Select>
                             ) : (
-                              <input
+                              <Input
                                 id={`input-${key}`}
                                 type={type || "text"}
                                 value={values[key] || ""}
@@ -149,7 +150,7 @@ export function FilterPanel({
         </div>
         {error && <p role="alert">{error}</p>}
         <div className="record-actions sheet-actions">
-          <button
+          <Button
             className="button outline"
             type="button"
             onClick={() => {
@@ -158,10 +159,10 @@ export function FilterPanel({
             }}
           >
             Сбросить фильтры
-          </button>
-          <button type="submit" className="button primary">
+          </Button>
+          <Button type="submit" className="button primary">
             Применить
-          </button>
+          </Button>
         </div>
       </form>
     </BottomSheet>

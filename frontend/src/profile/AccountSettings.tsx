@@ -2,6 +2,7 @@ import { type FormEvent, useRef, useState } from "react";
 import { Link as TrustLink } from "react-router-dom";
 import { useAccount } from "../api/session";
 import { useTelegramBack } from "../telegram/useTelegramBack";
+import { Button, Input } from "../ui/FormControls";
 
 export function AccountSettings() {
   const account = useAccount();
@@ -69,7 +70,7 @@ export function AccountSettings() {
         {editing ? (
           <form onSubmit={save}>
             <label htmlFor="display-name">Отображаемое имя</label>
-            <input
+            <Input
               id="display-name"
               autoComplete="off"
               value={name}
@@ -83,12 +84,12 @@ export function AccountSettings() {
               </p>
             )}
             <div className="account-actions">
-              <button className="button primary" type="submit" disabled={saving}>
+              <Button className="button primary" type="submit" disabled={saving}>
                 {saving ? "Сохранение…" : "Сохранить"}
-              </button>
-              <button className="button quiet" type="button" disabled={saving} onClick={finish}>
+              </Button>
+              <Button className="button quiet" type="button" disabled={saving} onClick={finish}>
                 Отмена
-              </button>
+              </Button>
             </div>
           </form>
         ) : (
@@ -97,7 +98,7 @@ export function AccountSettings() {
               <p className="account-label">Отображаемое имя</p>
               <p className="account-name">{account.session.participant.display_name}</p>
             </div>
-            <button
+            <Button
               ref={editButton}
               className="button outline"
               type="button"
@@ -108,7 +109,7 @@ export function AccountSettings() {
               }}
             >
               Изменить имя
-            </button>
+            </Button>
           </>
         )}
       </section>

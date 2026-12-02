@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowUpRight, Search, SlidersHorizontal } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useFavoriteMode } from "../favorites/store";
@@ -6,6 +6,9 @@ import { json, useRead, useSubmit } from "../interaction/model";
 import type { Mode } from "../navigation/sections";
 import { useTelegramBack } from "../telegram/useTelegramBack";
 import { BottomSheet } from "../ui/BottomSheet";
+import { SearchInput } from "../ui/CatalogControls";
+import { SegmentedControl, Stepper, Switch } from "../ui/Controls";
+import { Button, Input, Textarea } from "../ui/FormControls";
 import {
   type Capacity,
   type Index,
@@ -59,9 +62,9 @@ export function Start() {
   return (
     <main className="comm-screen">
       <header className="comm-bar">
-        <button type="button" aria-label="Назад" onClick={back}>
+        <Button type="button" aria-label="Назад" onClick={back}>
           <ArrowLeft />
-        </button>
+        </Button>
         <h1>Запрос на общение</h1>
       </header>
       {source.data && (
@@ -99,7 +102,7 @@ export function Start() {
       >
         <label>
           Первое сообщение
-          <textarea
+          <Textarea
             value={value}
             maxLength={4000}
             onChange={(e) => {
@@ -110,7 +113,7 @@ export function Start() {
           />
         </label>
         <p>Получатель увидит сообщение и решит, начинать ли переписку.</p>
-        <button
+        <Button
           type="submit"
           className="comm-pill"
           disabled={
@@ -122,7 +125,7 @@ export function Start() {
           }
         >
           Отправить запрос
-        </button>
+        </Button>
       </form>
       {(op.error || source.error) && <p role="alert">{op.error || source.error}</p>}
     </main>
@@ -132,58 +135,64 @@ export function CapacityPanel({ mode }: { mode: Mode }) {
   const r = useRead<Capacity>(root + "/capacity/" + mode),
     op = useSubmit(),
     [open, show] = useState(false),
-    [slots, set] = useState(10),
+    [slots, set] = useState("10"),
     [paused, pause] = useState(false);
   const c = r.data?.capacity;
   if (!c) return null;
   return (
     <>
-      <button
+      <Button
         type="button"
         className="comm-load"
         onClick={() => {
-          set(c.slots);
+          set(String(c.slots));
           pause(c.paused);
           show(true);
         }}
       >
         <SlidersHorizontal size={17} />
         {c.used} из {c.slots} обращений в работе {c.paused ? "· Приём приостановлен" : ""}
-      </button>
+      </Button>
       {open && (
         <BottomSheet title="Входящие обращения" close={() => show(false)}>
           <div className="comm-form">
             <p>
               {c.pending} ожидают · {c.active} активны · {c.overdue} просрочены
             </p>
-            <label>
-              Одновременно в работе
-              <input
-                type="number"
-                min={c.min_slots}
-                max={c.max_slots}
-                value={slots}
-                onChange={(e) => set(Number(e.target.value))}
-              />
-            </label>
-            <label>
-              <input type="checkbox" checked={paused} onChange={(e) => pause(e.target.checked)} />{" "}
-              Приостановить новые обращения
-            </label>
-            <button
+            <p>
+              Занято {c.used} из {c.slots}
+            </p>
+            <Stepper
+              label="Одновременно в работе"
+              value={slots}
+              change={set}
+              min={c.min_slots}
+              max={c.max_slots}
+            />
+            <Switch label="Приостановить новые обращения" checked={paused} change={pause} />
+            <Button
               type="button"
               className="comm-pill"
-              disabled={op.busy}
+              disabled={
+                op.busy ||
+                !slots ||
+                !Number.isInteger(Number(slots)) ||
+                Number(slots) < c.min_slots ||
+                Number(slots) > c.max_slots
+              }
               onClick={() =>
                 void op.run(async () => {
-                  await r.request?.(root + "/capacity/" + mode, json("PUT", { slots, paused }));
+                  await r.request?.(
+                    root + "/capacity/" + mode,
+                    json("PUT", { slots: Number(slots), paused }),
+                  );
                   r.refresh();
                   show(false);
                 })
               }
             >
               Сохранить
-            </button>
+            </Button>
             <Link
               to={"/" + mode + "/chats?bucket=requests&direction=in"}
               onClick={() => show(false)}
@@ -218,50 +227,34 @@ export function Inbox({ mode }: { mode: Mode }) {
   return (
     <div className="comm-index">
       <CapacityPanel mode={mode} />
-      <label className="comm-search">
-        <Search size={16} />
-        <input
-          aria-label="Поиск по чатам"
-          placeholder="Участник, команда или предложение"
-          value={q}
-          maxLength={120}
-          onChange={(e) => change("q", e.target.value)}
-        />
-      </label>
-      <div className="comm-tabs">
-        {Object.entries({
-          all: "Все",
-          requests: "Запросы",
-          active: "Активные",
-          closed: "Завершённые",
-        }).map(([v, n]) => (
-          <button
-            type="button"
-            key={v}
-            aria-pressed={bucket === v}
-            onClick={() => change("bucket", v)}
-          >
-            {n}
-          </button>
-        ))}
-      </div>
+      <SearchInput
+        label="Поиск по чатам"
+        placeholder="Участник, команда или предложение"
+        value={q}
+        maxLength={120}
+        change={(v) => change("q", v)}
+      />
+      <SegmentedControl
+        label="Состояние общения"
+        options={{ all: "Все", requests: "Запросы", active: "Активные", closed: "Завершённые" }}
+        value={bucket}
+        change={(v) => change("bucket", v)}
+      />
       {bucket === "requests" && (
-        <select
-          aria-label="Направление запросов"
+        <SegmentedControl
+          secondary
+          label="Направление запросов"
+          options={{ all: "Все запросы", in: "Входящие", out: "Исходящие" }}
           value={direction}
-          onChange={(e) => change("direction", e.target.value)}
-        >
-          <option value="all">Все запросы</option>
-          <option value="in">Входящие</option>
-          <option value="out">Исходящие</option>
-        </select>
+          change={(v) => change("direction", v)}
+        />
       )}
       {r.error && (
         <p role="alert">
           {r.error}{" "}
-          <button type="button" onClick={r.refresh}>
+          <Button type="button" onClick={r.refresh}>
             Повторить
-          </button>
+          </Button>
         </p>
       )}
       {r.data?.items.map((i) => (
@@ -294,20 +287,20 @@ export function Inbox({ mode }: { mode: Mode }) {
       )}
       {(page > 1 || r.data?.more) && (
         <div className="comm-tabs">
-          <button
+          <Button
             type="button"
             disabled={page <= 1}
             onClick={() => change("page", String(page - 1))}
           >
             Назад
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             disabled={!r.data?.more}
             onClick={() => change("page", String(page + 1))}
           >
             Дальше
-          </button>
+          </Button>
         </div>
       )}
     </div>
@@ -353,17 +346,17 @@ export function Formal({ id }: { id: string }) {
               <summary>Ответить позже</summary>
               <label>
                 Новый срок
-                <input type="datetime-local" value={due} onChange={(e) => set(e.target.value)} />
+                <Input type="datetime-local" value={due} onChange={(e) => set(e.target.value)} />
               </label>
-              <button type="button" disabled={!due || op.busy} onClick={() => act("later")}>
+              <Button type="button" disabled={!due || op.busy} onClick={() => act("later")}>
                 Предложить срок
-              </button>
+              </Button>
             </details>
           )}
           {d.overdue && ((d.incoming && !d.offered) || (!d.incoming && d.offered && !d.agreed)) && (
-            <button type="button" onClick={() => act(d.incoming ? "resume" : "agree")}>
+            <Button type="button" onClick={() => act(d.incoming ? "resume" : "agree")}>
               {d.incoming ? "Предложить продолжить" : "Согласиться продолжить"}
-            </button>
+            </Button>
           )}
         </>
       )}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { telegramApp } from "../telegram/webapp";
+import { Button } from "../ui/FormControls";
 import { ScreenCard, type ScreenRecord } from "./ScreenCard";
 
 export type Position = { index: number; id?: string };
@@ -313,9 +314,9 @@ export function ScreenDeck({
         {error ? (
           <div className="sc-state" role="alert">
             {error}
-            <button type="button" onClick={reset}>
+            <Button type="button" onClick={reset}>
               Повторить
-            </button>
+            </Button>
           </div>
         ) : total === 0 ? (
           <p className="sc-state">По этим условиям ничего не найдено.</p>
@@ -366,25 +367,25 @@ export function ScreenDeck({
       </section>
       {total !== null && total > 0 && (
         <div className="sc-pager">
-          <button
+          <Button
             type="button"
             aria-label="Предыдущая карточка"
             disabled={!index}
             onClick={() => go(index - 1)}
           >
             ↑
-          </button>
+          </Button>
           <span aria-live="polite">
             {index + 1} / {total}
           </span>
-          <button
+          <Button
             type="button"
             aria-label="Следующая карточка"
             disabled={index + 1 >= total}
             onClick={() => go(index + 1)}
           >
             ↓
-          </button>
+          </Button>
         </div>
       )}
     </section>

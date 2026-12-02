@@ -1,6 +1,34 @@
 import type { ReactNode } from "react";
+import { Button, Input } from "./FormControls";
 import { Icon } from "./Icon";
 
+export function SearchInput({
+  label,
+  placeholder = label,
+  value,
+  change,
+  maxLength = 160,
+}: {
+  label: string;
+  placeholder?: string;
+  value: string;
+  change: (s: string) => void;
+  maxLength?: number;
+}) {
+  return (
+    <label className="search-field">
+      <Icon name="search" />
+      <Input
+        type="search"
+        maxLength={maxLength}
+        aria-label={label}
+        placeholder={placeholder}
+        value={value}
+        onChange={(event) => change(event.target.value)}
+      />
+    </label>
+  );
+}
 export function SearchBar({
   label,
   placeholder = label,
@@ -20,18 +48,8 @@ export function SearchBar({
 }) {
   return (
     <div className="search-row">
-      <label className="search-field">
-        <Icon name="search" />
-        <input
-          type="search"
-          maxLength={160}
-          aria-label={label}
-          placeholder={placeholder}
-          value={value}
-          onChange={(event) => change(event.target.value)}
-        />
-      </label>
-      <button
+      <SearchInput {...{ label, placeholder, value, change }} />
+      <Button
         className="filter"
         type="button"
         aria-label="Расширенные фильтры"
@@ -41,7 +59,7 @@ export function SearchBar({
         onClick={open}
       >
         <Icon name="filter" />
-      </button>
+      </Button>
     </div>
   );
 }
@@ -55,8 +73,8 @@ export function FilterChip({
   children: ReactNode;
 }) {
   return (
-    <button type="button" className="button filter-tab" aria-pressed={active} onClick={choose}>
+    <Button type="button" className="button filter-tab" aria-pressed={active} onClick={choose}>
       <span>{children}</span>
-    </button>
+    </Button>
   );
 }

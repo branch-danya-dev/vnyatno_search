@@ -152,5 +152,6 @@ class ResumeSummary(Fields):
 
 
 class Resume(ResumeSummary):
+    creation_step: int = 0
     data: ResumeData
     experience_months: int

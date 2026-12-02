@@ -209,3 +209,29 @@ async def test_invalid_draft_data(client, auths, patch):
     mine = auths[0]
     row = status(await client.post(URL, headers=mine), 201)
     status(await client.put(URL + "/" + row["id"] + "?version=1", headers=mine, json=patch), 422)
+
+
+@pytest.mark.parametrize("path", [URL, "/api/v1/me/portfolio/cases"])
+async def test_creation_checkpoint_is_private_atomic_and_revisioned(client, auths, path):
+    own, other = auths[:2]
+    created = (await client.post(path, headers=own)).json()
+    assert created["creation_step"] == 1
+    url = f"{path}/{created['id']}"
+    data = created["data"]
+    field = "position" if path == URL else "title"
+    data[field] = "Новый черновик"
+    version = created["revision"]
+    saved = await client.put(f"{url}?version={version}&step=2", headers=own, json=data)
+    assert saved.status_code == 200
+    assert saved.json()["creation_step"] == 2
+    assert (await client.get(url, headers=other)).status_code == 404
+    stale = await client.put(f"{url}?version={version}&step=3", headers=own, json=data)
+    assert stale.status_code == 409
+    current = (await client.get(url, headers=own)).json()
+    assert current["creation_step"] == 2 and current["data"][field] == data[field]
+    assert current["status"] == "draft"
+    version = current["revision"]
+    invalid = await client.put(f"{url}?version={version}&step=6", headers=own, json=data)
+    assert invalid.status_code == 422
+    invalid = await client.put(f"{url}?version={version}&step=0", headers=own, json=data)
+    assert invalid.status_code == 422

@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { type ReactNode, useRef } from "react";
+import { Button } from "../ui/FormControls";
 
 export function SwipeCard({
   children,
@@ -88,7 +89,7 @@ export function Pager({
   const first = Math.max(0, Math.min(index - 2, total - 5));
   return (
     <div className="pc-pager">
-      <button
+      <Button
         type="button"
         className="pc-icon"
         aria-label="Предыдущая карточка"
@@ -96,14 +97,14 @@ export function Pager({
         onClick={() => move(-1)}
       >
         <ChevronLeft />
-      </button>
+      </Button>
       <span className="pc-dots" role="status" aria-label={`Карточка ${index + 1} из ${total}`}>
         {Array.from({ length: Math.min(5, total) }, (_, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: The dot represents an absolute position, without item state.
           <i key={first + i} data-active={first + i === index} />
         ))}
       </span>
-      <button
+      <Button
         type="button"
         className="pc-icon"
         aria-label="Следующая карточка"
@@ -111,7 +112,7 @@ export function Pager({
         onClick={() => move(1)}
       >
         <ChevronRight />
-      </button>
+      </Button>
       <span className="pc-pager-end">{children}</span>
     </div>
   );

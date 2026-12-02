@@ -84,6 +84,7 @@ try {
   await editor.goto(origin + "/work/profile");
   await exerciseResume(editor, "test-results/m3", 8822);
   await editor.getByRole("link", { name: "Редактировать", exact: true }).click();
+  await editor.getByRole("button", { name: "Имя и специализация" }).click();
   const file = {
     name: "photo.png",
     mimeType: "image/png",

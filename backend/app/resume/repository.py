@@ -8,6 +8,7 @@ from psycopg.types.json import Jsonb
 
 from app.api.errors import ApiError
 from app.billing import ledger
+from app.db.creation import advance
 from app.resume.models import Action, Resume, ResumeData, ensure_publishable, experience_months
 from app.trust.guards import allow
 
@@ -15,7 +16,11 @@ SUMMARY = (
     "id, status, revision, created_at, updated_at, published_at, "
     "COALESCE(data->>'position','') AS position, photo IS NOT NULL AS has_photo"
 )
-DETAIL = SUMMARY + ", data"
+DETAIL = (
+    SUMMARY
+    + ", data, coalesce((SELECT s.step FROM resume_creation s WHERE s.record_id=resumes.id),0) "
+    "AS creation_step"
+)
 BUMP = "revision=revision+1, updated_at=clock_timestamp()"
 TRANSITIONS = {
     ("draft", "publish"): "published",
@@ -97,7 +102,7 @@ def collection(owner):
         conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
         rows = conn.execute(
             "SELECT " + DETAIL + ", (SELECT count(*) FROM resume_cases l WHERE "
-            "l.resume_id=r.id) AS attached FROM resumes r WHERE telegram_id=%s AND listed "
+            "l.resume_id=resumes.id) AS attached FROM resumes WHERE telegram_id=%s AND listed "
             "ORDER BY updated_at DESC,id",
             (owner,),
         ).fetchall()
@@ -141,12 +146,12 @@ def collection(owner):
 def create(owner, name):
     with transaction() as conn:
         require_slot(conn, owner)
-        return full(
-            conn.execute(
-                "INSERT INTO resumes (telegram_id, data) VALUES (%s,%s) RETURNING " + DETAIL,
-                (owner, Jsonb({"first_name": name})),
-            ).fetchone()
-        )
+        row = conn.execute(
+            "INSERT INTO resumes (telegram_id, data) VALUES (%s,%s) RETURNING " + DETAIL,
+            (owner, Jsonb({"first_name": name})),
+        ).fetchone()
+        conn.execute("INSERT INTO resume_creation VALUES (%s,1)", (row["id"],))
+        return full(row | {"creation_step": 1})
 
 
 def read(owner, rid):
@@ -154,12 +159,13 @@ def read(owner, rid):
         return full(find(conn, owner, rid))
 
 
-def save(owner, rid: UUID, revision: int, data: ResumeData):
+def save(owner, rid: UUID, revision: int, data: ResumeData, step=None):
     with transaction() as conn:
         row = find(conn, owner, rid, revision)
         editable(row)
-        if row["status"] == "published":
+        if row["status"] == "published" or step == 0:
             ensure_publishable(data)
+        advance(conn, "resume_creation", rid, step)
         return full(
             conn.execute(
                 "UPDATE resumes SET data=%s, " + BUMP + " WHERE id=%s RETURNING " + DETAIL,
@@ -187,6 +193,7 @@ def transition(owner, rid, revision, action: Action):
         if target == "published":
             allow(conn, owner, "publication")
             ensure_publishable(ResumeData.model_validate(row["data"]))
+            advance(conn, "resume_creation", rid, 0)
         return full(
             conn.execute(
                 "UPDATE resumes SET status=%s, "
