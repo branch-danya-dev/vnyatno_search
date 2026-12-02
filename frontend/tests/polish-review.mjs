@@ -129,12 +129,54 @@ async function vertical(p, ctx, path, selector, theme) {
   await expect(cards.first()).toBeVisible();
   assert.ok((await cards.count()) > 1, path);
   const cdp = await ctx.newCDPSession(p);
+  const firstInView = () =>
+    cards.evaluateAll((rows) =>
+      rows.findIndex((row) => row.getBoundingClientRect().bottom > window.innerHeight * 0.4),
+    );
+  const first = await firstInView();
   const scroll = p.locator(".scroll-area"),
     before = await scroll.evaluate((el) => el.scrollTop);
   await gesture(cdp, 200, 650, 2, -420);
   await expect.poll(() => scroll.evaluate((el) => el.scrollTop)).toBeGreaterThan(before + 60);
+  await expect.poll(firstInView).toBeGreaterThan(first);
   assert.equal(new URL(p.url()).pathname, path.split("?")[0]);
   await shot(p, theme + "-scroll-" + path.split("/")[2].split("?")[0]);
+}
+async function profilePrimary(p, theme) {
+  await start(p, 1, theme);
+  await btn(p, "Ещё резюме").click();
+  await btn(p, "Создать резюме").click();
+  const next = btn(p, "Далее");
+  await p.getByLabel("Имя", { exact: true }).fill("Семён");
+  await p.getByLabel("Фамилия", { exact: true }).fill("Речной");
+  await p.getByLabel("Желаемая должность", { exact: true }).fill("Аналитик процессов");
+  await next.scrollIntoViewIfNeeded();
+  await expect(next).toBeEnabled();
+  const paint = await next.evaluate((button) => {
+    const style = getComputedStyle(button);
+    const context = document.createElement("canvas").getContext("2d");
+    function luminance(color) {
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+      const [r, g, b] = Array.from(context.getImageData(0, 0, 1, 1).data, (v) => {
+        const c = v / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }
+    const levels = [luminance(style.color), luminance(style.backgroundColor)].sort((a, b) => a - b);
+    const box = button.getBoundingClientRect();
+    return {
+      width: box.width,
+      height: box.height,
+      contrast: (levels[1] + 0.05) / (levels[0] + 0.05),
+    };
+  });
+  assert.ok(paint.contrast >= 4.5, JSON.stringify(paint));
+  console.log("Profile editor primary button", theme, paint);
+  await shot(p, theme + "-profile-primary");
+  await next.click();
+  await expect(p.getByRole("heading", { name: "Опыт и навыки" })).toBeVisible();
 }
 try {
   for (const theme of ["light", "dark"]) {
@@ -159,7 +201,8 @@ try {
     await start(p, 0, theme);
     await p.goto(origin + "/work/feed");
     await btn(p, "Работа").click();
-    const search = p.locator(".search-field input").first();
+    await p.goto(origin + "/work/chats");
+    const search = p.getByRole("searchbox", { name: "Поиск по чатам" });
     await search.click();
     assert.equal(await search.evaluate((el) => getComputedStyle(el).outlineStyle), "none");
     await shot(p, theme + "-search");
@@ -222,10 +265,21 @@ try {
     });
     await expect(p.locator(".file-upload")).toHaveAttribute("data-state", "done");
     await shot(p, theme + "-upload");
+    await profilePrimary(p, theme);
     await ctx.close();
     await rename(await p.video().path(), resolve(out, theme + "-gestures.webm"));
   }
   assert.deepEqual(errors, []);
+  const desktop = await browser.newPage({ viewport: { width: 1024, height: 768 } });
+  for (const theme of ["light", "dark"]) {
+    await start(desktop, 2, theme);
+    await expect(desktop.locator(".pc-home .pc-slide:not([inert])")).toContainText("Без опыта");
+    await checkHeader(desktop, 1024, "work");
+    await start(desktop, 4, theme);
+    await checkHeader(desktop, 1024, "hire");
+    await shot(desktop, theme + "-desktop-hiring");
+  }
+  await desktop.close();
   const wk = await webkit.launch();
   try {
     const p = await wk.newPage({
